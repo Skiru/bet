@@ -33,6 +33,15 @@ analyst has read yet.
 --dossier-dir  write the dossiers there instead of runs/sofa/<d>/dossier (a
              scratch read never overwrites the day's dossiers; h2h.json /
              lineups_prematch.json still go to the day, they are its cache).
+--stat-section  the legs of the "Rynki statystyczne" section instead
+             (bet.sofa.stat_section, stat_section.json: still qualifying,
+             starting later than MIN_MINUTES_TO_KICKOFF), `in_set`
+             "stat_section", written to runs/sofa/<d>/read_set_stat/
+             (never the coupon's read_set/); --max-matches N keeps the N
+             matches whose best leg has the largest p - 1/odds. Their reads
+             merge into reads.json like any read (merge_reads.py) - display
+             only for a leg off the coupon, the coupon's own rule for a leg on
+             it. The section changes nothing printed.
 
 The operator's requests are read from runs/sofa/<d>/read_requests.json (the
 file the next rebuild applies); audit C3 reads the copy 11_coupon.json
@@ -88,6 +97,7 @@ from bet.sofa import (  # noqa: E402
     h2h,
     prematch_lineups,
     schedule_term_view,
+    stat_section,
     timeutil,  # noqa: E402
 )
 from bet.sofa.atomic import write_atomic  # noqa: E402
@@ -258,6 +268,57 @@ def read_set(run: Path, buffer: int = 0, unread: bool = False,
     return out
 
 
+def stat_section_set(run: Path, now: datetime.datetime, max_matches: int = 0,
+                     unread: bool = False) -> dict[str, list[dict[str, Any]]]:
+    """{"football": [compact leg, ...]} of the statistics section's legs
+    still qualifying and starting after MIN_MINUTES_TO_KICKOFF, best match
+    (largest p - 1/odds) first; `max_matches` > 0 keeps that many."""
+    doc = stat_section.load(run)
+    cutoff = now + datetime.timedelta(minutes=MIN_MINUTES_TO_KICKOFF)
+    reads = load_reads(run / "reads.json") if unread else []
+    store = analyses.load(run)
+    best: dict[int, float] = {}
+    legs: list[dict[str, Any]] = []
+    for r in stat_section.shown(doc):
+        ko = r.get("kickoff_utc")
+        if not r.get("still") or not isinstance(ko, str) or (
+                datetime.datetime.fromisoformat(ko.replace("Z", "+00:00")) <= cutoff):
+            continue
+        eid = int(r["sofascore_event_id"])
+        leg = {
+            "sport": "football", "sofascore_event_id": eid,
+            "group_key": f"sofa:{eid}", "match": r.get("match"),
+            "competition": r.get("competition"), "kickoff_utc": ko,
+            "market": r.get("market"), "subject": r.get("subject") or "",
+            "line": r.get("line"), "direction": r.get("direction"),
+            "period": None,
+            "superbet_market": r.get("superbet_market"),
+            "superbet_selection": r.get("superbet_selection"),
+            "offered_odds": r.get("odds"), "model_p": r.get("p"),
+            "confidence": r.get("confidence"), "stat_family": r.get("family"),
+            "p_minus_price": r.get("gap"), "in_set": "stat_section",
+        }
+        if unread and analyst_read(leg, reads):
+            continue
+        prior = analyses.latest(store, eid, "analyst")
+        if prior is not None:
+            full = analyses.full_pass(store, eid) or {}
+            leg["prior_analysis"] = {
+                **{k: prior.get(k) for k in PRIOR_FIELDS},
+                "full_pass_report": full.get("report"),
+                "full_pass_at_utc": full.get("recorded_at_utc")}
+        best[eid] = max(best.get(eid, -1.0), float(r.get("gap") or 0.0))
+        legs.append(leg)
+    order = sorted(best, key=lambda e: -best[e])
+    if max_matches > 0:
+        order = order[:max_matches]
+    rank = {e: i for i, e in enumerate(order)}
+    kept = [x for x in legs if x["sofascore_event_id"] in rank]
+    kept.sort(key=lambda x: (rank[x["sofascore_event_id"]],
+                             -float(x.get("p_minus_price") or 0.0)))
+    return {"football": kept} if kept else {}
+
+
 def parts(legs: list[dict[str, Any]], k: int) -> list[list[dict[str, Any]]]:
     """Whole matches in their read order, at most `k` per part."""
     order: list[str] = []
@@ -288,6 +349,10 @@ def main(argv: list[str] | None = None) -> int:
                     help="only these Sofascore event ids (comma-separated)")
     ap.add_argument("--dossier-dir", default=None,
                     help="write dossiers here, not runs/sofa/<d>/dossier")
+    ap.add_argument("--stat-section", action="store_true",
+                    help="the statistics section's legs (stat_section.json)")
+    ap.add_argument("--max-matches", type=int, default=0,
+                    help="--stat-section: keep the N best matches")
     args = ap.parse_args(argv)
     try:
         events = ({int(x) for x in args.event_ids.split(",") if x.strip()}
@@ -302,12 +367,17 @@ def main(argv: list[str] | None = None) -> int:
     run = Path(args.runs_dir) / args.date
     late: list[dict[str, Any]] = []
     try:
-        sets = read_set(run, args.buffer, args.unread,
-                        timeutil.now() if args.unread else None, late, events)
+        if args.stat_section:
+            sets = stat_section_set(run, timeutil.now(), args.max_matches,
+                                    args.unread)
+        else:
+            sets = read_set(run, args.buffer, args.unread,
+                            timeutil.now() if args.unread else None, late, events)
     except (OSError, ValueError, KeyError) as exc:
         print(f"read_set: {run}: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
-    out_dir = Path(args.out_dir) if args.out_dir else run / "read_set"
+    out_dir = (Path(args.out_dir) if args.out_dir
+               else run / ("read_set_stat" if args.stat_section else "read_set"))
     out_dir.mkdir(parents=True, exist_ok=True)
     for stale in out_dir.glob("read_set_*.json"):
         stale.unlink()
@@ -336,6 +406,10 @@ def main(argv: list[str] | None = None) -> int:
             write_atomic(path, json.dumps(legs, indent=1, ensure_ascii=False) + "\n")
             why = Counter(x["in_set"] for x in legs)
             matches = len({x["group_key"] for x in legs})
+            if args.stat_section:
+                print(f"{sport}: {len(legs)} statistics-section legs, {matches} "
+                      f"matches -> {path}")
+                continue
             print(f"{sport}: {len(legs)} legs, {matches} matches "
                   f"({why['required']} required, {why['buffer']} buffer) -> {path}")
     if events is not None:

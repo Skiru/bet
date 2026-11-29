@@ -186,6 +186,7 @@ tr.ap td{background:var(--t-good)}
  #abody tr.ap{background:var(--t-good)}
  .tabs{width:auto}.tabs button{flex:1}
 }
+#paneS{max-width:100%;overflow-wrap:anywhere}#sbody,#scount{margin:0 var(--gutr) 0 var(--gut)}.scard{box-sizing:border-box;max-width:100%;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:var(--s1)}h3.sm{font-size:14px;margin:14px 0 4px}h3.sm small{color:var(--mut);font-weight:400}
 @media print,(min-width:761px){
  body{font-size:13.5px}
  .cur{display:none!important}
@@ -213,7 +214,7 @@ Godziny w czasie Europe/Warsaw. Strona nie podaje ceny buildera ani stawek (buil
 <p class="note" id="meta"></p>
 </div></details>
 </header>
-<nav class="tabs" id="tabs"><button id="tabK" class="on">Kupon</button><button id="tabA">Wszystkie wyceny</button></nav>
+<nav class="tabs" id="tabs"><button id="tabK" class="on">Kupon</button><button id="tabS" hidden>Rynki statystyczne</button><button id="tabA">Wszystkie wyceny</button></nav>
 <div id="paneK">
 <div class="tool" id="tool">
 <div class="trow">
@@ -267,8 +268,22 @@ Kolumna <b>druk</b> mówi, czy wiersz jest na kuponie (<code>11_coupon.json</cod
 <div class="tw"><table class="legs"><thead><tr id="ahead"></tr></thead><tbody id="abody"></tbody></table></div>
 <div id="apager"><button class="btn" id="aprev">‹ poprzednia</button><span id="apage"></span><button class="btn" id="anext">następna ›</button></div>
 </div>
+<div id="paneS" hidden>
+<div class="viewonly"><b class="big">To nie kupon - sekcja do wyświetlania.</b> Kartki, rożne, strzały i faule po kursie 1.60–2.60, gdzie p ze statystyk meczu (bez ceny) przewyższa 1/kurs o więcej niż 5 pp. Niczego nie zmienia na kuponie (<b>KUPON___DATE__.pdf</b>), nie ma tu stawek ani kursów łączonych. Noga wchodzi do sekcji przy pierwszej budowie, która ją zobaczyła, z tamtym kursem i p; jeśli później wypadła, jest oznaczona „wypadła”.
+<p class="note" id="scap"></p></div>
+<div class="tool"><div class="bar" id="sbar">
+<label>rodzina<select id="sfam"><option value="">wszystkie</option><option value="cards">kartki</option><option value="corners">rożne</option><option value="shots">strzały</option><option value="fouls">faule</option></select></label>
+<label class="chk"><input type="checkbox" id="sopen" checked>tylko nierozpoczęte</label>
+<label class="chk"><input type="checkbox" id="sstill">bez wypadłych</label>
+<label class="chk"><input type="checkbox" id="sread">tylko z odczytem analityka</label>
+<label>szukaj<input type="search" id="sq" placeholder="mecz, rynek" autocomplete="off"></label>
+</div></div>
+<div id="scount"></div>
+<div id="sbody"></div>
+</div>
 <script id="priced" type="text/plain">__PRICED__</script>
 <script id="data" type="application/json">__DATA__</script>
+<script id="stat" type="application/json">__STAT__</script>
 <script>
 "use strict";
 const V=JSON.parse(document.getElementById("data").textContent),R=V.rows,B=V.builders,DAY="__DATE__";
@@ -575,7 +590,7 @@ restore();render();openBar(false);
 (function(){
 const $=id=>document.getElementById(id),blob=$("priced").textContent.trim();
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-if(!blob){$("tabs").style.display="none";return}
+if(!blob){$("tabA").hidden=true;if($("tabS").hidden)$("tabs").style.display="none";return}
 const PER=200,GLOSS={BELOW_CONFIDENCE_FLOOR:"pewność poniżej 0.70",BELOW_FLOOR:"pewność poniżej 0.70",NEGATIVE_LEG_EV:"pewność × kurs poniżej 0.90",
  BELOW_MIN_X:"pewność × kurs poniżej 0.90",MARGIN_TOO_HIGH:"marża drabinki powyżej 15%",ODDS_TOO_LOW:"kurs za niski",KICKED_OFF:"mecz rozpoczęty albo za blisko startu",ALREADY_PRINTED_PREV_DAY:"mecz już na kuponie poprzedniego dnia",
  STALE_PRICE:"cena nieświeża",NO_LINE_EVIDENCE:"brak krzywej i za mało rozliczonych linii",NOT_CALIBRATED:"brak krzywej dla tego p",NO_CLASS_CURVE:"brak krzywej klasy (kobiety / puchary drużynowe)",
@@ -639,5 +654,37 @@ $("ahead").onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return
 $("areset").onclick=()=>{document.querySelectorAll("#abar select,#abar input").forEach(e=>e.value="");sortK="kmin";sortD=1;page=0;render()};
 window.pricedTab={show,load,ready:()=>A!==null,rows:()=>A,pass,render};
 if(location.hash==="#wyceny")show(true);
+})();
+</script>
+<script>
+"use strict";
+// "Rynki statystyczne" (bet.sofa.stat_section_view): display only
+(function(){
+const $=id=>document.getElementById(id),S=JSON.parse($("stat").textContent||"null");
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+if(!S||!S.rows)return;
+$("tabS").hidden=false;$("tabs").style.display="";$("scap").textContent=S.caption+" Ocenia ją test T-STAT-SECTION-FORWARD (nogi pierwszych 150 meczów sekcji w kolejności startu): zostaje tylko, jeśli pobije kontrolę i zarobi po podatku.";
+const FAM={cards:"kartki",corners:"rożne",shots:"strzały",fouls:"faule"};
+function show(on){["paneK","paneA"].forEach(id=>{if(on)$(id).hidden=true});$("paneS").hidden=!on;
+ $("tabS").classList.toggle("on",on);if(on){$("tabK").classList.remove("on");$("tabA").classList.remove("on")}render()}
+$("tabS").addEventListener("click",()=>show(true));
+["tabK","tabA"].forEach(id=>$(id).addEventListener("click",()=>{$("paneS").hidden=true;$("tabS").classList.remove("on")}));
+const hm=t=>{if(!t)return"";const d=new Date(t);return d.toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})};
+function pass(r){if($("sfam").value&&r.family!==$("sfam").value)return false;
+ if($("sopen").checked&&r.ko_utc&&new Date(r.ko_utc)<=new Date())return false;
+ if($("sstill").checked&&!r.still)return false;
+ if($("sread").checked&&!(r.notes&&r.notes.length))return false;
+ const q=$("sq").value.trim().toLowerCase();if(q&&!(r.match+" "+r.competition+" "+r.market).toLowerCase().includes(q))return false;return true}
+function render(){const rows=S.rows.filter(pass);
+ $("scount").textContent=rows.length+" z "+S.rows.length+" nóg sekcji • "+new Set(rows.map(r=>r.event_id)).size+" meczów";
+ let last="",h="";
+ rows.forEach(r=>{if(r.event_id!==last){h+='<h3 class="sm">'+esc(hm(r.ko_utc))+" "+esc(r.match)+' <small>'+esc(r.competition)+'</small></h3>';last=r.event_id}
+  const notes=(r.notes||[]).map(n=>'<div class="sub"><b>'+esc(n.verdict)+'</b> '+esc(n.author)+(n.stability?" · "+esc(n.stability.toLowerCase()):"")+": "+esc(n.reason)+'</div>').join("")||'<div class="sub">odczyt analityka: brak</div>';
+  h+='<div class="scard"><div><b>'+esc(r.market)+'</b> <span class="sub">['+esc(FAM[r.family]||r.family)+']</span>'+(r.still?"":' <span class="sub">(wypadła)</span>')+'</div>'+
+   '<div>kurs <b>'+esc(r.odds)+'</b>'+(r.odds_now&&r.odds_now!==r.odds?" (teraz "+esc(r.odds_now)+")":"")+' · p '+esc(r.p)+' · 1/kurs '+esc(r.implied)+' · różnica '+(r.gap>0?"+":"")+esc((r.gap*100).toFixed(1))+' pp'+(r.confidence!=null?" · pewność "+esc(r.confidence):"")+'</div>'+
+   [r.matchup,r.referee,r.h2h,r.style].filter(Boolean).map(t=>'<div class="sub">'+esc(t)+'</div>').join("")+notes+'</div>'});
+ $("sbody").innerHTML=h||"<p>Nic nie spełnia filtrów.</p>"}
+document.querySelectorAll("#sbar input,#sbar select").forEach(el=>el.addEventListener("input",render));
+if(location.hash==="#statystyki")show(true);
 })();
 </script></body></html>

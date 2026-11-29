@@ -69,7 +69,11 @@ def test_no_gate_stage_or_grader_reads_the_record() -> None:
                "scripts/sofa/build_slip.py",
                # read-only evidence (11-05 lineup signal): our confidence
                # of graded legs, never a gate
-               "scripts/sofa/measure_lineup_price_signal.py"}
+               "scripts/sofa/measure_lineup_price_signal.py",
+               # the statistics section's record (display only, epochs.
+               # STAT_SECTION_FROM_UTC): COUPON_ASSEMBLY writes
+               # stat_section.json from it beside the coupon, no gate reads it
+               "src/bet/sofa/stat_section.py"}
     hits = set()
     for base in ("src/bet/sofa", "scripts/sofa"):
         for path in (ROOT / base).rglob("*.py"):

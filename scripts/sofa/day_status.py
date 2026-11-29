@@ -531,6 +531,58 @@ def settleability_check(date: str, config: Path | None = None) -> Check:
                  f"fit_settleability.py --before {date} --dated before the build")
 
 
+# The share of the day's football fixtures already started at the first print
+# above which the day began too late (operator 2026-11-29: a 12:31Z start
+# lost 13,987 legs, Everton - Liverpool among them). First prints of
+# 10-27..11-28: 2-17% on a day started 06:39-09:20Z, 26% / 46% on the
+# 10:41Z / 13:44Z starts; 11-29 (14:37Z) 73%.
+LATE_START_SHARE = 0.20
+# with no build yet, a day still unbuilt at this UTC hour is a WARN
+LATE_START_NO_BUILD_HOUR = 8
+
+
+def _print_times(run: Path) -> list[datetime]:
+    out = []
+    for p in (run / "printed").glob("*.json") if (run / "printed").is_dir() else []:
+        try:
+            out.append(datetime.strptime(p.stem[:15], "%Y%m%dT%H%M%S").replace(
+                tzinfo=UTC))
+        except ValueError:
+            continue
+    return sorted(out)
+
+
+def start_check(run: Path, now: datetime) -> Check:
+    """Did the day start before its football? The share of 02_fixtures.json's
+    football fixtures that had started at the first print (printed/<ts>.json),
+    or by now while nothing is printed."""
+    try:
+        fixtures = [f for f in _json(run / "02_fixtures.json")
+                    if f.get("sport") == "football" and f.get("kickoff_utc")]
+    except (OSError, ValueError):
+        fixtures = None
+    if fixtures is None:
+        if (run.name == now.strftime("%Y-%m-%d")
+                and now.hour >= LATE_START_NO_BUILD_HOUR):
+            return Check("start", WARN,
+                         f"no 02_fixtures.json at {_z(now)} - the day is not built; "
+                         "start /sofa-day before the afternoon football")
+        return Check("start", NOT_CHECKED, "no 02_fixtures.json")
+    if not fixtures:
+        return Check("start", NOT_CHECKED, "no football fixtures")
+    prints = _print_times(run)
+    at = prints[0] if prints else now
+    started = sum(1 for f in fixtures if _utc(str(f["kickoff_utc"])) <= at)
+    share = started / len(fixtures)
+    what = f"first print {_z(at)}" if prints else f"nothing printed yet ({_z(now)})"
+    detail = (f"{what}: {started} of {len(fixtures)} football fixtures "
+              f"({share:.0%}) had started")
+    if share > LATE_START_SHARE:
+        return Check("start", WARN, detail + f" - above {LATE_START_SHARE:.0%}: "
+                     "the day started too late (sofa-day before ~07:00Z)")
+    return Check("start", OK, detail)
+
+
 def fixtures_check(run: Path) -> Check:
     status = fs.load(run)
     if not status:
@@ -643,6 +695,7 @@ def checks(runs: Path, date: str, now: datetime,
         ledger_check(runs, date),
         clv_check(runs, date, now),
         coupon_check(run, now),
+        start_check(run, now),
         icloud_check(runs, date),
         settleability_check(date),
         line_evidence_check(date),

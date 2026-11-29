@@ -3752,6 +3752,26 @@ def lesser_loss_mark(date: str, build_at: datetime | None = None) -> bool:
     return _audit_1023_on(LESSER_LOSS_MARK_FROM_UTC, date, build_at)
 
 
+# The "Rynki statystyczne" section of KUPON_<d>.html (bet.sofa.stat_section;
+# operator 2026-11-29 "ZRÓB WSZYSTKO" on the proposal of that evening): football
+# cards / corners / shots / fouls rows at 1.60-2.60 whose statistics' p beats
+# 1/odds by more than 5 pp, recorded by COUPON_ASSEMBLY in stat_section.json
+# (with a control group, p <= 1/odds) and shown on the HTML with their
+# evidence. Display only: the coupon (11_coupon.json, the PDF) is unchanged,
+# no leg is added, removed or re-ranked, no ledger group. Measured before the
+# start: -3.2% [-5.1, -1.3] before the tax (-14.8% after) on settled rows
+# 09-18..11-28 - no edge over the price, and the page says so. Judged forward by
+# T-STAT-SECTION-FORWARD (pre-registration
+# docs/sofa/evidence/sekcja_statystyczna_prereg_2026-11-29.md).
+STAT_SECTION_FROM_UTC: datetime | None = datetime(2026, 11, 30, 0, 0, tzinfo=UTC)
+
+
+def stat_section(date: str, build_at: datetime | None = None) -> bool:
+    """Does the build record the statistics-market section
+    (STAT_SECTION_FROM_UTC on the day being built and the build clock)?"""
+    return _audit_1023_on(STAT_SECTION_FROM_UTC, date, build_at)
+
+
 # What a national football side and a tennis Finals player play for - a
 # display-only stakes flag (bet.sofa.stakes_groups; operator 2026-11-18,
 # pre-registration docs/sofa/evidence/stakes_prereg_football_2026-11-18.md

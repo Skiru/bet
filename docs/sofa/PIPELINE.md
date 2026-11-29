@@ -3049,6 +3049,21 @@ niego 08).
     grupy epok księgi.** Podejrzenie (nie pomiar): puchary kontynentalne
     -16,8 pp względem ceny na 14 meczach hold-out - ponowny pomiar przy ~100.
     Test: `T-RATING-MARKET-GAP-flag`.
+  - **Sekcja „Rynki statystyczne”** (od `epochs.STAT_SECTION_FROM_UTC` =
+    2026-11-30 00:00Z, operator 2026-11-29 „ZRÓB WSZYSTKO”;
+    `bet.sofa.stat_section`): COUPON_ASSEMBLY przy każdej budowie zapisuje
+    `stat_section.json` z `08_refusals.json` — piłka, kartki / rożne / strzały
+    / faule (bez propsów zawodników, bez goli), kurs 1,60–2,60, p ze statystyk
+    − 1/kurs > 0,05 (sekcja) albo p ≤ 1/kurs (kontrola, niepokazywana). Noga
+    wchodzi przy pierwszej budowie z tamtym kursem i p; jeśli wypadnie, zostaje
+    z `still: false`. Zakładka „Rynki statystyczne” w `KUPON_<d>.html`
+    (`bet.sofa.stat_section_view`) pokazuje każdą nogę z zestawieniem z
+    dossier, sędzią (kartki), h2h jej licznika, stylem i odczytami analityków;
+    `read_set.py --stat-section` (`/sofa-analyze sekcja`) pisze ich zestaw do
+    `read_set_stat/` i dossier. **Tylko do wyświetlania: kupon, PDF, bramki i
+    księga bez zmian.** Pomiar: −3,2% [−5,1; −1,3] przed podatkiem, −14,8% po,
+    przewagi nad ceną nie ma (`docs/sofa/evidence/sekcja_statystyczna_prereg_2026-11-29.md`);
+    test `T-STAT-SECTION-FORWARD` zostawia albo wycofuje sekcję.
   - `lesser_loss` na nodze i podsumowanie `lesser_loss` w dokumencie (od
     `epochs.LESSER_LOSS_MARK_FROM_UTC` = 2026-11-11 14:55Z - operator przesunął
     z 11-12 00:00Z („WŁĄCZ TERAZ I PRZEBUDUJ"); prośba operatora

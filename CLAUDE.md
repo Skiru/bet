@@ -59,6 +59,7 @@ agents and hand-offs; `docs/sofa/CONFIG.md` config files and the refit loop.
 | `late_resolve.json` | the late RESOLVE passes (`epochs.LATE_RESOLVE_FROM_UTC`, `bet.sofa.late_resolve`): board entries the morning could not bridge re-asked while open; only new fixtures added, every old row kept |
 | `fixture_status.json`, `sport_fixtures.json` | FIXTURE_CHECK's fresh starts / statuses; pinned Sofascore ids of sport games |
 | `unmapped_prices/<ts>.jsonl.gz`, `unmapped_prices/<sport>_<ts>.jsonl.gz` | prices of markets OFFER does not read; from 2026-11-05 also SHADOW's (hockey / basketball / volleyball) and the CS2 snapshot's (`shadow.reads_market` / `cs2.reads_market`), one file per snapshot and sport under the event's day, from the payload already fetched, plus `sport` / `marketId`, `sofascore_event_id` null (join on `superbet_event_id`); `unmapped_prices.read(dir)` = OFFER's files only, `read(dir, sport)` a sport's - a record, read by nothing but `measure_*` (`test_unmapped_prices_sports.py`) |
+| `stat_section.json` | the "Rynki statystyczne" record (`bet.sofa.stat_section`, from `STAT_SECTION_FROM_UTC` 2026-11-30 00:00Z, operator 11-29): football cards / corners / shots / fouls rows (no player props) at 1.60-2.60 with p_central - 1/odds > 0.05 (section) or <= 0 (control), written by COUPON_ASSEMBLY from `08_refusals.json` on every build, append-only per key (first sight keeps its odds / p; dropped out = `still: false`); the KUPON html tab "Rynki statystyczne" shows the section legs with the dossier matchup, referee, h2h of the leg's metric, style and every read (`bet.sofa.stat_section_view`); `read_set.py --stat-section` (`/sofa-analyze sekcja`) writes their read set and dossiers to `read_set_stat/`. **Display only**, not the coupon; measured -3.2% [-5.1, -1.3] before the tax, -14.8% after, no edge (`docs/sofa/evidence/sekcja_statystyczna_prereg_2026-11-29.md`); `T-STAT-SECTION-FORWARD` (first 150 section matches) keeps or withdraws it |
 | `06_coupon.json` | the priced VALUE selector - **not the coupon** |
 | `runs/sofa/paper/bb_handicap/<d>.json`, `ledger.json` | a pre-registered PAPER test (operator 2026-10-31): basketball handicap where Superbet price x bet365 OPENING fair p > 1 (`bet.sofa.paper_bb_handicap`, `T-PAPER-BB-HANDICAP-B365-OPEN`); forward bet365 only from `prestart/<d>/<id>.json` captured before tip-off (`--capture --loop`, started by `shadow_daily.py`, `day_status` `loop:paper_capture`); forward from 11-01 apart from the backtest (post-match line, a look-ahead), judged once on the first 300 selections in kickoff order (later ones apart) - no stake, read by nothing the coupon reads, never a reason for a leg |
 
@@ -576,6 +577,12 @@ and a miss recorded before a rule's switch never blocks that rule.
   "STABILITY") stays `None` - only after T-STABILITY-LABEL-FORWARD
   (from 11-17, 300 CHWIEJNA pairs, `measure_stability_label.py measure
   --from-reads`) passes and with the operator's go.
+
+- **Day start** (operator 2026-11-29: a 12:31Z start lost 13,987 legs, 73%
+  of the day's football started before the first print): `/sofa-day` starts
+  by ~05:30-06:30Z; `day_status.py` `start` WARNs above 20% of the football
+  fixtures started at the first print (10-27..11-28 on time: 2-17%), and at
+  08:00Z on a day not built.
 
 ### Measured sports (hockey, basketball, volleyball, CS2)
 

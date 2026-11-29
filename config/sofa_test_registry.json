@@ -985,6 +985,38 @@
           "quote": "Volleyball \"1.Set/Mecz\" (Superbet 230059)"
         }
       ]
+    },
+    {
+      "id": "T-STAT-SECTION-FORWARD",
+      "registered_on": "2026-11-29",
+      "status": "REGISTERED",
+      "hypothesis": "Football statistics legs (cards / corners / shots / fouls) at 1.60-2.60 whose statistics' p (SHEET p_central) beats 1/odds by more than 5 pp realise better against their price than the same families and prices with p <= 1/odds, and return more than the stake after the 12% tax.",
+      "rule": "bet.sofa.stat_section (stat_section_v1, frozen 2026-11-29): COUPON_ASSEMBLY records every qualifying not-started row of 08_refusals.json in runs/sofa/<d>/stat_section.json at its first sight (odds and p of that build); section = p - 1/odds > 0.05, control = p <= 1/odds; reasons KICKED_OFF, NO_PRICE, STALE_PRICE, NO_FETCHED_AT, FIXTURE_NOT_AS_SCHEDULED, NOT_SETTLEABLE, NO_FIXTURE, ALREADY_PRINTED_PREV_DAY out of both. Display only (KUPON html tab), the coupon unchanged.",
+      "population": "Section and control rows of stat_section.json from 2026-11-30, graded WIN / LOSS by their key in sofa_settled_row (refund / ungraded out), at the first snapshot's odds.",
+      "data_window": {
+        "from": "2026-11-30",
+        "to": null
+      },
+      "required_n": {
+        "matches": 150,
+        "legs_min": 300,
+        "basis": "11-29 dry run: ~570 section legs a day in ~70 matches; the operator's 300 legs alone would be a few dozen matches, so the judgement waits for the legs of the first 150 section matches in kickoff order (>= 300 legs). History: section 29,290 legs / 4,473 matches 09-18..11-28."
+      },
+      "evaluation": "scripts/sofa/measure_stat_section.py forward --from 2026-11-30 --first-matches 150: section minus control (hit - 1/odds) as one paired match bootstrap (1000 draws, 95% interval); section ROI before and after the 12% tax with its interval; families and legs with confidence > 1/odds reported beside. Pre-registration measurement (history mode, same script): difference all +3.95 pp [+2.8, +5.2], hold-out >= 11-10 +2.9 [+0.5, +5.7]; section ROI -3.2% [-5.1, -1.3] before the tax, -14.8% after.",
+      "stop_criterion": "Judged once at the first 150 section matches in kickoff order. The section STAYS (PASSED) when the section minus control interval lies above 0 AND the section ROI after the 12% tax is above 0 (point estimate); otherwise NOT_PASSED and the section is withdrawn (proposed to the operator: STAT_SECTION_FROM_UTC off). Nothing on the coupon changes either way.",
+      "caveat": "The operator's proposal named 300 legs; the 150-match minimum was added before the start for power. At the measured -3.2% before the tax the after-tax condition needs ~12 pp more hits than history - withdrawal is the expected outcome, said before the start.",
+      "evidence": [
+        {
+          "source": "docs/sofa/evidence/sekcja_statystyczna_prereg_2026-11-29.md",
+          "line": 1,
+          "quote": "Sekcja „Rynki statystyczne” — pomiar i pre-rejestracja (2026-11-29)"
+        },
+        {
+          "source": "tests/sofa/test_stat_section.py",
+          "line": 1,
+          "quote": "The \"Rynki statystyczne\" section (operator 2026-11-29)"
+        }
+      ]
     }
   ]
 }

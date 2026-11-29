@@ -29,7 +29,8 @@ from bet.sofa import analyses as an
 from bet.sofa import confidence as cf
 from bet.sofa import coupon_results as cr
 from bet.sofa import coupon_sports as cs
-from bet.sofa import dossier, priced_view
+from bet.sofa import dossier, priced_view, stat_section_view
+from bet.sofa import stat_section as ss
 from bet.sofa.atomic import tmp_path
 from bet.sofa.lesser_loss import label as lesser_loss_label
 from bet.sofa.peer_choice import label as peer_label
@@ -380,9 +381,13 @@ def build_view(
 
 
 def render_html(date: str, view: Mapping[str, Any],
-                priced: Mapping[str, Any] | None = None) -> str:
+                priced: Mapping[str, Any] | None = None,
+                stat: Mapping[str, Any] | None = None) -> str:
     """`priced`: the "Wszystkie wyceny" tab's payload (bet.sofa.priced_view;
-    None: the page has no such tab)."""
+    None: the page has no such tab). `stat`: the "Rynki statystyczne" tab's
+    (bet.sofa.stat_section_view; None: no such tab)."""
+    stat_data = json.dumps(stat, ensure_ascii=False,
+                           separators=(",", ":")).replace("<", "\\u003c")
     data = json.dumps(view, ensure_ascii=False, separators=(",", ":"))
     # a JSON string inside <script>: nothing in it may close the element or
     # open a comment ("<\\!--" is no JSON escape - JSON.parse refused the page)
@@ -390,7 +395,7 @@ def render_html(date: str, view: Mapping[str, Any],
     # base64 holds no "<": safe inside its element as it is
     blob = priced_view.encode(priced) if priced is not None else ""
     return (_TEMPLATE.replace("__DATE__", date).replace("__PRICED__", blob)
-            .replace("__DATA__", data))
+            .replace("__STAT__", stat_data).replace("__DATA__", data))
 
 
 def write_html(run: Path, doc: Mapping[str, Any], day: str,
@@ -418,8 +423,14 @@ def write_html(run: Path, doc: Mapping[str, Any], day: str,
         matchups = dossier.matchups_for_legs(run, cf.printed_singles(named))
     except (sqlite3.Error, OSError, ValueError, KeyError, TypeError):
         matchups = {}
+    # bet.sofa.stat_section: the statistics-market section, display only; a
+    # failed read leaves the tab out, never the page
+    try:
+        stat = stat_section_view.build(run, ss.load(run))
+    except (sqlite3.Error, OSError, ValueError, KeyError, TypeError):
+        stat = None
     tmp.write_text(render_html(day, build_view(named, day, status, results,
-                                               store, matchups), priced),
+                                               store, matchups), priced, stat),
                    encoding="utf-8")
     os.replace(tmp, out)
     return out

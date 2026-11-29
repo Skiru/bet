@@ -6,6 +6,13 @@ argument-hint: "dzisiaj | wczoraj | YYYY-MM-DD"
 Run one betting day, from nothing to a verified PDF coupon, unattended. Skip a step only
 when the operator asked for a bare run, and name the skip in the report.
 
+**Start before the football** (operator 2026-11-29: a 12:31Z start lost 13,987 legs -
+73% of the day's football had started at the first print, Everton - Liverpool among
+them). Start by ~05:30-06:30Z, never after 09:00Z on a full day; `day_status.py` `start`
+WARNs when more than 20% of the day's football fixtures had started at the first print
+(or by now, nothing printed), and at 08:00Z on a day not built at all. A late day says so
+in its report (the share lost).
+
 `$ARGUMENTS`: `dzisiaj`/`today`, `wczoraj`/`yesterday` or `YYYY-MM-DD`; empty = today
 (`date -u +%F`). The betting day is UTC. `<D>` = the date, `<D-1>` the day before.
 

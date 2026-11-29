@@ -1,6 +1,6 @@
 ---
 description: "Run the sofa analysts over a day that already has 11_coupon.json - the C3 read set (20 best-value matches, printed builder legs, the operator's 'dodatkowo' positions, or with 'okno 14-17' the window's 20 best matches on fresh prices) - via read_set.py, merge their reports with merge_reads.py, rebuild with rebuild_day.py, repeat until C3 is clean. No SAMPLES by hand."
-argument-hint: "dzisiaj | wczoraj | YYYY-MM-DD [okno <od>-<do>] [dodatkowo: <pozycje>]"
+argument-hint: "dzisiaj | wczoraj | YYYY-MM-DD [okno <od>-<do>] [dodatkowo: <pozycje>] [sekcja [N]]"
 ---
 
 Get the analysts' read of a built day into `vetoes.json` / `reads.json`. CONFIDENCE and COUPON_ASSEMBLY read both, so this always ends in a
@@ -64,6 +64,28 @@ prices moved into the day's 20; parts of 5 matches read in parallel - a part of 
 took 8.6 min on 10-27, and the window's first kickoffs do not wait) and steps 3-6 as usual; the final
 rebuild re-renders the PDF / HTML and the iCloud copy. Report the window's matches by
 name with their read verdicts.
+
+## 1b. "sekcja [N]" -> the statistics section's legs (instead of the C3 read set)
+
+The "Rynki statystyczne" tab of KUPON html (`bet.sofa.stat_section`, from 2026-11-30;
+display only - nothing on the coupon changes) shows each leg's analyst read. On
+`sekcja` (optionally `sekcja 10` = the 10 matches with the largest p - 1/odds), read
+those legs instead of step 2's set:
+
+```bash
+.venv/bin/python scripts/sofa/ensure_bridge.py
+PYTHONPATH=src:. .venv/bin/python scripts/sofa/read_set.py --date <date> --stat-section [--max-matches N] --split 6
+```
+
+Files land in `runs/sofa/<date>/read_set_stat/` (never the coupon's `read_set/`); give the
+football analysts those paths and the report names
+`runs/sofa/<date>/<date>_analiza_sekcja[_<i>].md`. Merge with `merge_reads.py` as usual
+(a read of a leg off the coupon is display only; a WATCH / NO_BET on a leg that is on the
+coupon removes it by the coupon's own rule), then re-render the page:
+`PYTHONPATH=src:. .venv/bin/python scripts/sofa/build_coupon_html.py --date <date>` (no
+rebuild needed unless a coupon leg was read). Skip step 5's C3 loop. Report: legs, matches,
+every WATCH / NO_BET, and say the section's measured price: about -3% before the 12% tax,
+-15% after, no edge (`stat_section.caption()`).
 
 ## 2. The read set
 

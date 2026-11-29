@@ -57,7 +57,7 @@ from bet.sofa import rating_market_gap as rmg  # noqa: E402
 from bet.sofa import sport_identity as si  # noqa: E402
 from bet.sofa import stakes as stakes_mod  # noqa: E402
 from bet.sofa import stakes_groups as sgroups  # noqa: E402
-from bet.sofa import timeutil  # noqa: E402
+from bet.sofa import stat_section, timeutil  # noqa: E402
 from bet.sofa.atomic import write_atomic  # noqa: E402
 from bet.sofa.confidence import (  # noqa: E402
     BUILDER_MIN_X,
@@ -89,6 +89,7 @@ from bet.sofa.epochs import (  # noqa: E402
     same_event_dedup,
     stakes_groups,
 )
+from bet.sofa.epochs import stat_section as stat_section_on  # noqa: E402
 from bet.sofa.football_score_markets import (  # noqa: E402
     display_market as score_display_market,
 )
@@ -539,6 +540,26 @@ def render_md(doc: dict[str, Any], date: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def record_stat_section(run: Path, date: str, at: datetime.datetime,
+                        boards: dict[int, tuple[str, str]]) -> int | None:
+    """epochs.STAT_SECTION_FROM_UTC: stat_section.json beside the coupon
+    (display only - bet.sofa.stat_section). The section's legs open now, or
+    None when off / no refusal record; a failure is a WARN on stderr and
+    never stops the coupon."""
+    if not stat_section_on(date, at):
+        return None
+    try:
+        got = stat_section.record(run, date, at, boards)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"WARN stat_section: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return None
+    if got is None:
+        print("WARN stat_section: no refusal record - section not recorded",
+              file=sys.stderr)
+        return None
+    return sum(1 for r in stat_section.shown(got) if r.get("still"))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--date", required=True)
@@ -647,6 +668,7 @@ def main() -> int:
                  json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     write_atomic(run / COUPON_ARTIFACT.replace(".json", ".md"),
                  render_md(doc, args.date))
+    section = record_stat_section(run, args.date, at, boards)
     unmatched = [r for r in doc["read_requests"] if not r["covers"]]
     for r in unmatched:
         print(f"UNMATCHED_READ_REQUEST: {json.dumps(r)}", file=sys.stderr)
@@ -670,6 +692,7 @@ def main() -> int:
             "legs_with_peers": doc["peer_choice"]["legs_with_peers"],
             "stakes_fixtures": doc["peer_choice"]["stakes_fixtures"],
             "price_gap_legs": doc["price_gap"]["legs"],
+            "stat_section_legs": section,
         },
         "output_path": str(run / COUPON_ARTIFACT),
     }))

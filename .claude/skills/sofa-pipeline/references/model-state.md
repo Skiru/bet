@@ -534,6 +534,23 @@ Annotation only: nothing added, removed, re-ranked; no confidence moves; no
 ledger group. `docs/sofa/evidence/mniej_zle_nogi_2026-11-11.md`;
 pre-registered `T-LESSER-LOSS-flag` (`scripts/sofa/measure_lesser_loss.py`).
 
+### Statistics-market section (2026-11-30 00:00Z, `STAT_SECTION_FROM_UTC`; operator 2026-11-29 "ZRÓB WSZYSTKO"; display only, no ledger group)
+
+`bet.sofa.stat_section`: football cards / corners / shots / fouls (no player
+props, no goals) at 1.60-2.60 with p_central - 1/odds > 0.05, recorded by
+COUPON_ASSEMBLY in `stat_section.json` with a control (p <= 1/odds), shown on
+the KUPON html tab with matchup / referee / h2h / style / reads. Measured on
+settled rows 09-18..11-28 (`measure_stat_section.py history`, match
+bootstrap): section -3.2% [-5.1, -1.3] before the tax (-14.8% after), control
+-11.0%; section minus control (hit - 1/odds) +3.95 pp [+2.8, +5.2], hold-out
+>= 11-10 +2.9 [+0.5, +5.7]; families: cards -2.3, corners -5.7 [-8.3, -3.0],
+shots -1.6, fouls +1.5 (all intervals cross 0 but corners). The statistics
+rank within the price, they do not beat it. A 24-cell grid (gap 0.05-0.15 x
+no corners x sample >= 0/10/20) found no cell above 0 in both halves; player
+props in the band -26%. `T-STAT-SECTION-FORWARD` (first 150 section matches):
+stays only if section - control > 0 AND ROI after tax > 0 - withdrawal
+expected. `docs/sofa/evidence/sekcja_statystyczna_prereg_2026-11-29.md`.
+
 ### Group stakes flags, national football + tennis Finals (2026-11-19 00:00Z, `STAKES_GROUPS_FROM_UTC`; operator 2026-11-18; display only, no ledger group)
 
 `bet.sofa.stakes_groups`, computed in COUPON (build_coupon, read-only DB, no

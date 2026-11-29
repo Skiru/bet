@@ -2028,7 +2028,15 @@ def write_for_legs(
     try:
         for event_id, these in by_event.items():
             sport = str(these[0].get("sport") or "football")
-            match_legs = full.get(event_id) or these
+            match_legs = list(full.get(event_id) or [])
+            # a leg read off the coupon (the statistics section,
+            # bet.sofa.stat_section) joins its match's legs, so its matchup /
+            # h2h metric is computed too
+            known = {matchup_key(x) for x in match_legs}
+            match_legs += [x for x in these if x.get("in_set") == "stat_section"
+                           and matchup_key(x) not in known]
+            if not match_legs:
+                match_legs = these
             doc = build(
                 con,
                 run,

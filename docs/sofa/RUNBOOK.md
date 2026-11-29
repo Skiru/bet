@@ -38,6 +38,13 @@ Kolejność `/sofa-day` (od 2026-10-05, jeden kupon ze statystyk):
 
 ## 0. Zanim cokolwiek ruszy
 
+**Start dnia przed piłką** (operator 2026-11-29): `/sofa-day` rusza ok.
+05:30–06:30Z, nigdy po 09:00Z w pełny dzień. 11-29 start o 12:31Z stracił
+13 987 nóg (73% meczów piłki zaczęło się przed pierwszym drukiem, wśród nich
+Everton – Liverpool). `day_status.py` `start` ostrzega, gdy przy pierwszym
+druku wystartowało ponad 20% meczów piłki (dni na czas 10-27..11-28: 2–17%),
+oraz o 08:00Z, gdy dzień nie jest zbudowany.
+
 ```bash
 date -u +%F                                             # doba zakładowa kuponu jest w UTC
 .venv/bin/python scripts/sofa/ensure_bridge.py          # most, ZAWSZE pierwszy: podnosi go, potem check_bridge
