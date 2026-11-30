@@ -173,6 +173,9 @@ def fact_sourced(reason: str) -> bool:
     return real_defect or any(DATED.search(t) for t in WEB_TAG.findall(reason))
 
 
+SECTION_REPORT = "sekcja"
+
+
 def report_kind(name: str) -> dict[str, Any]:
     """What a report file is: `verifier` for "<d>_weryfikacja*", else the
     analyst's `sport` ("<d>_analiza_football_2.md" -> football; None when
@@ -180,7 +183,12 @@ def report_kind(name: str) -> dict[str, Any]:
     if "_weryfikacja" in name:
         return {"verifier": True, "sport": None}
     m = re.search(r"_analiza_([a-z0-9]+)", name)
-    return {"verifier": False, "sport": m.group(1) if m else None}
+    sport = m.group(1) if m else None
+    # "<d>_analiza_sekcja[_<i>].md": the "Rynki statystyczne" section's read
+    # (/sofa-analyze sekcja) - football legs only (bet.sofa.stat_section).
+    if sport == SECTION_REPORT:
+        sport = "football"
+    return {"verifier": False, "sport": sport}
 
 
 def report_run(path: Path) -> Path | None:

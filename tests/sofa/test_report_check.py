@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from bet.sofa.report_check import findings
+from bet.sofa.report_check import findings, report_kind
 from scripts.sofa import check_analyst_report
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -691,3 +691,10 @@ def test_undated_tags_and_series_streaks_after_review() -> None:
     assert not fact_sourced("DEFEKT: seria 5 porażek na mapie Nuke")
     assert fact_sourced("DEFEKT: Bo3 w ofercie - seria")
     assert fact_sourced("DEFEKT: best_of null, seria nieznana")
+
+
+def test_report_kind_section_report_is_football() -> None:
+    """A /sofa-analyze sekcja report reads football legs: its RYNEK: WATCH
+    is checked as a football report's (live 2026-11-30: refused as 'sekcja')."""
+    assert report_kind("2026-11-30_analiza_sekcja_3.md")["sport"] == "football"
+    assert report_kind("2026-11-30_analiza_sekcja.md")["sport"] == "football"

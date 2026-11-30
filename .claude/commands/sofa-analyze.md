@@ -82,8 +82,10 @@ football analysts those paths and the report names
 `runs/sofa/<date>/<date>_analiza_sekcja[_<i>].md`. Merge with `merge_reads.py` as usual
 (a read of a leg off the coupon is display only; a WATCH / NO_BET on a leg that is on the
 coupon removes it by the coupon's own rule), then re-render the page:
-`PYTHONPATH=src:. .venv/bin/python scripts/sofa/build_coupon_html.py --date <date>` (no
-rebuild needed unless a coupon leg was read). Skip step 5's C3 loop. Report: legs, matches,
+`PYTHONPATH=src:. .venv/bin/python scripts/sofa/build_coupon_html.py --date <date>`; then
+`rebuild_day.py --date <date>` anyway - a merge rewrites `reads.json`, and `day_status.py`
+reads `08_confidence.json` older than it as `coupon` BROKEN (STALE_CONFIDENCE) even when no
+coupon leg was read (2026-11-30). Skip step 5's C3 loop. Report: legs, matches,
 every WATCH / NO_BET, and say the section's measured price: about -3% before the 12% tax,
 -15% after, no edge (`stat_section.caption()`).
 
