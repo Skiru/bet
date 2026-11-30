@@ -1,7 +1,8 @@
-"""The "Wszystkie wyceny" tab of KUPON_<d>.html: every row the day priced.
+"""Every row the day priced, folded under each match of KUPON_<d>.html
+("wszystkie wyceny tego meczu").
 
 The operator (2026-10-21): "you compute markets but don't show them - why
-compute them?". The coupon page shows the printed legs; this tab lists every
+compute them?". The coupon page shows the printed legs; this view lists every
 row the confidence stages read - each football / tennis 05_sheet.json row and
 each priced Superbet side of the measured sports - with its odds, the
 statistics' p, the confidence where the stage got that far, whether it
@@ -14,7 +15,9 @@ record existed falls back to 05_sheet.json and the sports' legs, with the
 reason unknown ("?").
 
 `build` returns the payload (columnar, string-interned; the page inlines it
-gzip-compressed and renders it a page at a time).
+gzip-compressed and unpacks it the first time a match's fold is opened). Each
+event carries its Sofascore id - the page's join key to the match block - and
+its start (UTC).
 """
 
 from __future__ import annotations
@@ -164,7 +167,7 @@ class _Strings:
 def build(run: Path, doc: Mapping[str, Any], day: str,
           sides: Mapping[int, Sides], to_local: Any, minutes_of_day: Any,
           ) -> dict[str, Any] | None:
-    """The tab's payload, or None when the day has no priced row on disk.
+    """The view's payload, or None when the day has no priced row on disk.
     `doc` is the coupon artifact (11_coupon.json); `to_local` /
     `minutes_of_day` the page's own clock helpers (bet.sofa.coupon_html)."""
     sources: list[tuple[str, dict[str, Any]]] = []
@@ -199,7 +202,11 @@ def build(run: Path, doc: Mapping[str, Any], day: str,
             events.append([strs(row.get("sport") or "football"), row.get("match") or "",
                            row.get("competition") or "",
                            f"{ko:%Y-%m-%d %H:%M}" if ko else "",
-                           minutes_of_day(ko, day)])
+                           minutes_of_day(ko, day),
+                           # the page's join key to the match block, and the
+                           # start its clock tags read
+                           str(row.get("sofascore_event_id") or ""),
+                           str(row.get("kickoff_utc") or "")])
         return i
 
     def add(row: Mapping[str, Any], reason: str | None, conf: Any) -> None:
@@ -248,9 +255,35 @@ def build(run: Path, doc: Mapping[str, Any], day: str,
 
 def encode(payload: Mapping[str, Any]) -> str:
     """gzip + base64 of the payload's JSON (the page decompresses it with the
-    browser's DecompressionStream when the tab is first opened)."""
+    browser's DecompressionStream when a match's fold is first opened)."""
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
     return base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode("ascii")
+
+
+def event_key(payload: Mapping[str, Any], i: int) -> str:
+    """The page's match key of payload event `i`: its Sofascore id (the
+    coupon rows' `event_id`), else "p<i>" - an event no coupon row can join
+    (a sport game never identified) is its own block."""
+    eid = str(payload["events"][i][5] or "")
+    return eid or f"p{i}"
+
+
+def by_event(payload: Mapping[str, Any] | None) -> dict[str, list[Any]]:
+    """Per match key: [rows, sport, match, competition, ko_local, ko_min,
+    ko_utc] - the count each match block shows before the blob is unpacked,
+    and the header of a match only the priced rows hold."""
+    out: dict[str, list[Any]] = {}
+    if not payload:
+        return out
+    s, ev = payload["strs"], payload["events"]
+    for r in payload["rows"]:
+        k = event_key(payload, r[0])
+        got = out.get(k)
+        if got is None:
+            e = ev[r[0]]
+            got = out[k] = [0, s[e[0]], e[1], e[2], e[3], e[4], e[6]]
+        got[0] += 1
+    return out
 
 
 def decode(blob: str) -> dict[str, Any]:
@@ -264,6 +297,7 @@ def as_dicts(payload: Mapping[str, Any]) -> Iterable[dict[str, Any]]:
     for r in payload["rows"]:
         e = ev[r[0]]
         yield {"sport": s[e[0]], "match": e[1], "competition": e[2], "ko_local": e[3],
+               "event_id": e[5], "ko_utc": e[6],
                "market": s[r[1]], "family": s[r[2]], "line": s[r[3]],
                "direction": s[r[4]], "odds": r[5], "p": r[6], "confidence": r[7],
                "printed": r[8], "reason": s[r[9]]}

@@ -3056,8 +3056,8 @@ niego 08).
     / faule (bez propsów zawodników, bez goli), kurs 1,60–2,60, p ze statystyk
     − 1/kurs > 0,05 (sekcja) albo p ≤ 1/kurs (kontrola, niepokazywana). Noga
     wchodzi przy pierwszej budowie z tamtym kursem i p; jeśli wypadnie, zostaje
-    z `still: false`. Zakładka „Rynki statystyczne” w `KUPON_<d>.html`
-    (`bet.sofa.stat_section_view`) pokazuje każdą nogę z zestawieniem z
+    z `still: false`. `KUPON_<d>.html` pokazuje nogi sekcji w bloku ich meczu
+    (od 2026-11-30 bez osobnej zakładki; `bet.sofa.stat_section_view`), każdą z zestawieniem z
     dossier, sędzią (kartki), h2h jej licznika, stylem i odczytami analityków;
     `read_set.py --stat-section` (`/sofa-analyze sekcja`) pisze ich zestaw do
     `read_set_stat/` i dossier. **Tylko do wyświetlania: kupon, PDF, bramki i
@@ -3905,10 +3905,47 @@ jest polem artefaktu (rekord rodzin usunięty 2026-10-31, niżej). Filtry: okno 
 (Europe/Warsaw, minuty od lokalnej północy dnia), minimalna pewność,
 minimalne x (pewność × kurs), kurs od-do, sport, turniej, rynek, kierunek, tekst,
 „ukryj zablokowane", „tylko przeczytane przez analityków (z notatką)";
-kolumny sortowalne; grupowanie po meczu. Mecz, którego start z
+kolumny sortowalne; zawsze po meczu (od 2026-11-30 bez przełącznika „grupuj po
+meczu”, niżej). Mecz, którego start z
 `fixture_status.json` różni się od zegara nogi, ma znacznik ⚠ z godziną
 FIXTURE_CHECK i godziną jego sprawdzenia (10-08: start z rana nie nadążał za
 przesunięciem meczu).
+
+**Jedna strona, mecz zwijany (od 2026-11-30, operator: „html łatwy i
+przejrzysty do czytania, opcja zwijania wszystkich nóg meczu … NIE robić
+tabów i podziałów, nie rozdzielać nóg meczu”).** Strona nie ma zakładek ani
+osobnej sekcji „Bet Buildery”: każdy mecz to jeden blok (`tbody.mg` tabeli
+nóg), a w nim kolejno nogi kuponu (w wybranym sortowaniu), Bet Builder meczu
+(nogi z kursami pojedynczymi Superbetu, p łączne, „Kurs buildera: sprawdź na
+ekranie Superbetu” - nigdy kurs buildera), nogi sekcji „Rynki statystyczne”
+pod podnagłówkiem „sekcja statystyczna - nie na kuponie” (przerywana lewa
+krawędź; kurs, p, 1/kurs, różnica w pp, pewność, „wypadła”, zestawienie,
+sędzia, h2h, styl, odczyty) i zwinięte „wszystkie wyceny tego meczu (n)” -
+każdy wiersz, który dzień wycenił dla tego meczu, rozpakowany przy pierwszym
+rozwinięciu (`bet.sofa.priced_view`: zdarzenie niesie id Sofascore i start;
+`priced_view.by_event` daje liczbę n przed rozpakowaniem). Mecz z samymi
+nogami sekcji też jest blokiem. Nagłówek meczu (dotknięcie / przycisk z
+`aria-expanded`) zwija i rozwija mecz; zwinięty nadal mówi: godzina, mecz,
+turniej, sport, „za N min” / „rozpoczęty”, wynik (dzień rozliczony), liczby
+(„7 nóg kuponu · builder · 3 w sekcji”), najwyższa pewność i x nóg kuponu.
+Świeżo otwarta strona ma wszystkie mecze zwinięte (przegląd dnia); „Rozwiń
+wszystkie” / „Zwiń wszystkie” przy wyszukiwarce; wpisany tekst rozwija
+pasujące mecze. Tryb i ręcznie przełączone mecze zapisują się dla dnia
+(localStorage `kupon:<data>:fold`). Filtr „pokaż”: kupon + sekcja
+(domyślnie), tylko kupon, tylko sekcja, wszystkie mecze z wycenami (także
+mecze bez nogi na kuponie i w sekcji - same wyceny); chip „sekcja
+statystyczna” = tylko mecze z nogami sekcji. Nogi sekcji słuchają okna godzin,
+sportu, turnieju, kursu, kierunku, rynku (wewnętrzny klucz rynku, ten sam
+słownik co nogi kuponu), „nierozpoczęte”, tekstu, min. pewności i min. x
+(brak pewności nie przechodzi ustawionego minimum); filtr pola, którego noga
+sekcji nie ma (wynik, mniej złe, stabilność), ją ukrywa. Licznik mówi: mecze,
+nogi kuponu i nogi sekcji. Od odczytów na żądanie (2026-11-02) strona nie
+oznacza meczu „nieczytany” ani nogi buildera „nieczytana”; chip i filtr
+„przeczytane” znikają w dniu bez żadnego odczytu. Telefon: lista sortowania
+siedzi w otwartym panelu filtrów, przycisk zwijania to „Rozwiń” / „Zwiń”.
+Druk: wszystkie mecze narysowane i rozwinięte (styl ekranu zwija, druk nie),
+bez paska narzędzi i bez zwiniętych „wszystkich wycen”. Tylko widok: kupon,
+PDF i bramki bez zmian.
 
 **Wygląd pod iPhone'a i Maca (od 2026-10-26, operator).** Strona ma ciemny
 motyw (`color-scheme: dark`, marginesy bezpiecznego obszaru iPhone'a). Poniżej
@@ -3954,7 +3991,7 @@ meczu, którego nogi właśnie widać (karta jej nie powtarza; dotknięcie
 przewija do nagłówka meczu; znika przy otwartym panelu i bez grupowania).
 Noga, której odczyt jest taki sam jak nogi tuż nad nią w tym meczu, pokazuje
 w skrócie „to samo uzasadnienie co przy nodze wyżej” (pełny tekst po
-rozwinięciu bez zmian). Esc zamyka panel filtrów. Zakładka „Wszystkie wyceny”
+rozwinięciu bez zmian). Esc zamyka panel filtrów. Widok „Wszystkie wyceny”
 nazywa sport po polsku. HTML porcji 200 nóg powstaje dopiero przy jej
 rysowaniu (filtr przy 7970 nogach: ~8 ms zamiast ~23 ms na Macu).
 
@@ -3962,10 +3999,11 @@ rysowaniu (filtr przy 7970 nogach: ~8 ms zamiast ~23 ms na Macu).
 `reads.json`, który CONFIDENCE dołożył do nogi (`leg["reads"]`), jest na nodze:
 w HTML rozwijana notatka (werdykt, autor - analityk / weryfikator / automat -
 i pełne uzasadnienie; widać werdykt i początek tekstu), znacznik
-„przeczytana" przy KEEP (WATCH / NO_BET jak dotąd na czerwono), a mecz bez
-żadnej przeczytanej nogi na stronie ma znacznik „nieczytany". Noga buildera
+„przeczytana" przy KEEP (WATCH / NO_BET jak dotąd na czerwono); do
+2026-11-29 mecz bez żadnej przeczytanej nogi miał znacznik „nieczytany” (od
+2026-11-30 usunięty - odczyty są na żądanie). Noga buildera
 nie niesie odczytów - pokazuje odczyt tej samej nogi pojedynczej (klucz
-`coupon_results.key_of`) albo „nieczytana". Filtr „tylko przeczytane" liczy
+`coupon_results.key_of`), bez odczytu w HTML nic (PDF: „nieczytana”). Filtr „tylko przeczytane" liczy
 nogi z notatką (wcześniej: nogi z zestawu do czytania
 `confidence.legs_requiring_read`, także te, do których odczyt jeszcze nie
 dotarł). PDF (`build_coupon_pdf.read_label`): pod nogą każdy werdykt z
@@ -4023,20 +4061,22 @@ statystykach”. Noga stoi na własnej pewności i odczytach analityków; filtr
 zmian. Sprawdzian `T-FAMILY-SELECTION` wycofany; dawny pomiar zostaje jako
 historia (`docs/sofa/evidence/selection_walk_forward_2026-10-18.md`).
 
-**Zakładka „Wszystkie wyceny” (od 2026-10-21).** Operator: „liczycie rynki,
-a ich nie pokazujecie”. Druga zakładka strony pokazuje **każdy wiersz, który
-dzień wycenił** - piłka i tenis: każdy wiersz `05_sheet.json`; hokej / kosz /
+**„Wszystkie wyceny” (od 2026-10-21; od 2026-11-30 nie zakładka, tylko
+zwinięte „wszystkie wyceny tego meczu” w bloku każdego meczu, wyżej).**
+Operator: „liczycie rynki, a ich nie pokazujecie”. Widok pokazuje **każdy
+wiersz, który dzień wycenił** - piłka i tenis: każdy wiersz `05_sheet.json`; hokej / kosz /
 siatkówka / CS2: każda strona rynku Superbetu przeczytana przez
 SPORT_CONFIDENCE (rynki, których etap w ogóle nie czyta, `MARKET_NOT_ALLOWED`,
 zostają tylko licznikiem). Kolumny: godzina, mecz, sport, rynek w słowach
 Superbetu (`bet.sofa.superbet_names`; bez nazwy - stara etykieta), linia,
 kierunek, kurs, p statystyk (`p_central` / p modelu sportu), pewność (tylko
 gdy etap do niej doszedł), druk (pojedyncza / noga buildera / nie, z
-`11_coupon.json`) i powód. Filtry: sport, mecz, rodzina rynku, druk, powód,
-tekst; 200 wierszy na stronę, dane wpisane w plik jako gzip + base64 i
-rozpakowane (DecompressionStream) dopiero przy otwarciu zakładki. Nagłówek
-mówi wprost: „To nie kupon - podgląd wszystkich wycen”; bez x, stawek i
-kursów łączonych.
+`11_coupon.json`) i powód. Od 2026-11-30 w meczu: najpierw wiersze na
+kuponie, potem wg pewności i p, 300 naraz („pokaż wszystkie”); filtry
+zakładki (sport, mecz, rodzina, druk, powód) zastąpił filtr strony i mecz
+jako miejsce; dane wpisane w plik jako gzip + base64 i rozpakowane
+(DecompressionStream) raz, przy pierwszym rozwinięciu. Opis mówi wprost:
+„To nie kupon - podgląd wszystkich wycen”; bez x, stawek i kursów łączonych.
 
 Powód na wiersz zapisują etapy pewności (`bet.sofa.priced_rows`):
 CONFIDENCE pisze `08_refusals.json`, SPORT_CONFIDENCE `08_refusals_sports.json`

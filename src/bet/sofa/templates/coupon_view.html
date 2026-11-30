@@ -8,7 +8,10 @@
 <style>
 /* Night palette: the page is read on an iPhone in the evening and on a Mac.
    One deliberate element - the confidence meter: its fill is the leg's
-   confidence, its tick the price's 1/odds (both fields of the artifact). */
+   confidence, its tick the price's 1/odds (both fields of the artifact).
+   One page, no tabs: every match is one collapsible block (tbody.mg) holding
+   its coupon legs, its builder, its statistics-section legs and a fold with
+   every row the day priced for it. */
 :root{
  --bg:#0d131d;--s1:#141c29;--s2:#1a2434;--s3:#223047;--line:#26324a;--line2:#33415c;
  --ink:#e6ebf3;--mut:#94a0b6;--dim:#7a869e;
@@ -39,13 +42,10 @@ button,input,select{font:inherit;color:var(--ink)}
 .about summary{cursor:pointer;color:var(--acc);list-style:none}.about summary::-webkit-details-marker{display:none}
 .about summary::before{content:"ⓘ ";}
 .about>div{margin-top:6px;max-width:80ch}.about .note{margin:4px 0}
-/* --- tabs ------------------------------------------------------------------ */
-.tabs{display:flex;gap:4px;margin:0 var(--gutr) 0 var(--gut);padding:3px;background:var(--s1);border:1px solid var(--line);border-radius:var(--r);width:max-content;max-width:calc(100% - 24px)}
-.tabs button{border:0;background:none;padding:7px 14px;border-radius:7px;color:var(--mut);cursor:pointer;font-weight:500}
-.tabs button.on{background:var(--s3);color:var(--ink)}
+.about b.sx{color:var(--warn)}
 /* --- sticky tool row ---------------------------------------------------------- */
 .tool{position:sticky;top:0;z-index:20;background:rgba(13,19,29,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
- border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) var(--gutr) 8px var(--gut);margin-top:10px}
+ border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) var(--gutr) 8px var(--gut);margin-top:4px}
 .trow{display:flex;gap:8px;align-items:center}
 .trow input[type=search]{flex:1;min-width:0}
 input,select{background:var(--s2);border:1px solid var(--line2);border-radius:8px;padding:7px 9px;min-height:36px}
@@ -61,6 +61,7 @@ select{padding-right:6px}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line2);background:var(--s1);color:var(--mut);border-radius:16px;padding:5px 11px;font-size:13px;cursor:pointer;white-space:nowrap}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#08111c;font-weight:600}
+.chip.sx:not(.on){border-style:dashed;border-color:rgba(242,184,75,.6)}
 .chip .n{opacity:.7;margin-left:3px}
 .sep{flex:none;width:1px;background:var(--line2);margin:4px 2px}
 .bar{display:none;flex-wrap:wrap;gap:10px 14px;align-items:end;padding:10px 0 4px}
@@ -74,7 +75,7 @@ select{padding-right:6px}
 .cur{position:absolute;left:0;right:0;top:100%;display:block;width:100%;margin:0;text-align:left;border:0;border-bottom:1px solid var(--line2);
  background:var(--s2);padding:7px var(--gutr) 7px var(--gut);font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .cur[hidden],.tool.open .cur{display:none}
-/* --- the legs: a table on a wide screen ------------------------------------- */
+/* --- the matches: a table on a wide screen, one tbody per match ------------- */
 .tw{padding:0 var(--gutr) 0 var(--gut)}
 table.legs{border-collapse:separate;border-spacing:0;width:100%}
 .legs th,.legs td{padding:7px 9px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
@@ -82,8 +83,14 @@ table.legs{border-collapse:separate;border-spacing:0;width:100%}
 .legs th.sorted{color:var(--acc)}.legs th.sorted::after{content:attr(data-dir);margin-left:3px}
 .legs td.n,.legs th.n{text-align:right}
 .legs tbody tr[data-id]:not(.won):not(.lost):not(.unknown):not(.refund):hover td{background:rgba(124,192,255,.04)}
-tr.m td{background:var(--s1);border-top:12px solid var(--bg);padding:9px}
+@media screen{.mg.closed>tr:not(.m){display:none!important}}
+tr.m td{background:var(--s1);border-top:12px solid var(--bg);padding:9px;cursor:pointer}
 tr.m td{border-radius:var(--r) var(--r) 0 0}
+.mg.closed tr.m td{border-radius:var(--r);border-bottom-color:transparent}
+.tg{display:inline;background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer;color:inherit;font:inherit;border-radius:4px}
+.tg:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.car{display:inline-block;width:16px;color:var(--acc);font-size:13px}
+.car::before{content:"▾"}.mg.closed .car::before{content:"▸"}
 tr.m .mt{font-weight:650;font-size:15px}tr.m .when{display:inline-block;min-width:52px;margin-right:8px}
 tr.m .when{font:600 15px ui-rounded,"SF Pro Rounded",-apple-system,sans-serif}
 tr.m.past .when,tr.m.past .mt{color:var(--mut)}
@@ -95,6 +102,8 @@ tr.won td{background:var(--t-good)}tr.lost td{background:var(--t-bad)}tr.unknown
 .tag.warn{color:var(--warn);border-color:rgba(242,184,75,.45)}.tag.bad{color:var(--bad);border-color:rgba(255,125,125,.45)}
 .tag.acc{color:var(--acc);border-color:rgba(124,192,255,.45)}.tag.ok{color:var(--good);border-color:rgba(79,209,139,.45)}
 .tag.soon{background:var(--warn);border-color:var(--warn);color:#1a1205;font-weight:600}
+.tag.sx{color:var(--warn);border-style:dashed;border-color:rgba(242,184,75,.55)}
+.tag.cnt{color:var(--ink)}
 .conf b{font-size:15px;font-weight:650}
 .meter{position:relative;display:block;width:86px;height:6px;margin:5px 0 0 auto;border-radius:3px;background:var(--s3)}
 .meter i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--acc)}
@@ -112,30 +121,41 @@ details.an{margin:6px 0 0 12px;font-size:13px}details.an>summary{cursor:pointer;
 .md td,.md th{padding:3px 7px;font-size:12px;border:1px solid var(--line);position:static;background:none;cursor:default;color:var(--ink)}
 .md ul{margin:3px 0 3px 18px;padding:0}.md .src{color:var(--dim);font-size:11.5px}
 .md pre{white-space:pre-wrap;font-size:11.5px;background:var(--s2);padding:6px 8px;margin:5px 0;border-radius:6px}
-tr.more td{text-align:center;color:var(--acc);cursor:pointer;padding:14px}
-/* --- builders, summary ---------------------------------------------------------- */
-h2{font:600 18px ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;margin:26px var(--gutr) 8px var(--gut)}
-.bl{margin:0 var(--gutr) 10px var(--gut);padding:12px 14px;background:var(--s1);border:1px solid var(--line);border-radius:var(--r)}
-.bl.won{border-left:4px solid var(--good)}.bl.lost{border-left:4px solid var(--bad)}.bl.unknown,.bl.refund{border-left:4px solid var(--warn)}
-.bl .bh{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.bl .bh b{font-size:15px}
+.more td{text-align:center;color:var(--acc);cursor:pointer;padding:14px}
+.legs .sub{color:var(--mut);font-size:12px}
+/* --- inside a match: its builder ------------------------------------------------ */
+tr.bld td{padding:8px 0 8px 0;background:none}
+.bl{padding:10px 12px;background:var(--s1);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:8px}
+.bl.won{border-left-color:var(--good)}.bl.lost{border-left-color:var(--bad)}.bl.unknown,.bl.refund{border-left-color:var(--warn)}
+.bl .bh{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.bl .bh b{font-size:14.5px}
 .bl ul{margin:8px 0 0;padding:0;list-style:none}
 .bl li{padding:7px 0 7px 10px;border-top:1px solid var(--line);border-left:3px solid transparent}
 li.won{border-left-color:var(--good);background:var(--t-good)}li.lost{border-left-color:var(--bad);background:var(--t-bad)}
 li.unknown,li.refund{border-left-color:var(--warn);background:var(--t-warn)}
+/* --- inside a match: the statistics section (not on the coupon) ------------------ */
+tr.ssh td{padding:10px 10px 4px;font-size:12.5px;color:var(--warn);border-bottom:0;border-left:2px dashed rgba(242,184,75,.6)}
+tr.ssh b{font-weight:650}
+tr.sec td{background:rgba(242,184,75,.035);border-left:2px dashed rgba(242,184,75,.6);padding:8px 10px;overflow-wrap:anywhere}
+tr.sec .sn{margin-top:3px;font-size:13px}tr.sec .sn b{font-weight:650}
+tr.sec.gone .mkt{color:var(--mut)}
+/* --- inside a match: every row the day priced (folded) ---------------------------- */
+tr.pf td{padding:6px 10px 8px;background:none}
+details.pw>summary{cursor:pointer;color:var(--acc);font-size:12.5px}
+.pbox{margin-top:6px;font-size:12.5px}
+.pbox .vo{color:var(--mut);margin:0 0 6px;max-width:90ch}.pbox .vo b{color:var(--warn)}
+.prow{display:grid;grid-template-columns:minmax(160px,3fr) 64px 58px 56px 56px 62px 90px minmax(150px,3fr);gap:2px 10px;padding:5px 6px;border-top:1px solid var(--line);align-items:start}
+.prow.hd{color:var(--mut);font-weight:600;font-size:11.5px;border-top:0}
+.prow.ap{background:var(--t-good)}
+.prow .n{text-align:right}.prow .pr{font-weight:650;color:var(--good)}
+.prow .why{color:var(--mut);overflow-wrap:anywhere}
+.pmore{margin:8px 0 0}
+/* --- summary ---------------------------------------------------------------------- */
+h2{font:600 18px ui-rounded,"SF Pro Rounded",-apple-system,sans-serif;margin:26px var(--gutr) 8px var(--gut)}
 #summary{margin:0 var(--gutr) 30px var(--gut);overflow-x:auto}
 #summary table{border-collapse:collapse;margin-top:8px}
 #summary td,#summary th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 #summary th{color:var(--mut);font-size:11.5px;font-weight:600}
 #summary .n{text-align:right}#summary tr:last-child td{font-weight:700;border-bottom:0}
-/* --- "Wszystkie wyceny" ------------------------------------------------------------ */
-.viewonly{margin:12px var(--gutr) 0 var(--gut);padding:12px 14px;border:1px solid rgba(242,184,75,.5);border-radius:var(--r);background:rgba(242,184,75,.07);font-size:13px;color:var(--mut)}
-.viewonly b{color:var(--warn)}.viewonly b.big{font-size:15px;display:block;margin-bottom:4px}
-#abar{display:flex}#paneA .tool{position:static}#paneA .legs th{top:0}
-#acount{padding:10px var(--gutr) 6px var(--gut);color:var(--mut);font-size:12.5px}
-#apager{display:flex;gap:10px;align-items:center;justify-content:center;padding:14px;color:var(--mut)}
-td.why{font-size:12.5px;color:var(--mut)}td.pr{font-weight:650;color:var(--good)}
-tr.ap td{background:var(--t-good)}
-.legs .sub{color:var(--mut);font-size:12px}
 /* --- a phone: every leg a card, no sideways scroll (a printed page keeps the table) - */
 @media screen and (max-width:760px){
  body{font-size:15px}
@@ -144,29 +164,32 @@ tr.ap td{background:var(--t-good)}
  .tool.open{position:static}
  .bar label{flex:1 1 140px}.bar label.chk{flex:1 1 100%}
  .bar label:not(.chk) input,.bar label select{width:100%}
+ .trow{flex-wrap:wrap}.trow .btn{padding:7px 10px}
+ /* the sort list sits in the opened panel (a header click has no header here) */
+ #sort{order:9;flex:1 1 100%}.tool:not(.open) #sort{display:none}
+ #foldall .w{display:none}
  .tw{padding:0 var(--gutr) 0 var(--gut)}
  table.legs,.legs tbody{display:block}
  .legs thead{display:none}
- .legs tr.m{display:block;margin-top:14px}
+ .legs tr.m{display:block;margin-top:10px}
  .legs tr.m td{display:block;border:0;padding:11px 12px 9px}
- .a-ko{display:none!important}
+ .legs tr.ssh,.legs tr.sec,.legs tr.bld,.legs tr.pf,.legs .more tr{display:block}
+ .legs tr.ssh td,.legs tr.sec td,.legs tr.bld td,.legs tr.pf td,.legs .more td{display:block}
+ .legs tr.pf td{background:var(--s1);border-top:1px solid var(--line);border-radius:0 0 var(--r) var(--r)}
+ .legs tr.bld td{padding:8px 0}
  .legs tr[data-id]{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:8px;row-gap:4px;padding:10px 12px;
-  background:var(--s1);border-top:1px solid var(--line);grid-template-areas:"ko match match match match" "mkt mkt mkt mkt mkt" "conf conf conf odds x" "line dir smp mar pos" "res res res res res"}
+  background:var(--s1);border-top:1px solid var(--line);grid-template-areas:"mkt mkt mkt mkt mkt" "conf conf conf odds x" "line dir smp mar pos" "res res res res res"}
  .legs tr.m+tr[data-id]{border-top-color:var(--line2)}
  .legs tr[data-id] td{display:block;padding:0;border:0;background:none!important;text-align:left!important;min-width:0}
  .legs tr[data-id] td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--dim);font-weight:500;line-height:1.3}
  .legs tr.won{background:var(--t-good)!important;box-shadow:inset 4px 0 var(--good)}
  .legs tr.lost{background:var(--t-bad)!important;box-shadow:inset 4px 0 var(--bad)}
  .legs tr.unknown,.legs tr.refund{background:var(--t-warn)!important;box-shadow:inset 4px 0 var(--warn)}
- .c-ko{grid-area:ko;font-weight:600}
- .c-match{grid-area:match;font-weight:600}
- .legs.grouped .c-ko{display:none!important}
- .legs.grouped .c-match{display:none!important}
  .c-mkt{grid-area:mkt;font-size:15.5px}
  .c-conf{grid-area:conf}.c-odds{grid-area:odds}.c-x{grid-area:x}
  .c-line{grid-area:line}.c-dir{grid-area:dir}.c-smp{grid-area:smp}.c-mar{grid-area:mar}.c-pos{grid-area:pos}
  .c-res{grid-area:res}.c-res:empty{display:none!important}
- body.res .legs tr[data-id]{grid-template-areas:"ko match match match match" "mkt mkt mkt mkt mkt" "res res res res res" "conf conf conf odds x" "line dir smp mar pos"}
+ body.res .legs tr[data-id]{grid-template-areas:"mkt mkt mkt mkt mkt" "res res res res res" "conf conf conf odds x" "line dir smp mar pos"}
  body.res .c-res{margin:2px 0 4px}
  /* the results summary: one block per sport, every column readable without a sideways scroll */
  #summary table,#summary tbody{display:block}#summary tr:first-child{display:none}
@@ -177,31 +200,29 @@ tr.ap td{background:var(--t-good)}
  .c-line,.c-dir,.c-smp,.c-mar,.c-pos{font-size:12.5px;color:var(--mut)}
  .c-res .res{color:var(--mut)}
  .meter{width:100%;margin:6px 0 2px;height:7px}
- .legs tr.more{display:block}.legs tr.more td{display:block}
- /* the priced tab's rows */
- #abody tr[data-id]{grid-template-areas:"match match match match match" "mkt mkt mkt mkt mkt" "odds p conf pr pr" "why why why why why"}
- .a-match{grid-area:match}.a-sport{display:none!important}.a-mkt{grid-area:mkt}.a-line,.a-dir{display:none!important}
- .a-odds{grid-area:odds}.a-p{grid-area:p}.a-conf{grid-area:conf}.a-pr{grid-area:pr}.a-why{grid-area:why}
- .a-why:empty{display:none!important}
- #abody tr.ap{background:var(--t-good)}
- .tabs{width:auto}.tabs button{flex:1}
+ /* a match's priced rows: a card each */
+ .prow{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"mkt mkt mkt mkt" "odds p conf pr" "why why why why";padding:7px 4px}
+ .prow.hd{display:none}
+ .p-mkt{grid-area:mkt;font-weight:550}.p-ln,.p-dir{display:none}
+ .p-odds{grid-area:odds}.p-p{grid-area:p}.p-conf{grid-area:conf}.p-pr{grid-area:pr}.p-why{grid-area:why}
+ .prow .n{text-align:left}
+ .prow [data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--dim);font-weight:500}
+ .p-why:empty{display:none}
 }
-#paneS{max-width:100%;overflow-wrap:anywhere}#sbody,#scount{margin:0 var(--gutr) 0 var(--gut)}.scard{box-sizing:border-box;max-width:100%;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;background:var(--s1)}h3.sm{font-size:14px;margin:14px 0 4px}h3.sm small{color:var(--mut);font-weight:400}
 @media print,(min-width:761px){
  body{font-size:13.5px}
  .cur{display:none!important}
  .hero{padding-top:22px}
- .legs .c-match{max-width:260px}
  .legs .c-res{min-width:200px}
- .legs.grouped .c-ko,.legs.grouped .c-match,.legs.grouped th[data-k=ko_local],.legs.grouped th[data-k=match]{display:none}
- tr.m .tags{padding-left:60px}
+ tr.m .tags{padding-left:76px}
 }
 @media print{
  :root{--bg:#fff;--s1:#f3f5f8;--s2:#eef1f5;--s3:#dde3ea;--line:#d5dbe3;--line2:#c4ccd7;--ink:#111;--mut:#555;--dim:#777;--acc:#1f5fa8;--good:#1b7f4b;--bad:#b23b3b;--warn:#8a5a00;color-scheme:light}
- .tool,.tabs,tr.more,#apager,.about{display:none!important}.legs th{position:static}details.rn>summary{color:var(--ink)}
+ .tool,.more,.about,tr.pf,#count,.car{display:none!important}.legs th{position:static}details.rn>summary{color:var(--ink)}
  body{font-size:10.5px}.hero{padding-top:0}.legs th,.legs td{padding:4px 5px}.legs .c-res{min-width:0;width:22%}.legs td.c-mkt{width:46%}
- tr.m,tr[data-id],.bl li{break-inside:avoid}.meter{width:60px}}
-@media (prefers-reduced-motion:no-preference){.chip,.btn,.tabs button{transition:background-color .12s,border-color .12s,color .12s}}
+ tr.m .tags{padding-left:60px}
+ tr.m,tr[data-id],tr.sec,.bl li{break-inside:avoid}.meter{width:60px}}
+@media (prefers-reduced-motion:no-preference){.chip,.btn{transition:background-color .12s,border-color .12s,color .12s}}
 </style></head><body>
 <header class="hero">
 <h1>Kupon __DATE__<small id="hday"></small></h1>
@@ -210,21 +231,25 @@ tr.ap td{background:var(--t-good)}
 <details class="about"><summary>Co pokazuje ta strona</summary><div>
 <p class="note">To widok nóg kuponu z <code>11_coupon.json</code>, nie osobny kupon: kuponem jest <b>KUPON___DATE__.pdf</b>.
 Godziny w czasie Europe/Warsaw. Strona nie podaje ceny buildera ani stawek (builder: kursy nóg z Superbetu, kurs buildera sprawdź na ekranie).</p>
+<p class="note">Każdy mecz to jeden blok: nagłówek (dotknij, żeby rozwinąć albo zwinąć), pod nim nogi kuponu, Bet Builder meczu, nogi sekcji statystycznej i zwinięte „wszystkie wyceny tego meczu”. Strona otwiera się ze zwiniętymi meczami (przegląd dnia); „Rozwiń wszystkie” obok wyszukiwarki, a wyszukiwanie rozwija pasujące mecze. Stan zwinięcia zostaje zapamiętany dla tego dnia w tej przeglądarce.</p>
 <p class="note">Pasek pod pewnością: wypełnienie to pewność (skala 50–100%), kreska to cena, czyli 1/kurs. Zielone wypełnienie: pewność × kurs ≥ 1.</p>
+<p class="note" id="sabout" hidden><b class="sx">Sekcja statystyczna - nie na kuponie.</b> Kartki, rożne, strzały i faule po kursie 1.60–2.60, gdzie p ze statystyk meczu (bez ceny) przewyższa 1/kurs o więcej niż 5 pp. Niczego nie zmienia na kuponie (<b>KUPON___DATE__.pdf</b>), nie ma tu stawek ani kursów łączonych. Noga wchodzi do sekcji przy pierwszej budowie, która ją zobaczyła, z tamtym kursem i p; jeśli później wypadła, jest oznaczona „wypadła”. <span id="scap"></span></p>
+<p class="note" id="pabout" hidden><b class="sx">Wszystkie wyceny tego meczu - to nie kupon - podgląd wszystkich wycen.</b> Każdy wiersz, który pipeline tego dnia wycenił: piłka nożna i tenis z <code>05_sheet.json</code>, hokej / koszykówka / siatkówka / CS2 - każda strona rynku Superbetu, którą przeczytał SPORT_CONFIDENCE.
+Kolumna <b>druk</b> mówi, czy wiersz jest na kuponie (<code>11_coupon.json</code>); <b>powód</b> - na której bramce etap pewności go zatrzymał (<code>08_refusals.json</code>, <code>08_refusals_sports.json</code>). Tu nic się nie drukuje, nie ma stawek ani kursów łączonych, a <b>p</b> (statystyki, bez ceny) i <b>pewność</b> (krzywa kalibracji) to dwie różne liczby - pewność jest tylko tam, gdzie etap do niej doszedł. Mecze bez nogi na kuponie i w sekcji: „pokaż: wszystkie mecze z wycenami”.</p>
 <p class="note" id="meta"></p>
 </div></details>
 </header>
-<nav class="tabs" id="tabs"><button id="tabK" class="on">Kupon</button><button id="tabS" hidden>Rynki statystyczne</button><button id="tabA">Wszystkie wyceny</button></nav>
-<div id="paneK">
 <div class="tool" id="tool">
 <div class="trow">
 <input type="search" id="q" placeholder="Szukaj: mecz, zawodnik, rynek" autocomplete="off" enterkeyhint="search" aria-label="szukaj">
+<button class="btn" id="foldall" type="button">Rozwiń<span class="w"> wszystkie</span></button>
 <button class="btn" id="ftoggle" aria-expanded="false" aria-controls="bar">Filtry<span class="badge" id="fcount"></span></button>
 <select id="sort" aria-label="sortuj"></select>
 </div>
 <div class="chips" id="chips"></div>
 <button class="cur" id="cur" type="button" hidden></button>
 <div class="bar" id="bar">
+<label id="showwrap">pokaż<select id="show"><option value="">kupon + sekcja statystyczna</option><option value="kupon">tylko kupon</option><option value="sekcja">tylko sekcja statystyczna</option><option value="all">wszystkie mecze z wycenami</option></select></label>
 <label>od godziny<input type="time" id="t0"></label>
 <label>do godziny<input type="time" id="t1"></label>
 <label>min. pewność<input type="text" class="dec" id="cmin" step="0.01" min="0" max="1" placeholder="0.70" inputmode="decimal"></label>
@@ -238,117 +263,155 @@ Godziny w czasie Europe/Warsaw. Strona nie podaje ceny buildera ani stawek (buil
 <label id="reswrap">wynik<select id="res"><option value="">wszystkie</option><option value="won">weszło</option><option value="lost">nie weszło</option><option value="unknown">nie wiadomo / zwrot</option></select></label>
 <label class="chk" id="upwrap"><input type="checkbox" id="upcoming">tylko nierozpoczęte</label>
 <label class="chk"><input type="checkbox" id="nolock">ukryj zablokowane</label>
-<label class="chk"><input type="checkbox" id="readonly">tylko przeczytane przez analityków (z notatką)</label>
+<label class="chk" id="secwrap"><input type="checkbox" id="seconly">tylko mecze z nogami sekcji statystycznej</label>
+<label class="chk" id="readwrap"><input type="checkbox" id="readonly">tylko przeczytane przez analityków (z notatką)</label>
 <span id="lesswrap"><label class="chk"><input type="checkbox" id="lesser">tylko mniej złe nogi (niska marża, pewność blisko kursu, próbka ≥ 20)</label>
 <label class="chk"><input type="checkbox" id="lesserstrong">tylko pewne mniej złe nogi (to samo i pewność ≥ 0,85)</label></span>
 <span id="stabwrap"><label class="chk"><input type="checkbox" id="shaky">tylko chwiejne wg analityka</label>
 <label class="chk"><input type="checkbox" id="stable">tylko stabilne wg analityka</label></span>
-<label class="chk"><input type="checkbox" id="group" checked>grupuj po meczu</label>
 <div class="acts"><button class="btn" id="reset">Wyczyść filtry</button></div>
 </div>
 </div>
 <div id="count" aria-live="polite"></div>
-<div class="tw"><table class="legs"><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table></div>
-<h2 id="bh">Bet Buildery</h2><div id="builders"></div>
+<div class="tw"><table class="legs" id="body"><thead><tr id="head"></tr></thead></table></div>
 <h2 id="sh">Podsumowanie wyników</h2><div id="summary"></div>
-</div>
-<div id="paneA" hidden>
-<div class="viewonly"><b class="big">To nie kupon - podgląd wszystkich wycen.</b> Każdy wiersz, który pipeline tego dnia wycenił: piłka nożna i tenis z <code>05_sheet.json</code>, hokej / koszykówka / siatkówka / CS2 - każda strona rynku Superbetu, którą przeczytał SPORT_CONFIDENCE.
-Kolumna <b>druk</b> mówi, czy wiersz jest na kuponie (<code>11_coupon.json</code>); <b>powód</b> - na której bramce etap pewności go zatrzymał (<code>08_refusals.json</code>, <code>08_refusals_sports.json</code>). Kuponem jest wyłącznie <b>KUPON___DATE__.pdf</b>: tu nic się nie drukuje, nie ma stawek ani kursów łączonych, a <b>p</b> (statystyki, bez ceny) i <b>pewność</b> (krzywa kalibracji) to dwie różne liczby - pewność jest tylko tam, gdzie etap do niej doszedł.</div>
-<div class="tool"><div class="bar" id="abar">
-<label>sport<select id="asport"><option value="">wszystkie</option></select></label>
-<label>mecz<select id="amatch"><option value="">wszystkie</option></select></label>
-<label>rynek (rodzina)<select id="afam"><option value="">wszystkie</option></select></label>
-<label>druk<select id="aprinted"><option value="">wszystkie</option><option value="1">wydrukowane</option><option value="0">niewydrukowane</option></select></label>
-<label>powód<select id="areason"><option value="">wszystkie</option></select></label>
-<label>szukaj<input type="search" id="aq" placeholder="mecz, rynek, zawodnik" autocomplete="off"></label>
-<div class="acts"><button class="btn" id="areset">Wyczyść filtry</button></div>
-</div></div>
-<div id="acount"></div>
-<div class="tw"><table class="legs"><thead><tr id="ahead"></tr></thead><tbody id="abody"></tbody></table></div>
-<div id="apager"><button class="btn" id="aprev">‹ poprzednia</button><span id="apage"></span><button class="btn" id="anext">następna ›</button></div>
-</div>
-<div id="paneS" hidden>
-<div class="viewonly"><b class="big">To nie kupon - sekcja do wyświetlania.</b> Kartki, rożne, strzały i faule po kursie 1.60–2.60, gdzie p ze statystyk meczu (bez ceny) przewyższa 1/kurs o więcej niż 5 pp. Niczego nie zmienia na kuponie (<b>KUPON___DATE__.pdf</b>), nie ma tu stawek ani kursów łączonych. Noga wchodzi do sekcji przy pierwszej budowie, która ją zobaczyła, z tamtym kursem i p; jeśli później wypadła, jest oznaczona „wypadła”.
-<p class="note" id="scap"></p></div>
-<div class="tool"><div class="bar" id="sbar">
-<label>rodzina<select id="sfam"><option value="">wszystkie</option><option value="cards">kartki</option><option value="corners">rożne</option><option value="shots">strzały</option><option value="fouls">faule</option></select></label>
-<label class="chk"><input type="checkbox" id="sopen" checked>tylko nierozpoczęte</label>
-<label class="chk"><input type="checkbox" id="sstill">bez wypadłych</label>
-<label class="chk"><input type="checkbox" id="sread">tylko z odczytem analityka</label>
-<label>szukaj<input type="search" id="sq" placeholder="mecz, rynek" autocomplete="off"></label>
-</div></div>
-<div id="scount"></div>
-<div id="sbody"></div>
-</div>
 <script id="priced" type="text/plain">__PRICED__</script>
 <script id="data" type="application/json">__DATA__</script>
+<script id="pmeta" type="application/json">__PMETA__</script>
 <script id="stat" type="application/json">__STAT__</script>
 <script>
 "use strict";
-const V=JSON.parse(document.getElementById("data").textContent),R=V.rows,B=V.builders,DAY="__DATE__";
+const V=JSON.parse(document.getElementById("data").textContent),R=V.rows||[],B=V.builders||[],DAY="__DATE__";
 const $=id=>document.getElementById(id);
+// the statistics section's legs (bet.sofa.stat_section_view) and, per match,
+// how many rows the day priced (bet.sofa.priced_view.by_event)
+const ST=JSON.parse($("stat").textContent||"null"),SR=(ST&&ST.rows)||[],PM=JSON.parse($("pmeta").textContent||"null")||{};
 // [key, header, numeric?, card label]
-const COLS=[["ko_local","godzina"],["match","mecz"],["market","rynek"],["line","linia","","linia"],["direction","kier.","","kier."],
+const COLS=[["market","rynek"],["line","linia","","linia"],["direction","kier.","","kier."],
  ["confidence","pewność","n","pewność"],["odds","kurs","n","kurs"],["x","x","n","x"],["margin","marża","n","marża"],["sample","próbka","","próbka"],["position","#","n","#"]];
 // the settled result of each row (bet.sofa.coupon_results), once the day is settled
-const RES=V.meta.results;if(RES){COLS.push(["res_rank","wynik"]);document.body.classList.add("res")}
+const RES=V.meta&&V.meta.results;if(RES){COLS.push(["res_rank","wynik"]);document.body.classList.add("res")}
+const NAMES={ko_local:"godzina",match:"mecz"};COLS.forEach(c=>NAMES[c[0]]=c[1]);
+const NC=COLS.length;
 const RC={won:"rw",lost:"rl",refund:"ru",unknown:"ru"};
 function resCell(x){if(!x)return "";return '<span class="'+RC[x.status]+'">'+esc(x.word)+'</span><br><span class="res">typ: '+esc(x.claim)+'<br>było: <b>'+esc(x.actual)+'</b></span>'}
 let sortKey="confidence",sortDir=-1;
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const uniq=k=>[...new Set(R.map(r=>r[k]))].filter(Boolean).sort((a,b)=>a.localeCompare(b));
-function fill(id,vals){const s=$(id);vals.forEach(v=>{const o=document.createElement("option");o.value=o.textContent=v;s.appendChild(o)})}
-fill("sport",uniq("sport"));fill("comp",uniq("competition"));fill("fam",uniq("family"));
 const SPORT_PL={football:"piłka",tennis:"tenis",hockey:"hokej",basketball:"koszykówka",volleyball:"siatkówka",cs2:"CS2"};
+const FAM_PL={cards:"kartki",corners:"rożne",shots:"strzały",fouls:"faule"};
 const plural=(n,a,b,c)=>n+" "+(n===1?a:(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20))?b:c);
+// a section leg read with the coupon's own fields: football, the internal
+// market as its "rynek", x = confidence x odds (none without a confidence)
+SR.forEach((r,i)=>{r.sid=i;r.sport="football";r.fam=r.market_key||r.family||"";
+  r.x=r.confidence!=null&&r.odds!=null?r.confidence*r.odds:null;
+  r.line_num=r.line==null||r.line===""?null:+r.line;if(r.ko_min==null)r.ko_min=-1;if(!r.ko_local)r.ko_local=""});
+// --- the matches: one block per match, keyed by its Sofascore id -----------------
+const mk=r=>r.event_id||r.event;
+const M=new Map();
+function mm(k,h){let m=M.get(k);if(!m){m={k,legs:[],bl:[],sec:[],pn:0,ponly:false,...h};M.set(k,m)}return m}
+const hd=(r,comp)=>({sport:r.sport||"",match:r.match||"",comp:comp||"",ko_utc:r.ko_utc||"",ko_local:r.ko_local||"",ko_min:r.ko_min});
+R.forEach(r=>mm(mk(r),hd(r,r.competition)).legs.push(r));
+SR.forEach(r=>mm(r.event_id||"s"+r.sid,hd(r,r.competition)).sec.push(r));
+B.forEach(b=>{const m=mm(b.event_id||"b"+b.no,hd(b,b.competition));m.bl.push(b);if(!m.sport&&b.sport)m.sport=b.sport});
+Object.entries(PM).forEach(([k,p])=>{let m=M.get(k);
+  if(!m){m=mm(k,{sport:p[1],match:p[2],comp:p[3],ko_local:p[4],ko_min:p[5],ko_utc:p[6]});m.ponly=true}
+  m.pn=p[0]});
+// a match's sport from its legs (a builder alone keeps its own, or none)
+M.forEach(m=>{if(m.legs.length)m.sport=m.legs[0].sport;else if(m.sec.length)m.sport="football"});
+const uniq=(rows,k)=>[...new Set(rows.map(r=>r[k]))].filter(Boolean).sort((a,b)=>a.localeCompare(b));
+function fill(id,vals){const s=$(id);vals.forEach(v=>{const o=document.createElement("option");o.value=o.textContent=v;s.appendChild(o)})}
+fill("sport",uniq(R.concat(SR),"sport"));fill("comp",uniq(R.concat(SR),"competition"));
+fill("fam",[...new Set(R.map(r=>r.family).concat(SR.map(r=>r.fam)))].filter(Boolean).sort((a,b)=>a.localeCompare(b)));
 // --- the hero ---------------------------------------------------------------
 (function(){const d=new Date(DAY+"T12:00:00Z");
  if(!isNaN(d))$("hday").textContent=["niedziela","poniedziałek","wtorek","środa","czwartek","piątek","sobota"][d.getUTCDay()];
- const ev=new Set(R.map(r=>r.event)).size;
- let t='<b>'+plural(R.length,"noga","nogi","nóg")+'</b> w '+plural(ev,"meczu","meczach","meczach")+(B.length?', <b>'+plural(B.length,"builder","buildery","builderów")+'</b>':'')+'.';
- if(V.meta.built_local)t+=' Zbudowany '+esc(V.meta.built_local)+(V.meta.fixture_check_local?', godziny startu sprawdzone '+esc(V.meta.fixture_check_local):'')+'.';
+ const ev=new Set(R.map(mk)).size;
+ let t='<b>'+plural(R.length,"noga","nogi","nóg")+'</b> kuponu w '+plural(ev,"meczu","meczach","meczach")+(B.length?', <b>'+plural(B.length,"builder","buildery","builderów")+'</b>':'')+'.';
+ if(SR.length)t+=' Sekcja statystyczna (nie na kuponie): '+plural(SR.length,"noga","nogi","nóg")+' w '+plural(new Set(SR.map(r=>r.event_id)).size,"meczu","meczach","meczach")+'.';
+ if(V.meta&&V.meta.built_local)t+=' Zbudowany '+esc(V.meta.built_local)+(V.meta.fixture_check_local?', godziny startu sprawdzone '+esc(V.meta.fixture_check_local):'')+'.';
  $("lede").innerHTML=t;
  if(RES){const a=RES.summary[RES.summary.length-1],n=s=>parseInt(s,10)||0,w=n(a.won),l=n(a.lost),o=n(a.other),tot=Math.max(1,w+l+o);
   $("tally").hidden=false;
   $("tally").innerHTML='<div class="strip" role="img" aria-label="weszło '+w+', nie weszło '+l+', nie wiadomo lub zwrot '+o+'"><i style="width:'+(100*w/tot)+'%;background:var(--good)"></i><i style="width:'+(100*l/tot)+'%;background:var(--bad)"></i><i style="width:'+(100*o/tot)+'%;background:var(--warn)"></i></div>'+
    '<div class="nums"><span class="rw"><b>'+w+'</b>weszło</span><span class="rl"><b>'+l+'</b>nie weszło</span><span class="ru"><b>'+o+'</b>nie wiadomo / zwrot</span>'+
    '<span>trafność <b>'+esc(a.hit)+'</b></span><span>śr. pewność '+esc(a.conf)+'</span><span>jedn. '+esc(a.units)+' (ROI '+esc(a.roi)+')</span></div>'}
+ if(SR.length){$("sabout").hidden=false;$("scap").textContent=(ST.caption||"")+" Ocenia ją test T-STAT-SECTION-FORWARD (nogi pierwszych 150 meczów sekcji w kolejności startu): zostaje tylko, jeśli pobije kontrolę i zarobi po podatku."}
+ if($("priced").textContent.trim())$("pabout").hidden=false;
 })();
-$("meta").textContent="Zbudowany "+V.meta.built_local+" • godziny startu sprawdzone przez FIXTURE_CHECK o "+(V.meta.fixture_check_local||"—")+
+$("meta").textContent="Zbudowany "+((V.meta&&V.meta.built_local)||"—")+" • godziny startu sprawdzone przez FIXTURE_CHECK o "+((V.meta&&V.meta.fixture_check_local)||"—")+
  " • "+R.length+" nóg, "+B.length+" builderów. Start z rana mógł się przesunąć: oznaczone przy meczu. Kliknij nagłówek kolumny albo wybierz sortowanie obok wyszukiwarki.";
 if(RES){const a=RES.summary[RES.summary.length-1];$("meta").textContent+=" • WYNIKI ("+RES.computed_utc+"Z): weszło "+a.won+", nie weszło "+a.lost+", nie wiadomo / zwrot "+a.other+" z "+a.legs+"; trafność "+a.hit+" przy śr. pewności "+a.conf+" - podsumowanie na końcu strony."}
 // a decimal field read with a comma or a dot (a Polish keyboard types a comma)
 const num=id=>parseFloat($(id).value.replace(",","."));
 const hm=v=>{if(!v)return null;const[a,b]=v.split(":");return +a*60+ +b};
 const started=t=>{const s=Date.parse(t);return !isNaN(s)&&s<=Date.now()};
-function pass(r){
-  const t0=hm($("t0").value),t1=hm($("t1").value);
-  if(t0!=null&&r.ko_min<t0)return false;
-  if(t1!=null&&r.ko_min>t1)return false;
-  const c=num("cmin");if(!isNaN(c)&&r.confidence<c)return false;
-  const xm=num("xmin");if(!isNaN(xm)&&(r.x==null||r.x<xm))return false;
-  const o0=num("o0"),o1=num("o1");
-  if(!isNaN(o0)&&(r.odds==null||r.odds<o0))return false;
-  if(!isNaN(o1)&&(r.odds==null||r.odds>o1))return false;
-  if($("sport").value&&r.sport!==$("sport").value)return false;
-  if($("comp").value&&r.competition!==$("comp").value)return false;
-  if($("fam").value&&r.family!==$("fam").value)return false;
-  if($("dir").value&&r.direction!==$("dir").value)return false;
-  if($("nolock").checked&&r.locked)return false;
-  if($("readonly").checked&&!r.read_done)return false;
-  if($("lesser").checked&&!r.lesser)return false;
-  if($("lesserstrong").checked&&!r.lesser_strong)return false;
-  if($("shaky").checked&&r.stability!=="CHWIEJNA")return false;
-  if($("stable").checked&&r.stability!=="STABILNA")return false;
-  if($("upcoming").checked&&started(r.ko_utc))return false;
-  const rs=$("res").value;if(rs&&(!r.res||(rs==="unknown"?!(r.res.status==="unknown"||r.res.status==="refund"):r.res.status!==rs)))return false;
-  const q=$("q").value.trim().toLowerCase();
-  if(q&&!(r.match+" "+r.competition+" "+r.market+" "+r.family).toLowerCase().includes(q))return false;
+// the filters, read once a render
+function filters(){const v=id=>$(id).value,c=id=>$(id).checked;
+  const F={t0:hm(v("t0")),t1:hm(v("t1")),c:num("cmin"),x:num("xmin"),o0:num("o0"),o1:num("o1"),sport:v("sport"),comp:v("comp"),fam:v("fam"),dir:v("dir"),
+   res:v("res"),show:v("show"),up:c("upcoming"),nolock:c("nolock"),sec:c("seconly"),read:c("readonly"),lesser:c("lesser"),strong:c("lesserstrong"),
+   shaky:c("shaky"),stable:c("stable"),q:v("q").trim().toLowerCase()};
+  // a filter only a coupon leg's own field can pass: a match with no leg left
+  // (a priced-only match) is not shown under it
+  F.legOnly=!isNaN(F.c)||!isNaN(F.x)||!isNaN(F.o0)||!isNaN(F.o1)||!!F.fam||!!F.dir||F.read||F.lesser||F.strong||F.shaky||F.stable||!!F.res||F.sec;
+  return F}
+function timeOk(ko_min,F){return !(F.t0!=null&&ko_min<F.t0)&&!(F.t1!=null&&ko_min>F.t1)}
+function pass(r,F){F=F||filters();
+  if(!timeOk(r.ko_min,F))return false;
+  if(!isNaN(F.c)&&r.confidence<F.c)return false;
+  if(!isNaN(F.x)&&(r.x==null||r.x<F.x))return false;
+  if(!isNaN(F.o0)&&(r.odds==null||r.odds<F.o0))return false;
+  if(!isNaN(F.o1)&&(r.odds==null||r.odds>F.o1))return false;
+  if(F.sport&&r.sport!==F.sport)return false;
+  if(F.comp&&r.competition!==F.comp)return false;
+  if(F.fam&&r.family!==F.fam)return false;
+  if(F.dir&&r.direction!==F.dir)return false;
+  if(F.nolock&&r.locked)return false;
+  if(F.read&&!r.read_done)return false;
+  if(F.lesser&&!r.lesser)return false;
+  if(F.strong&&!r.lesser_strong)return false;
+  if(F.shaky&&r.stability!=="CHWIEJNA")return false;
+  if(F.stable&&r.stability!=="STABILNA")return false;
+  if(F.up&&started(r.ko_utc))return false;
+  const rs=F.res;if(rs&&(!r.res||(rs==="unknown"?!(r.res.status==="unknown"||r.res.status==="refund"):r.res.status!==rs)))return false;
+  if(F.q&&!(r.match+" "+r.competition+" "+r.market+" "+r.family).toLowerCase().includes(F.q))return false;
   return true}
+// a section leg: the same filters where it has the field; one it does not
+// carry (a result, the lesser-loss mark, a stability) fails a filter that asks
+// for it, and a missing confidence fails a set minimum
+function spass(r,F){
+  if(!timeOk(r.ko_min,F))return false;
+  if(!isNaN(F.c)&&(r.confidence==null||r.confidence<F.c))return false;
+  if(!isNaN(F.x)&&(r.x==null||r.x<F.x))return false;
+  if(!isNaN(F.o0)&&(r.odds==null||r.odds<F.o0))return false;
+  if(!isNaN(F.o1)&&(r.odds==null||r.odds>F.o1))return false;
+  if(F.sport&&F.sport!=="football")return false;
+  if(F.comp&&r.competition!==F.comp)return false;
+  if(F.fam&&r.fam!==F.fam)return false;
+  if(F.dir&&r.direction!==F.dir)return false;
+  if(F.read&&!(r.notes&&r.notes.length))return false;
+  if(F.lesser||F.strong||F.shaky||F.stable||F.res)return false;
+  if(F.up&&started(r.ko_utc))return false;
+  if(F.q&&!(r.match+" "+r.competition+" "+r.market+" "+(FAM_PL[r.family]||r.family)+" "+r.fam).toLowerCase().includes(F.q))return false;
+  return true}
+// a builder: the match-level filters (its sport is its match's; none known:
+// shown under every sport)
+function bpass(b,m,F){
+  if(!timeOk(b.ko_min,F))return false;
+  if(F.nolock&&b.locked)return false;
+  if(F.up&&started(b.ko_utc))return false;
+  if(F.sport&&m.sport&&m.sport!==F.sport)return false;
+  if(F.comp&&b.competition!==F.comp)return false;
+  return !F.q||(b.match+" "+b.competition).toLowerCase().includes(F.q)}
+// a match only the priced rows hold ("pokaż: wszystkie mecze z wycenami")
+function ppass(m,F){
+  if(F.legOnly||!timeOk(m.ko_min,F))return false;
+  if(F.up&&started(m.ko_utc))return false;
+  if(F.sport&&m.sport!==F.sport)return false;
+  if(F.comp&&m.comp!==F.comp)return false;
+  return !F.q||(m.match+" "+m.comp).toLowerCase().includes(F.q)}
 const sv=(r,k)=>k==="line"?r.line_num:k==="sample"?r.sample_rate:r[k];
 function cmp(a,b){let x=sv(a,sortKey),y=sv(b,sortKey);
-  if(x==null)return 1;if(y==null)return -1;
+  if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;
   return (typeof x==="number"?x-y:String(x).localeCompare(String(y)))*sortDir}
 const f3=v=>v==null?"—":v.toFixed(3),f2=v=>v==null?"—":v.toFixed(2);
 function tags(r){let t="";
@@ -372,7 +435,7 @@ function tags(r){let t="";
 const WHO={analyst:"analityk",verifier:"weryfikator",auto:"automat"},VC={KEEP:"vK",WATCH:"vW",NO_BET:"vN"};
 // the analysts' full match sections (analyses.json, bet.sofa.analyses), by
 // match; rendered only when a reader unfolds one
-const AN=V.meta.analyses||{};
+const AN=(V.meta&&V.meta.analyses)||{};
 const hhmm=t=>t?String(t).slice(11,16)+"Z":"";
 function noteHead(n){return '<b class="'+(VC[n.verdict]||"")+'">'+esc(n.verdict)+'</b> <span class="note">('+esc(WHO[n.author]||n.author)+
   (n.read_at_utc?", "+esc(hhmm(n.read_at_utc)):"")+(n.context?", "+esc(n.context):"")+')</span>'+
@@ -406,9 +469,6 @@ function md(src){const L=String(src||"").split("\n");let h="",i=0;
 document.addEventListener("toggle",e=>{const d=e.target;if(!d.classList||!d.classList.contains("an")||!d.open)return;
   const box=d.querySelector(".md");if(box.dataset.done)return;const x=(AN[d.dataset.ev]||[])[+d.dataset.i];
   box.innerHTML=x?'<div class="src">'+esc(x.report)+'</div>'+md(x.markdown):"";box.dataset.done="1"},true);
-// a match with no read leg in the artifact (printed or removed by a read)
-// carries a warning, whatever the filter shows
-const EVREAD=new Set(V.meta.read_events||R.filter(r=>r.read_done).map(r=>r.event));
 // minutes to the start, for a match starting within the next 90 minutes
 function soon(t){const s=Date.parse(t);if(isNaN(s))return "";const m=Math.round((s-Date.now())/60000);
   return m>0&&m<=90?'<span class="tag soon">za '+m+' min</span>':""}
@@ -418,72 +478,143 @@ const clock=t=>RES?"":started(t)?'<span class="tag">rozpoczęty</span>':soon(t);
 function paint(){if(RES)return;
   document.querySelectorAll("#body .clk").forEach(c=>{c.innerHTML=clock(c.dataset.ko);c.closest("tr").classList.toggle("past",started(c.dataset.ko))})}
 function tick(){if(RES)return;if($("upcoming").checked)render();else paint()}
-function when(r){return esc(r.ko_local.slice(11))+(r.ko_local.slice(0,10)!==DAY?" ("+esc(r.ko_local.slice(5,10))+")":"")}
-function matchHead(g){const r=g[0];let n="";
-  if(r.clock_note)n='<span class="tag warn">⚠ '+esc(r.clock_note)+' (sprawdzone '+esc(r.clock_checked)+') - sprawdź godzinę</span>';
-  if(!EVREAD.has(r.event))n+='<span class="tag warn">nieczytany - żadna noga nie ma odczytu analityka</span>';
-  const past=!RES&&started(r.ko_utc);
-  return '<tr class="m'+(past?' past':'')+'"><td colspan="'+COLS.length+'"><span class="when">'+when(r)+'</span><span class="mt">'+esc(r.match)+'</span>'+
-   '<div class="tags"><span class="clk" data-ko="'+esc(r.ko_utc)+'">'+clock(r.ko_utc)+'</span>'+(r.res&&r.res.score?'<span class="tag">wynik '+esc(r.res.score)+'</span>':'')+'<span class="tag">'+esc(SPORT_PL[r.sport]||r.sport)+'</span><span class="tag">'+esc(r.competition)+'</span>'+n+
-   '<span class="tag">'+plural(g.length,"noga","nogi","nóg")+', śr. pewność '+f3(g.reduce((s,x)=>s+x.confidence,0)/g.length)+'</span></div></td></tr>'}
+function when(r){return esc((r.ko_local||"").slice(11))+(r.ko_local&&r.ko_local.slice(0,10)!==DAY?" ("+esc(r.ko_local.slice(5,10))+")":"")}
+// --- collapsing: a fresh page shows every match folded (the day at a glance);
+// a typed search unfolds what it finds; both the mode and each match the
+// reader toggled are kept for the day in this browser
+const FKEY="kupon:"+DAY+":fold";let FOLD={mode:"closed",ov:{}},QOV={},lastQ="",shown=[];
+try{const s=JSON.parse(localStorage.getItem(FKEY)||"null");if(s&&(s.mode==="open"||s.mode==="closed")){FOLD.mode=s.mode;FOLD.ov=s.ov&&typeof s.ov==="object"?s.ov:{}}}catch(e){}
+function saveFold(){try{localStorage.setItem(FKEY,JSON.stringify(FOLD))}catch(e){}}
+const searching=()=>!!$("q").value.trim();
+function isOpen(k){if(searching())return k in QOV?QOV[k]:true;return k in FOLD.ov?FOLD.ov[k]:FOLD.mode==="open"}
+function setOpen(tb,open){tb.classList.toggle("closed",!open);const b=tb.querySelector(".tg");if(b)b.setAttribute("aria-expanded",String(open))}
+function toggle(tb){const k=tb.dataset.ev,open=tb.classList.contains("closed");
+  if(searching())QOV[k]=open;else{FOLD.ov[k]=open;saveFold()}
+  setOpen(tb,open);syncFold();cur()}
+function syncFold(){const all=shown.length>0&&shown.every(g=>isOpen(g.m.k));
+  $("foldall").innerHTML=(all?"Zwiń":"Rozwiń")+'<span class="w"> wszystkie</span>';$("foldall").dataset.open=all?"1":"0"}
+$("foldall").onclick=()=>{const open=$("foldall").dataset.open!=="1";
+  if(searching()){QOV={};if(!open)shown.forEach(g=>QOV[g.m.k]=false)}
+  else{FOLD={mode:open?"open":"closed",ov:{}};saveFold()}
+  document.querySelectorAll("#body tbody.mg").forEach(tb=>setOpen(tb,isOpen(tb.dataset.ev)));syncFold();cur()};
+// the header: a click (or Enter on its button) folds / unfolds the match
+$("body").addEventListener("click",e=>{const tr=e.target.closest&&e.target.closest("tr.m");
+  if(!tr||e.target.closest("a,summary,details"))return;toggle(tr.parentNode)});
+function matchHead(g){const m=g.m,L=g.legs,open=isOpen(m.k);let n="";
+  const cn=L.find(r=>r.clock_note);
+  if(cn)n='<span class="tag warn">⚠ '+esc(cn.clock_note)+' (sprawdzone '+esc(cn.clock_checked)+') - sprawdź godzinę</span>';
+  const sc=(L.find(r=>r.res&&r.res.score)||{}).res||(g.bl.find(b=>b.res&&b.res.score)||{}).res;
+  const past=!RES&&started(m.ko_utc);
+  const cnt=[];if(L.length)cnt.push(plural(L.length,"noga kuponu","nogi kuponu","nóg kuponu"));
+  if(g.bl.length)cnt.push(g.bl.length>1?plural(g.bl.length,"builder","buildery","builderów"):"builder");
+  if(g.sec.length)cnt.push(g.sec.length+" w sekcji");
+  if(m.pn&&!cnt.length)cnt.push(plural(m.pn,"wycena","wyceny","wycen")+" (żadnej nogi na kuponie)");
+  let best="";if(L.length){let c=-1,x=null;L.forEach(r=>{if(r.confidence>c)c=r.confidence;if(r.x!=null&&(x==null||r.x>x))x=r.x});
+    best='<span class="tag acc">pewność do '+f3(c)+(x!=null?' · x do '+f2(x):'')+'</span>'}
+  return '<tr class="m'+(past?' past':'')+'"><td colspan="'+NC+'"><button class="tg" type="button" aria-expanded="'+open+'"><span class="car" aria-hidden="true"></span><span class="when">'+when(m)+'</span><span class="mt">'+esc(m.match)+'</span></button>'+
+   '<div class="tags"><span class="clk" data-ko="'+esc(m.ko_utc)+'">'+clock(m.ko_utc)+'</span>'+(sc?'<span class="tag">wynik '+esc(sc.score)+'</span>':'')+(m.sport?'<span class="tag">'+esc(SPORT_PL[m.sport]||m.sport)+'</span>':'')+'<span class="tag">'+esc(m.comp)+'</span>'+n+
+   (cnt.length?'<span class="tag cnt">'+cnt.join(" · ")+'</span>':'')+best+'</div></td></tr>'}
 // fill = the confidence, tick = 1/odds, on a 50-100% scale
 const pos=v=>Math.max(0,Math.min(100,(v-.5)*200));
 function meter(r){if(r.odds==null)return '<span class="meter"><i style="width:'+pos(r.confidence)+'%"></i></span>';
   const imp=1/r.odds;return '<span class="meter'+(r.confidence>=imp?' over':'')+'" title="pewność '+r.confidence_txt+', 1/kurs '+imp.toFixed(3)+'"><i style="width:'+pos(r.confidence)+'%"></i><u style="left:'+pos(imp)+'%"></u></span>'}
 const L=k=>{const c=COLS.find(c=>c[0]===k);return c&&c[3]?' data-l="'+c[3]+'"':""};
 const noteKey=r=>(r.notes||[]).map(n=>n.verdict+"\u0001"+n.author+"\u0001"+n.reason).join("\u0002");
-function line(r,g,same){const cl=[r.locked?"lk":"",r.res?r.res.status:""].filter(Boolean).join(" ");
- return '<tr data-id="'+r.id+'"'+(cl?' class="'+cl+'"':'')+'><td class="c-ko">'+(g?"":when(r))+'</td><td class="c-match">'+(g?"":esc(r.match))+'</td><td class="c-mkt"><span class="mkt">'+esc(r.market)+'</span>'+tags(r)+notesHtml(r.notes,r.event_id,same)+
+function line(r,same){const cl=[r.locked?"lk":"",r.res?r.res.status:""].filter(Boolean).join(" ");
+ return '<tr data-id="'+r.id+'"'+(cl?' class="'+cl+'"':'')+'><td class="c-mkt"><span class="mkt">'+esc(r.market)+'</span>'+tags(r)+notesHtml(r.notes,r.event_id,same)+
  '</td><td class="c-line"'+L("line")+'>'+esc(r.line||"—")+'</td><td class="c-dir"'+L("direction")+'>'+esc(r.direction||"—")+'</td><td class="n c-conf conf"'+L("confidence")+'><b>'+r.confidence_txt+'</b>'+meter(r)+'</td><td class="n c-odds"'+L("odds")+'>'+r.odds_txt+
  '</td><td class="n c-x"'+L("x")+'>'+r.x_txt+'</td><td class="n c-mar"'+L("margin")+'>'+r.margin_txt+'</td><td class="c-smp"'+L("sample")+'>'+esc(r.sample)+'</td><td class="n c-pos"'+L("position")+'>'+(r.position==null?"—":r.position)+'</td>'+(RES?'<td class="c-res">'+resCell(r.res)+'</td>':'')+'</tr>'}
-// a builder's sport: its match's printed singles (none: shown under every sport)
-const EVSPORT=new Map(R.map(r=>[r.event_id,r.sport]));
-// a long day (1,700+ legs) is drawn a chunk at a time: the rest follows as
-// the reader scrolls to the end (or taps "pokaż więcej"); a chunk's html is
-// built only when it is drawn (a keystroke filters 8,000 legs, draws 200)
+// the match's Bet Builder: its legs with Superbet's single prices and the
+// combined p - never a builder price (Superbet's screen says it)
+function builder(b){return '<tr class="bld" data-b="'+esc(b.no)+'"><td colspan="'+NC+'"><div class="bl'+(b.res?' '+b.res.status:'')+'"><div class="bh"><b>'+esc(b.no)+' Bet Builder</b>'+(b.locked?'<span class="tag">zablokowany</span>':'')+
+   (b.res?'<span class="'+RC[b.res.status]+'">Builder: '+esc(b.res.word)+'</span>':'')+
+   '</div><div class="note">p łączne '+b.combined_txt+'. Kurs buildera: sprawdź na ekranie Superbetu.</div><ul>'+
+   b.legs.map(l=>'<li'+(l.res?' class="'+l.res.status+'"':'')+'><span class="mkt">'+esc(l.market)+'</span><div class="note">'+(l.line||l.direction?(l.line?'linia '+esc(l.line)+' ':'')+esc(l.direction)+', ':'')+'pewność '+l.confidence_txt+', kurs nogi '+l.odds_txt+
+     (l.res?', było: <b>'+esc(l.res.actual)+'</b> <span class="'+RC[l.res.status]+'">'+esc(l.res.word)+'</span>':'')+'</div>'+
+     notesHtml(l.notes&&l.notes.length?l.notes:[],b.event_id)+'</li>').join("")+'</ul></div></td></tr>'}
+// the statistics section's legs: display only, never on the coupon
+const SSH='<tr class="ssh"><td colspan="'+NC+'"><b>sekcja statystyczna - nie na kuponie</b> <span class="note">· przewagi nad ceną nie ma; opis w „Co pokazuje ta strona”</span></td></tr>';
+function secRow(r){const g=r.gap==null?null:r.gap*100;
+  return '<tr class="sec'+(r.still?'':' gone')+'" data-sid="'+r.sid+'"><td colspan="'+NC+'"><span class="mkt">'+esc(r.market)+'</span> <span class="tag sx">'+esc(FAM_PL[r.family]||r.family)+'</span>'+(r.still?'':' <span class="tag warn">wypadła</span>')+
+   '<div class="sn">kurs <b>'+esc(r.odds)+'</b>'+(r.odds_now&&r.odds_now!==r.odds?" (teraz "+esc(r.odds_now)+")":"")+' · p '+esc(r.p)+' · 1/kurs '+esc(r.implied)+(g==null?'':' · różnica '+(g>0?"+":"")+esc(g.toFixed(1))+' pp')+' · pewność '+(r.confidence!=null?esc(r.confidence):"—")+'</div>'+
+   [r.matchup,r.referee,r.h2h,r.style].filter(Boolean).map(t=>'<div class="sub">'+esc(t)+'</div>').join("")+notesHtml(r.notes,null)+'</td></tr>'}
+const pfold=m=>m.pn?'<tr class="pf"><td colspan="'+NC+'"><details class="pw" data-ev="'+esc(m.k)+'"><summary>wszystkie wyceny tego meczu ('+m.pn+')</summary><div class="pbox"></div></details></td></tr>':"";
+function groupHtml(g){const m=g.m;let k=null,h='<tbody class="mg'+(isOpen(m.k)?'':' closed')+'" data-ev="'+esc(m.k)+'">'+matchHead(g);
+  h+=g.legs.map(r=>{const nk=noteKey(r),x=line(r,!!nk&&nk===k);k=nk;return x}).join("");
+  h+=g.bl.map(builder).join("");
+  if(g.sec.length)h+=SSH+g.sec.map(secRow).join("");
+  return h+pfold(m)+'</tbody>'}
+// a long day (1,700+ legs) is drawn a chunk of whole matches at a time: the
+// rest follows as the reader scrolls to the end (or taps "pokaż więcej"); a
+// chunk's html is built only when it is drawn
 const CHUNK=200;let rest=[],io=null;
-function groupHtml(gr){let k=null;return matchHead(gr)+gr.map(r=>{const nk=noteKey(r),h=line(r,true,!!nk&&nk===k);k=nk;return h}).join("")}
-const html=p=>p.g?groupHtml(p.g):line(p.r,false);
 function more(){const tb=$("body"),m=$("more");if(m)m.remove();let n=0,h="";
-  while(rest.length&&n<CHUNK){const p=rest.shift();h+=html(p);n+=p.n}
+  while(rest.length&&n<CHUNK){const g=rest.shift();h+=groupHtml(g);n+=g.n}
   tb.insertAdjacentHTML("beforeend",h);
-  if(rest.length){const left=rest.reduce((s,p)=>s+p.n,0);
-    tb.insertAdjacentHTML("beforeend",'<tr class="more" id="more"><td colspan="'+COLS.length+'">pokaż więcej ('+plural(left,"noga","nogi","nóg")+')</td></tr>');
+  if(rest.length){const left=rest.reduce((s,g)=>s+g.legs.length,0);
+    tb.insertAdjacentHTML("beforeend",'<tbody class="more" id="more"><tr><td colspan="'+NC+'">pokaż więcej ('+plural(rest.length,"mecz","mecze","meczów")+', '+plural(left,"noga","nogi","nóg")+' kuponu)</td></tr></tbody>');
     const el=$("more");el.onclick=more;if(io)io.observe(el)}}
 if("IntersectionObserver" in window)io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();more()}},{rootMargin:"800px"});
 function render(){
-  const rows=R.filter(pass),g=$("group").checked;rest=[];
-  if(g){
-    const m=new Map();rows.forEach(r=>{if(!m.has(r.event))m.set(r.event,[]);m.get(r.event).push(r)});
-    const groups=[...m.values()];
-    // a match is ordered by its first leg in the chosen order (its best x,
-    // confidence or odds descending, its earliest line ascending), and its
-    // legs follow that order
-    groups.forEach(gr=>gr.sort(cmp));
-    groups.sort((a,b)=>cmp(a[0],b[0]));
-    groups.forEach(gr=>rest.push({g:gr,n:gr.length}));
-    $("count").textContent=rows.length+" z "+R.length+" nóg, "+groups.length+" meczów (kolejność meczów: wg "+sortLabel()+")";
-  }else{rows.sort(cmp);rows.forEach(r=>rest.push({r,n:1}));
-    $("count").textContent=rows.length+" z "+R.length+" nóg, "+new Set(rows.map(r=>r.event)).size+" meczów (wg "+sortLabel()+")";}
-  $("body").parentNode.classList.toggle("grouped",g);
-  $("body").innerHTML=rows.length?"":'<tr><td colspan="'+COLS.length+'">Nic nie spełnia filtrów. Wyczyść filtry albo poluzuj jeden z nich.</td></tr>';
+  const F=filters(),q=F.q;if(q!==lastQ){QOV={};lastQ=q}
+  const kupon=F.show!=="sekcja",sekcja=F.show!=="kupon",groups=[];let nl=0,ns=0;
+  const rows=[];
+  M.forEach(m=>{const legs=kupon?m.legs.filter(r=>pass(r,F)):[],sec=sekcja?m.sec.filter(r=>spass(r,F)):[];
+    const bl=kupon?m.bl.filter(b=>bpass(b,m,F)):[];
+    if(F.sec&&!sec.length)return;
+    // a builder rides with its match's legs; alone it shows only under the
+    // match-level filters (a leg filter - a market, a minimum - is not its)
+    if(!legs.length&&!sec.length&&!(bl.length&&!F.legOnly)&&!(F.show==="all"&&m.pn&&ppass(m,F)))return;
+    legs.sort(cmp);sec.sort(cmp);nl+=legs.length;ns+=sec.length;legs.forEach(r=>rows.push(r));
+    groups.push({m,legs,sec,bl,n:legs.length+sec.length+bl.length||1,first:legs[0]||sec[0]||m})});
+  // a match is ordered by its first leg in the chosen order (its best x,
+  // confidence or odds descending, its earliest line ascending), and its
+  // legs follow that order
+  groups.sort((a,b)=>cmp(a.first,b.first));
+  shown=groups;rest=groups.slice();
+  $("count").textContent=plural(groups.length,"mecz","mecze","meczów")+" • "+nl+" z "+R.length+" nóg kuponu"+(SR.length?" • "+ns+" z "+SR.length+" nóg sekcji statystycznej":"")+" (kolejność: wg "+sortLabel()+")";
+  $("body").querySelectorAll("tbody").forEach(t=>t.remove());
+  if(!groups.length)$("body").insertAdjacentHTML("beforeend",'<tbody class="empty"><tr><td colspan="'+NC+'">Nic nie spełnia filtrów. Wyczyść filtry albo poluzuj jeden z nich.</td></tr></tbody>');
   if(io)io.disconnect();more();
   renderSummary(rows);
-  const bs=B.filter(b=>{const t0=hm($("t0").value),t1=hm($("t1").value),sp=EVSPORT.get(b.event_id);
-    if(t0!=null&&b.ko_min<t0)return false;if(t1!=null&&b.ko_min>t1)return false;
-    if($("nolock").checked&&b.locked)return false;
-    if($("upcoming").checked&&started(b.ko_utc))return false;
-    if($("sport").value&&sp&&sp!==$("sport").value)return false;
-    if($("comp").value&&b.competition!==$("comp").value)return false;
-    const q=$("q").value.trim().toLowerCase();return !q||(b.match+" "+b.competition).toLowerCase().includes(q)});
-  $("bh").style.display=B.length?"":"none";
-  $("builders").innerHTML=bs.map(b=>'<div class="bl'+(b.res?' '+b.res.status:'')+'"><div class="bh"><b>'+esc(b.no)+' '+esc(b.match)+'</b><span class="tag">'+when(b)+'</span>'+(b.locked?'<span class="tag">zablokowany</span>':'')+
-   (b.res?(b.res.score?'<span class="tag">wynik '+esc(b.res.score)+'</span>':'')+'<span class="'+RC[b.res.status]+'">Builder: '+esc(b.res.word)+'</span>':'')+
-   '</div><div class="note">'+esc(b.competition)+', p łączne '+b.combined_txt+'. Kurs buildera: sprawdź na ekranie Superbetu.</div><ul>'+
-   b.legs.map(l=>'<li'+(l.res?' class="'+l.res.status+'"':'')+'><span class="mkt">'+esc(l.market)+'</span><div class="note">'+(l.line||l.direction?(l.line?'linia '+esc(l.line)+' ':'')+esc(l.direction)+', ':'')+'pewność '+l.confidence_txt+', kurs nogi '+l.odds_txt+
-     (l.res?', było: <b>'+esc(l.res.actual)+'</b> <span class="'+RC[l.res.status]+'">'+esc(l.res.word)+'</span>':'')+'</div>'+
-     (l.notes&&l.notes.length?notesHtml(l.notes,b.event_id):'<div class="tags"><span class="tag warn">nieczytana</span></div>'+notesHtml([],b.event_id))+'</li>').join("")+'</ul></div>').join("")||(B.length?'<div class="note" style="margin:0 16px">Żaden builder nie spełnia filtrów.</div>':"");
-  syncUi();save();cur()}
+  syncUi();save();syncFold();cur()}
+// --- every row the day priced, folded under its match (bet.sofa.priced_view):
+// gzip + base64, unpacked once, the first time a fold is opened
+const BLOB=$("priced").textContent.trim();let PA=null,PLOAD=null;
+const GLOSS={BELOW_CONFIDENCE_FLOOR:"pewność poniżej 0.70",BELOW_FLOOR:"pewność poniżej 0.70",NEGATIVE_LEG_EV:"pewność × kurs poniżej 0.90",
+ BELOW_MIN_X:"pewność × kurs poniżej 0.90",MARGIN_TOO_HIGH:"marża drabinki powyżej 15%",ODDS_TOO_LOW:"kurs za niski",KICKED_OFF:"mecz rozpoczęty albo za blisko startu",ALREADY_PRINTED_PREV_DAY:"mecz już na kuponie poprzedniego dnia",
+ STALE_PRICE:"cena nieświeża",NO_LINE_EVIDENCE:"brak krzywej i za mało rozliczonych linii",NOT_CALIBRATED:"brak krzywej dla tego p",NO_CLASS_CURVE:"brak krzywej klasy (kobiety / puchary drużynowe)",
+ CROSS_LEAGUE_UNLINKED:"drużyny z niepołączonych lig",NOT_SETTLEABLE:"rynek nierozliczalny w tych rozgrywkach",SAMPLE_CROSSES_SEASON:"próbka starsza niż 180 dni",
+ MODEL_ABOVE_OWN_SAMPLE:"model ponad własną próbkę (automatyczny WATCH)",WATCHED:"WATCH analityka",READ_NO_BET:"NO_BET analityka",VETOED:"weto",
+ REMOVED_BY_READ:"usunięta przez odczyt analityka",NOT_ON_COUPON:"przeszła etap pewności, nie ma jej na kuponie",ONE_SIDED_NOT_ADMITTED:"rynek jednostronny bez własnej krzywej (n ≥ 300)",
+ NO_MODEL_P:"brak p modelu",NOT_IDENTIFIED:"mecz nie zidentyfikowany na Sofascore",FIXTURE_NOT_AS_SCHEDULED:"mecz przełożony / odwołany",NO_LEAGUE_RATE:"rozgrywki poniżej 30 meczów",
+ FRIENDLY_FIXTURE:"mecz towarzyski",TOURNAMENT_NEVER_SETTLED:"turniej bez rozliczonego meczu w 14 dniach",LINE_OUTSIDE_FIT:"linia poza zakresem dopasowania",
+ CATCH_ALL_BUCKET:"p w zbiorczym koszyku 0-0.60",LINE_BEYOND_SAMPLE:"linia poza próbką",MODE_LOSES:"najczęstszy wynik przegrywa",NO_FIXTURE:"brak meczu w RESOLVE",
+ NO_PRICE:"brak ceny","?":"powód nieznany (dzień sprzed zapisu odmów)"};
+const PRN=["nie","pojedyncza","noga buildera"],PER=300;
+// by match key: the rows of its fold
+function loadPriced(){if(PA)return Promise.resolve(PA);if(PLOAD)return PLOAD;
+  if(!BLOB)return Promise.reject(new Error("brak danych"));
+  if(typeof DecompressionStream==="undefined")return Promise.reject(new Error("Ta przeglądarka nie rozpakuje danych (brak DecompressionStream) - otwórz stronę w aktualnym Chrome, Safari lub Firefoksie."));
+  const bin=Uint8Array.from(atob(BLOB),c=>c.charCodeAt(0));
+  PLOAD=new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text().then(t=>{const P=JSON.parse(t),S=P.strs,E=P.events,out=new Map();
+    P.rows.forEach((r,i)=>{const e=E[r[0]],k=e[5]||"p"+r[0],ln=S[r[3]];if(!out.has(k))out.set(k,[]);
+      out.get(k).push({id:i,market:S[r[1]],fam:S[r[2]],line:ln,dir:S[r[4]],odds:r[5],p:r[6],conf:r[7],pr:r[8],reason:S[r[9]]})});
+    out.forEach(a=>a.sort((x,y)=>(y.pr>0)-(x.pr>0)||(y.conf==null)-(x.conf==null)||(y.conf||0)-(x.conf||0)||(y.p||0)-(x.p||0)||x.id-y.id));
+    PA=out;return out});
+  return PLOAD}
+const fx=(v,n)=>v==null?"—":v.toFixed(n);
+const PHEAD='<div class="prow hd"><span>rynek (słowa Superbetu)</span><span>linia</span><span>kier.</span><span class="n">kurs</span><span class="n">p</span><span class="n">pewność</span><span>druk</span><span>powód</span></div>';
+function prow(r){return '<div class="prow'+(r.pr?' ap':'')+'" data-pid="'+r.id+'"><span class="p-mkt">'+esc(r.market)+'</span><span class="p-ln">'+esc(r.line)+'</span><span class="p-dir">'+esc(r.dir)+
+  '</span><span class="n p-odds" data-l="kurs">'+(r.odds==null?"—":esc(r.odds))+'</span><span class="n p-p" data-l="p">'+fx(r.p,3)+'</span><span class="n p-conf" data-l="pewność">'+fx(r.conf,3)+
+  '</span><span class="p-pr'+(r.pr?' pr':'')+'" data-l="druk">'+PRN[r.pr]+'</span><span class="why p-why">'+esc(r.reason)+(GLOSS[r.reason]?'<div class="sub">'+esc(GLOSS[r.reason])+'</div>':'')+'</span></div>'}
+function fillPriced(d){const box=d.querySelector(".pbox");if(box.dataset.done)return;box.dataset.done="1";box.textContent="Rozpakowuję wyceny…";
+  loadPriced().then(A=>{const rows=A.get(d.dataset.ev)||[],np=rows.filter(r=>r.pr).length;
+    const draw=all=>{box.innerHTML='<p class="vo"><b>To nie kupon</b> - wszystkie wyceny tego meczu: '+plural(rows.length,"wiersz","wiersze","wierszy")+', w tym '+np+' na kuponie. <b>p</b> ze statystyk (bez ceny), <b>pewność</b> z krzywej - tylko tam, gdzie etap do niej doszedł.</p>'+PHEAD+
+      (all?rows:rows.slice(0,PER)).map(prow).join("")+(!all&&rows.length>PER?'<p class="pmore"><button class="btn" type="button">pokaż wszystkie ('+rows.length+')</button></p>':'');
+      const b=box.querySelector(".pmore button");if(b)b.onclick=()=>draw(true)};
+    draw(false)}).catch(e=>{box.textContent=String(e.message||e);delete box.dataset.done})}
+document.addEventListener("toggle",e=>{const d=e.target;if(d.classList&&d.classList.contains("pw")&&d.open)fillPriced(d)},true);
 const pc=(a,n)=>n?(100*a/n).toFixed(1)+"%":"—";
 function renderSummary(rows){
   if(!RES){$("sh").style.display="none";$("reswrap").style.display="none";return}
@@ -497,7 +628,7 @@ function renderSummary(rows){
   const c=rows.filter(r=>r.res&&(r.res.status==="won"||r.res.status==="lost"));
   h+='<div class="note" style="margin-top:8px"><b>W bieżącym filtrze ('+rows.length+' nóg):</b> weszło '+w+' ('+pc(w,rows.length)+'), nie weszło '+l+' ('+pc(l,rows.length)+'), nie wiadomo / zwrot '+(rows.length-d)+' • trafność rozstrzygniętych '+pc(w,d)+' przy średniej pewności '+(c.length?(100*c.reduce((s,r)=>s+r.confidence,0)/c.length).toFixed(1)+"%":"—")+'</div>';
   $("summary").innerHTML=h}
-const sortLabel=()=>(COLS.find(c=>c[0]===sortKey)||[0,sortKey])[1]+(sortDir<0?" malejąco":" rosnąco");
+const sortLabel=()=>(NAMES[sortKey]||sortKey)+(sortDir<0?" malejąco":" rosnąco");
 const DESC=k=>k==="confidence"||k==="x"||k==="odds";
 function setSort(k,d){sortKey=k;sortDir=d;render()}
 $("head").innerHTML=COLS.map(c=>'<th class="'+(c[2]||"")+'" data-k="'+c[0]+'">'+c[1]+'</th>').join("");
@@ -505,7 +636,7 @@ $("head").onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;
   if(sortKey===k)setSort(k,-sortDir);else setSort(k,DESC(k)?-1:1)};
 // the phone has no column headers: the same sort from a list
 $("sort").innerHTML=[["confidence",-1],["x",-1],["odds",-1],["ko_local",1],["odds",1],["margin",1],["match",1],["position",1]].concat(RES?[["res_rank",1]]:[])
-  .map(([k,d])=>'<option value="'+k+":"+d+'">'+(COLS.find(c=>c[0]===k)||[0,k])[1]+(d<0?" ↓":" ↑")+'</option>').join("");
+  .map(([k,d])=>'<option value="'+k+":"+d+'">'+NAMES[k]+(d<0?" ↓":" ↑")+'</option>').join("");
 $("sort").addEventListener("change",e=>{const[k,d]=e.target.value.split(":");setSort(k,+d)});
 // quick chips: each sport with its legs, then the filters used most on a phone
 // bet.sofa.lesser_loss: a day with no marked leg (before the switch, or a
@@ -516,12 +647,21 @@ if(!HASLESS)$("lesswrap").style.display="none";
 // epochs.STABILITY_LABEL: a day with no stability read shows no such filter
 const HASSTAB=R.some(r=>r.stability),STAB=new Set(["shaky","stable"]);
 if(!HASSTAB)$("stabwrap").style.display="none";
-const CH=[].concat(RES?[]:[["upcoming","nierozpoczęte"]],[["readonly","przeczytane"]],HASLESS?[["lesser","mniej złe"],["lesserstrong","pewne mniej złe"]]:[],HASSTAB?[["shaky","chwiejne"],["stable","stabilne"]]:[],[["xone","x ≥ 1"],["nolock","bez zablokowanych"]]);
+// reads are on request (2026-11-02): a day nobody read shows no read filter
+const HASREAD=R.some(r=>r.read_done)||SR.some(r=>r.notes&&r.notes.length)||B.some(b=>b.legs.some(l=>l.notes&&l.notes.length));
+if(!HASREAD)$("readwrap").style.display="none";
+// the section's own controls only on a day that has one; "wszystkie mecze z
+// wycenami" only when some match has nothing but priced rows
+const HASSEC=SR.length>0,HASPONLY=[...M.values()].some(m=>m.ponly);
+if(!HASSEC){$("secwrap").style.display="none";[...$("show").options].forEach(o=>{if(o.value==="kupon"||o.value==="sekcja")o.remove()})}
+if(!HASPONLY)[...$("show").options].forEach(o=>{if(o.value==="all")o.remove()});
+if($("show").options.length<2)$("showwrap").style.display="none";
+const CH=[].concat(RES?[]:[["upcoming","nierozpoczęte"]],HASSEC?[["seconly","sekcja statystyczna"]]:[],HASREAD?[["readonly","przeczytane"]]:[],HASLESS?[["lesser","mniej złe"],["lesserstrong","pewne mniej złe"]]:[],HASSTAB?[["shaky","chwiejne"],["stable","stabilne"]]:[],[["xone","x ≥ 1"],["nolock","bez zablokowanych"]]);
 if(RES)$("upwrap").style.display="none";
-function chips(){const n=new Map();R.forEach(r=>n.set(r.sport,(n.get(r.sport)||0)+1));
-  let h='<button class="chip" data-sport="">wszystkie<span class="n">'+R.length+'</span></button>';
+function chips(){const n=new Map();R.concat(SR).forEach(r=>n.set(r.sport,(n.get(r.sport)||0)+1));
+  let h='<button class="chip" data-sport="">wszystkie<span class="n">'+(R.length+SR.length)+'</span></button>';
   [...n.entries()].sort((a,b)=>b[1]-a[1]).forEach(([s,c])=>h+='<button class="chip" data-sport="'+esc(s)+'">'+esc(SPORT_PL[s]||s)+'<span class="n">'+c+'</span></button>');
-  h+='<span class="sep"></span>'+CH.map(([k,t])=>'<button class="chip" data-t="'+k+'">'+t+'</button>').join("");
+  h+='<span class="sep"></span>'+CH.map(([k,t])=>'<button class="chip'+(k==="seconly"?' sx':'')+'" data-t="'+k+'">'+t+'</button>').join("");
   $("chips").innerHTML=h}
 chips();
 $("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;
@@ -529,33 +669,34 @@ $("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;
   else if(b.dataset.t==="xone")$("xmin").value=num("xmin")>=1?"":"1.00";
   else{const c=$(b.dataset.t);c.checked=!c.checked}
   render()};
-const FIELDS=["t0","t1","cmin","xmin","o0","o1","sport","comp","fam","dir","res","q"],CHECKS=["upcoming","nolock","readonly","lesser","lesserstrong","shaky","stable"];
+const FIELDS=["show","t0","t1","cmin","xmin","o0","o1","sport","comp","fam","dir","res","q"],CHECKS=["upcoming","nolock","seconly","readonly","lesser","lesserstrong","shaky","stable"];
 function syncUi(){
   document.querySelectorAll("#chips .chip").forEach(b=>{let on;
     if(b.dataset.sport!=null)on=$("sport").value===b.dataset.sport;
     else if(b.dataset.t==="xone")on=num("xmin")>=1;else on=$(b.dataset.t).checked;
     b.classList.toggle("on",on)});
-  const n=FIELDS.filter(k=>k!=="q"&&$(k).value).length+CHECKS.filter(k=>$(k).checked).length+($("group").checked?0:1);
+  const n=FIELDS.filter(k=>k!=="q"&&$(k).value).length+CHECKS.filter(k=>$(k).checked).length;
   $("fcount").textContent=n?String(n):"";
   const sv=sortKey+":"+sortDir,so=$("sort");let o=[...so.options].find(o=>o.value===sv);
   if(!o){[...so.options].filter(o=>o.dataset.x).forEach(o=>o.remove());o=document.createElement("option");o.value=sv;o.dataset.x="1";
-    o.textContent=(COLS.find(c=>c[0]===sortKey)||[0,sortKey])[1]+(sortDir<0?" ↓":" ↑");so.appendChild(o)}
+    o.textContent=(NAMES[sortKey]||sortKey)+(sortDir<0?" ↓":" ↑");so.appendChild(o)}
   so.value=sv;
   document.querySelectorAll("#head th").forEach(th=>{const on=th.dataset.k===sortKey;th.classList.toggle("sorted",on);th.dataset.dir=on?(sortDir<0?"↓":"↑"):""})}
 // the filters survive a reopen of the same day's page (this browser only)
 const KEY="kupon:"+DAY;
-function save(){try{const s={sortKey,sortDir,group:$("group").checked};FIELDS.forEach(k=>s[k]=$(k).value);CHECKS.forEach(k=>s[k]=$(k).checked);
+function save(){try{const s={sortKey,sortDir};FIELDS.forEach(k=>s[k]=$(k).value);CHECKS.forEach(k=>s[k]=$(k).checked);
   localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
 function restore(){try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(!s)return;
-  FIELDS.forEach(k=>{if(typeof s[k]==="string"&&(k!=="res"||RES))$(k).value=s[k]});CHECKS.forEach(k=>{$(k).checked=!!s[k]&&(k!=="upcoming"||!RES)&&(!LESS.has(k)||HASLESS)&&(!STAB.has(k)||HASSTAB)});
-  if(typeof s.group==="boolean")$("group").checked=s.group;
-  if(s.sortKey&&COLS.some(c=>c[0]===s.sortKey)){sortKey=s.sortKey;sortDir=s.sortDir<0?-1:1}}catch(e){}}
+  FIELDS.forEach(k=>{if(typeof s[k]==="string"&&(k!=="res"||RES)&&(k!=="show"||[...$("show").options].some(o=>o.value===s[k])))$(k).value=s[k]});
+  CHECKS.forEach(k=>{$(k).checked=!!s[k]&&(k!=="upcoming"||!RES)&&(!LESS.has(k)||HASLESS)&&(!STAB.has(k)||HASSTAB)&&(k!=="readonly"||HASREAD)&&(k!=="seconly"||HASSEC)});
+  if(s.sortKey&&NAMES[s.sortKey]){sortKey=s.sortKey;sortDir=s.sortDir<0?-1:1}}catch(e){}}
 document.querySelectorAll("#bar input,#bar select,#q").forEach(el=>el.addEventListener("input",render));
-$("reset").onclick=()=>{FIELDS.forEach(k=>$(k).value="");CHECKS.forEach(k=>$(k).checked=false);$("group").checked=true;
+$("reset").onclick=()=>{FIELDS.forEach(k=>$(k).value="");CHECKS.forEach(k=>$(k).checked=false);
   sortKey="confidence";sortDir=-1;render()};
 function openBar(o){$("tool").classList.toggle("open",o);$("ftoggle").setAttribute("aria-expanded",String(o));$("ftoggle").classList.toggle("on",o);setBar();cur()}
 $("ftoggle").onclick=()=>openBar(!$("tool").classList.contains("open"));
-document.addEventListener("keydown",e=>{if(e.key==="/"&&!$("paneK").hidden&&document.activeElement.tagName!=="INPUT"&&document.activeElement.tagName!=="SELECT"){e.preventDefault();$("q").focus()}
+document.addEventListener("keydown",e=>{const t=document.activeElement.tagName;
+  if(e.key==="/"&&t!=="INPUT"&&t!=="SELECT"){e.preventDefault();$("q").focus()}
   else if(e.key==="Escape"&&document.activeElement===$("q")&&$("q").value){$("q").value="";render()}
   else if(e.key==="Escape"&&$("tool").classList.contains("open")){openBar(false);$("ftoggle").focus()}});
 // the column headers stick under the tool row
@@ -565,126 +706,23 @@ window.addEventListener("resize",setBar);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick()});
 // an open page: "za N min" counts down, a started match turns "rozpoczęty"
 setInterval(()=>{if(!document.hidden)paint()},60000);
+// a printed page: every match drawn (and unfolded by the print style)
 window.addEventListener("beforeprint",()=>{while(rest.length)more()});
 // the current match: the last header scrolled under the tool row (headers
 // are in page order - a binary search), hidden while the next one arrives
+// and for a folded match (nothing of it is under the bar)
 let curRaf=0;
 function cur(){curRaf=0;const c=$("cur");
-  if(!$("group").checked||$("tool").classList.contains("open")||!matchMedia("(max-width:760px)").matches){c.hidden=true;return}
+  if($("tool").classList.contains("open")||!matchMedia("(max-width:760px)").matches){c.hidden=true;return}
   const hs=$("body").getElementsByClassName("m"),edge=$("tool").getBoundingClientRect().bottom;
   let lo=0,hi=hs.length-1,f=-1;
   while(lo<=hi){const mid=(lo+hi)>>1;if(hs[mid].getBoundingClientRect().top<edge){f=mid;lo=mid+1}else hi=mid-1}
   const nx=hs[f+1];
-  if(f<0||hs[f].getBoundingClientRect().bottom>edge||(nx&&nx.getBoundingClientRect().top<edge+36)){c.hidden=true;return}
+  if(f<0||hs[f].parentNode.classList.contains("closed")||hs[f].getBoundingClientRect().bottom>edge||(nx&&nx.getBoundingClientRect().top<edge+36)){c.hidden=true;return}
   const h=hs[f];c.textContent=h.querySelector(".when").textContent+"  "+h.querySelector(".mt").textContent;c.hidden=false;c.dataset.i=String(f)}
 addEventListener("scroll",()=>{if(!curRaf)curRaf=requestAnimationFrame(cur)},{passive:true});
 window.addEventListener("resize",()=>{if(!curRaf)curRaf=requestAnimationFrame(cur)});
 $("cur").onclick=()=>{const h=$("body").getElementsByClassName("m")[+$("cur").dataset.i];
   if(h)window.scrollTo(0,h.getBoundingClientRect().top+scrollY-$("tool").offsetHeight)};
 restore();render();openBar(false);
-</script>
-<script>
-"use strict";
-// "Wszystkie wyceny" (bet.sofa.priced_view): every priced row, a page at a
-// time; the data is gzip + base64 and unpacked when the tab is first opened
-(function(){
-const $=id=>document.getElementById(id),blob=$("priced").textContent.trim();
-const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-if(!blob){$("tabA").hidden=true;if($("tabS").hidden)$("tabs").style.display="none";return}
-const PER=200,GLOSS={BELOW_CONFIDENCE_FLOOR:"pewność poniżej 0.70",BELOW_FLOOR:"pewność poniżej 0.70",NEGATIVE_LEG_EV:"pewność × kurs poniżej 0.90",
- BELOW_MIN_X:"pewność × kurs poniżej 0.90",MARGIN_TOO_HIGH:"marża drabinki powyżej 15%",ODDS_TOO_LOW:"kurs za niski",KICKED_OFF:"mecz rozpoczęty albo za blisko startu",ALREADY_PRINTED_PREV_DAY:"mecz już na kuponie poprzedniego dnia",
- STALE_PRICE:"cena nieświeża",NO_LINE_EVIDENCE:"brak krzywej i za mało rozliczonych linii",NOT_CALIBRATED:"brak krzywej dla tego p",NO_CLASS_CURVE:"brak krzywej klasy (kobiety / puchary drużynowe)",
- CROSS_LEAGUE_UNLINKED:"drużyny z niepołączonych lig",NOT_SETTLEABLE:"rynek nierozliczalny w tych rozgrywkach",SAMPLE_CROSSES_SEASON:"próbka starsza niż 180 dni",
- MODEL_ABOVE_OWN_SAMPLE:"model ponad własną próbkę (automatyczny WATCH)",WATCHED:"WATCH analityka",READ_NO_BET:"NO_BET analityka",VETOED:"weto",
- REMOVED_BY_READ:"usunięta przez odczyt analityka",NOT_ON_COUPON:"przeszła etap pewności, nie ma jej na kuponie",ONE_SIDED_NOT_ADMITTED:"rynek jednostronny bez własnej krzywej (n ≥ 300)",
- NO_MODEL_P:"brak p modelu",NOT_IDENTIFIED:"mecz nie zidentyfikowany na Sofascore",FIXTURE_NOT_AS_SCHEDULED:"mecz przełożony / odwołany",NO_LEAGUE_RATE:"rozgrywki poniżej 30 meczów",
- FRIENDLY_FIXTURE:"mecz towarzyski",TOURNAMENT_NEVER_SETTLED:"turniej bez rozliczonego meczu w 14 dniach",LINE_OUTSIDE_FIT:"linia poza zakresem dopasowania",
- CATCH_ALL_BUCKET:"p w zbiorczym koszyku 0-0.60",LINE_BEYOND_SAMPLE:"linia poza próbką",MODE_LOSES:"najczęstszy wynik przegrywa",NO_FIXTURE:"brak meczu w RESOLVE",
- NO_PRICE:"brak ceny","?":"powód nieznany (dzień sprzed zapisu odmów)"};
-const PR=["nie","pojedyncza","noga buildera"];
-const SPL={football:"piłka",tennis:"tenis",hockey:"hokej",basketball:"koszykówka",volleyball:"siatkówka",cs2:"CS2"},sp=v=>SPL[v]||v;
-const COLS=[["kmin","godzina"],["match","mecz"],["sport","sport"],["market","rynek (słowa Superbetu)"],["line_n","linia"],["dir","kier."],
- ["odds","kurs","n"],["p","p","n"],["conf","pewność","n"],["pr","druk"],["reason","powód"]];
-let A=null,page=0,sortK="kmin",sortD=1,loading=false;
-function show(on){$("paneK").hidden=on;$("paneA").hidden=!on;$("tabK").classList.toggle("on",!on);$("tabA").classList.toggle("on",on);
- if(on&&!A&&!loading)load()}
-$("tabK").onclick=()=>show(false);$("tabA").onclick=()=>show(true);
-async function load(){loading=true;$("acount").textContent="Rozpakowuję wyceny…";
- if(typeof DecompressionStream==="undefined"){$("acount").textContent="Ta przeglądarka nie rozpakuje danych (brak DecompressionStream) - otwórz stronę w aktualnym Chrome, Safari lub Firefoksie.";return}
- const bin=Uint8Array.from(atob(blob),c=>c.charCodeAt(0));
- const P=JSON.parse(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
- const S=P.strs,E=P.events;
- A=P.rows.map((r,i)=>{const e=E[r[0]],ln=S[r[3]];return{id:i,ev:r[0],sport:S[e[0]],match:e[1],comp:e[2],ko:e[3],kmin:e[4],market:S[r[1]],fam:S[r[2]],
-  line:ln,line_n:ln===""?null:parseFloat(ln),dir:S[r[4]],odds:r[5],p:r[6],conf:r[7],pr:r[8],reason:S[r[9]]}});
- const cnt=k=>{const m=new Map();A.forEach(r=>m.set(r[k],(m.get(r[k])||0)+1));return m};
- const opt=(id,pairs)=>{const s=$(id);pairs.forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;s.appendChild(o)})};
- const byN=m=>[...m.entries()].sort((a,b)=>b[1]-a[1]);
- opt("asport",byN(cnt("sport")).map(([v,n])=>[v,sp(v)+" ("+n+")"]));
- opt("afam",[...cnt("fam").entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([v,n])=>[v,v+" ("+n+")"]));
- opt("areason",byN(cnt("reason")).map(([v,n])=>[v||"-",(v||"— (na kuponie)")+(GLOSS[v]?" - "+GLOSS[v]:"")+" ("+n+")"]));
- const evs=new Map();A.forEach(r=>{if(!evs.has(r.ev))evs.set(r.ev,r)});
- opt("amatch",[...evs.values()].sort((a,b)=>a.kmin-b.kmin||a.match.localeCompare(b.match)).map(r=>[String(r.ev),r.ko.slice(11)+" "+r.match+" ("+sp(r.sport)+")"]));
- $("ahead").innerHTML=COLS.map(c=>'<th class="'+(c[2]||"")+'" data-k="'+c[0]+'">'+c[1]+'</th>').join("");
- render()}
-function pass(r){const v=id=>$(id).value;
- if(v("asport")&&r.sport!==v("asport"))return false;
- if(v("amatch")&&String(r.ev)!==v("amatch"))return false;
- if(v("afam")&&r.fam!==v("afam"))return false;
- if(v("aprinted")&&(r.pr>0?"1":"0")!==v("aprinted"))return false;
- if(v("areason")&&(r.reason||"-")!==v("areason"))return false;
- const q=v("aq").trim().toLowerCase();
- if(q&&!(r.match+" "+r.comp+" "+r.market+" "+r.fam).toLowerCase().includes(q))return false;
- return true}
-function cmp(a,b){const x=a[sortK],y=b[sortK];if(x==null&&y==null)return a.id-b.id;if(x==null)return 1;if(y==null)return -1;
- const d=typeof x==="number"?x-y:String(x).localeCompare(String(y));return d?d*sortD:a.id-b.id}
-const f=(v,n)=>v==null?"—":v.toFixed(n);
-function render(){if(!A)return;const rows=A.filter(pass).sort(cmp),pages=Math.max(1,Math.ceil(rows.length/PER));
- if(page>=pages)page=pages-1;const sl=rows.slice(page*PER,page*PER+PER);
- $("abody").innerHTML=sl.map(r=>'<tr'+(r.pr?' class="ap"':'')+' data-id="'+r.id+'"><td class="a-ko">'+esc(r.ko.slice(11))+(r.ko&&r.ko.slice(0,10)!=="__DATE__"?" ("+esc(r.ko.slice(5,10))+")":"")+'</td><td class="a-match"><b>'+esc(r.match)+
-  '</b><div class="sub">'+esc(r.ko.slice(11))+' '+esc(sp(r.sport))+', '+esc(r.comp)+'</div></td><td class="a-sport">'+esc(sp(r.sport))+'</td><td class="a-mkt">'+esc(r.market)+'</td><td class="a-line">'+esc(r.line)+'</td><td class="a-dir">'+esc(r.dir)+
-  '</td><td class="n a-odds" data-l="kurs">'+(r.odds==null?"—":r.odds)+'</td><td class="n a-p" data-l="p">'+f(r.p,3)+'</td><td class="n a-conf" data-l="pewność">'+f(r.conf,3)+'</td><td class="a-pr'+(r.pr?' pr':'')+'" data-l="druk">'+PR[r.pr]+
-  '</td><td class="why a-why"'+(GLOSS[r.reason]?' title="'+esc(GLOSS[r.reason])+'"':'')+'>'+esc(r.reason)+(GLOSS[r.reason]?'<div class="sub">'+esc(GLOSS[r.reason])+'</div>':'')+'</td></tr>').join("")||'<tr><td colspan="'+COLS.length+'">Nic nie spełnia filtrów.</td></tr>';
- const np=rows.filter(r=>r.pr).length;
- $("acount").textContent=rows.length+" z "+A.length+" wycen, w tym "+np+" na kuponie • "+new Set(rows.map(r=>r.ev)).size+" meczów • po "+PER+" na stronę";
- $("apage").textContent="strona "+(page+1)+" z "+pages;$("aprev").disabled=page===0;$("anext").disabled=page>=pages-1}
-document.querySelectorAll("#abar input,#abar select").forEach(el=>el.addEventListener("input",()=>{page=0;render()}));
-$("aprev").onclick=()=>{page--;render();$("paneA").scrollIntoView()};$("anext").onclick=()=>{page++;render();$("paneA").scrollIntoView()};
-$("ahead").onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;
- if(sortK===k)sortD=-sortD;else{sortK=k;sortD=(k==="conf"||k==="p"||k==="odds"||k==="pr")?-1:1}page=0;render()};
-$("areset").onclick=()=>{document.querySelectorAll("#abar select,#abar input").forEach(e=>e.value="");sortK="kmin";sortD=1;page=0;render()};
-window.pricedTab={show,load,ready:()=>A!==null,rows:()=>A,pass,render};
-if(location.hash==="#wyceny")show(true);
-})();
-</script>
-<script>
-"use strict";
-// "Rynki statystyczne" (bet.sofa.stat_section_view): display only
-(function(){
-const $=id=>document.getElementById(id),S=JSON.parse($("stat").textContent||"null");
-const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-if(!S||!S.rows)return;
-$("tabS").hidden=false;$("tabs").style.display="";$("scap").textContent=S.caption+" Ocenia ją test T-STAT-SECTION-FORWARD (nogi pierwszych 150 meczów sekcji w kolejności startu): zostaje tylko, jeśli pobije kontrolę i zarobi po podatku.";
-const FAM={cards:"kartki",corners:"rożne",shots:"strzały",fouls:"faule"};
-function show(on){["paneK","paneA"].forEach(id=>{if(on)$(id).hidden=true});$("paneS").hidden=!on;
- $("tabS").classList.toggle("on",on);if(on){$("tabK").classList.remove("on");$("tabA").classList.remove("on")}render()}
-$("tabS").addEventListener("click",()=>show(true));
-["tabK","tabA"].forEach(id=>$(id).addEventListener("click",()=>{$("paneS").hidden=true;$("tabS").classList.remove("on")}));
-const hm=t=>{if(!t)return"";const d=new Date(t);return d.toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})};
-function pass(r){if($("sfam").value&&r.family!==$("sfam").value)return false;
- if($("sopen").checked&&r.ko_utc&&new Date(r.ko_utc)<=new Date())return false;
- if($("sstill").checked&&!r.still)return false;
- if($("sread").checked&&!(r.notes&&r.notes.length))return false;
- const q=$("sq").value.trim().toLowerCase();if(q&&!(r.match+" "+r.competition+" "+r.market).toLowerCase().includes(q))return false;return true}
-function render(){const rows=S.rows.filter(pass);
- $("scount").textContent=rows.length+" z "+S.rows.length+" nóg sekcji • "+new Set(rows.map(r=>r.event_id)).size+" meczów";
- let last="",h="";
- rows.forEach(r=>{if(r.event_id!==last){h+='<h3 class="sm">'+esc(hm(r.ko_utc))+" "+esc(r.match)+' <small>'+esc(r.competition)+'</small></h3>';last=r.event_id}
-  const notes=(r.notes||[]).map(n=>'<div class="sub"><b>'+esc(n.verdict)+'</b> '+esc(n.author)+(n.stability?" · "+esc(n.stability.toLowerCase()):"")+": "+esc(n.reason)+'</div>').join("")||'<div class="sub">odczyt analityka: brak</div>';
-  h+='<div class="scard"><div><b>'+esc(r.market)+'</b> <span class="sub">['+esc(FAM[r.family]||r.family)+']</span>'+(r.still?"":' <span class="sub">(wypadła)</span>')+'</div>'+
-   '<div>kurs <b>'+esc(r.odds)+'</b>'+(r.odds_now&&r.odds_now!==r.odds?" (teraz "+esc(r.odds_now)+")":"")+' · p '+esc(r.p)+' · 1/kurs '+esc(r.implied)+' · różnica '+(r.gap>0?"+":"")+esc((r.gap*100).toFixed(1))+' pp'+(r.confidence!=null?" · pewność "+esc(r.confidence):"")+'</div>'+
-   [r.matchup,r.referee,r.h2h,r.style].filter(Boolean).map(t=>'<div class="sub">'+esc(t)+'</div>').join("")+notes+'</div>'});
- $("sbody").innerHTML=h||"<p>Nic nie spełnia filtrów.</p>"}
-document.querySelectorAll("#sbar input,#sbar select").forEach(el=>el.addEventListener("input",render));
-if(location.hash==="#statystyki")show(true);
-})();
 </script></body></html>

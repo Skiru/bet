@@ -4,7 +4,11 @@ The PDF (`scripts/sofa/build_coupon_pdf.py`) is the coupon and keeps its order
 (confidence, then start). This is the same legs from the same
 `11_coupon.json`, in one self-contained file (data inlined, plain JavaScript,
 no server, no network) with filters - a time window, minimum confidence, sport,
-competition, market, odds, minimum x - and sortable columns. Every leg's
+competition, market, odds, minimum x - and sortable columns. One page, no
+tabs: every match is one collapsible block holding its coupon legs, its Bet
+Builder, its "Rynki statystyczne" legs (bet.sofa.stat_section_view, not on
+the coupon) and a fold with every row the day priced for it
+(bet.sofa.priced_view). Every leg's
 figure is a field of the artifact (the operator 2026-10-31 removed the
 families' record and its "rodzina na plusie" filter: a leg stands on its own
 statistics). It prices no builder and sizes no stake.
@@ -329,6 +333,8 @@ def build_view(
                 "score": b_res.get("score") or ""},
             "no": str(b.get("builder_no") or ""),
             "event_id": str(b.get("sofascore_event_id") or ""),
+            # "" when the builder does not say: its match's legs name it
+            "sport": str(b.get("sport") or ""),
             "match": str(b.get("match") or ""),
             "competition": str(b.get("competition") or ""),
             "ko_utc": str(b.get("kickoff_utc") or ""),
@@ -380,22 +386,45 @@ def build_view(
     }
 
 
+def _stat_with_clock(stat: Mapping[str, Any] | None,
+                     day: str) -> Mapping[str, Any] | None:
+    """The section's rows with the page's own clock fields (Europe/Warsaw
+    start, minutes of the coupon day) - the time-window filter reads them as
+    it reads a coupon leg's. A copy; the payload is not edited."""
+    if not stat or not isinstance(stat.get("rows"), list):
+        return stat
+    rows = []
+    for r in stat["rows"]:
+        ko = to_local(r.get("ko_utc"))
+        rows.append({**r, "ko_local": f"{ko:%Y-%m-%d %H:%M}" if ko else "",
+                     "ko_min": minutes_of_day(ko, day)})
+    return {**stat, "rows": rows}
+
+
+def _script_json(value: Any) -> str:
+    # a JSON string inside <script>: nothing in it may close the element or
+    # open a comment ("<\\!--" is no JSON escape - JSON.parse refused the page)
+    return json.dumps(value, ensure_ascii=False,
+                      separators=(",", ":")).replace("<", "\\u003c")
+
+
 def render_html(date: str, view: Mapping[str, Any],
                 priced: Mapping[str, Any] | None = None,
                 stat: Mapping[str, Any] | None = None) -> str:
-    """`priced`: the "Wszystkie wyceny" tab's payload (bet.sofa.priced_view;
-    None: the page has no such tab). `stat`: the "Rynki statystyczne" tab's
-    (bet.sofa.stat_section_view; None: no such tab)."""
-    stat_data = json.dumps(stat, ensure_ascii=False,
-                           separators=(",", ":")).replace("<", "\\u003c")
-    data = json.dumps(view, ensure_ascii=False, separators=(",", ":"))
-    # a JSON string inside <script>: nothing in it may close the element or
-    # open a comment ("<\\!--" is no JSON escape - JSON.parse refused the page)
-    data = data.replace("<", "\\u003c")
+    """`priced`: every row the day priced (bet.sofa.priced_view; None: no
+    match has a "wszystkie wyceny" fold). `stat`: the "Rynki statystyczne"
+    legs (bet.sofa.stat_section_view; None: none shown). Both are shown
+    inside their match's block, never as a separate view."""
+    stat_data = _script_json(_stat_with_clock(stat, date))
+    data = _script_json(view)
+    # per match: how many priced rows its fold holds (shown before the blob
+    # is unpacked) and the header of a match only the priced rows hold
+    pmeta = _script_json(priced_view.by_event(priced))
     # base64 holds no "<": safe inside its element as it is
     blob = priced_view.encode(priced) if priced is not None else ""
     return (_TEMPLATE.replace("__DATE__", date).replace("__PRICED__", blob)
-            .replace("__STAT__", stat_data).replace("__DATA__", data))
+            .replace("__PMETA__", pmeta).replace("__STAT__", stat_data)
+            .replace("__DATA__", data))
 
 
 def write_html(run: Path, doc: Mapping[str, Any], day: str,
@@ -424,7 +453,7 @@ def write_html(run: Path, doc: Mapping[str, Any], day: str,
     except (sqlite3.Error, OSError, ValueError, KeyError, TypeError):
         matchups = {}
     # bet.sofa.stat_section: the statistics-market section, display only; a
-    # failed read leaves the tab out, never the page
+    # failed read leaves the section's legs out, never the page
     try:
         stat = stat_section_view.build(run, ss.load(run))
     except (sqlite3.Error, OSError, ValueError, KeyError, TypeError):

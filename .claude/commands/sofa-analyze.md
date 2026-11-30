@@ -67,8 +67,9 @@ name with their read verdicts.
 
 ## 1b. "sekcja [N]" -> the statistics section's legs (instead of the C3 read set)
 
-The "Rynki statystyczne" tab of KUPON html (`bet.sofa.stat_section`, from 2026-11-30;
-display only - nothing on the coupon changes) shows each leg's analyst read. On
+The "Rynki statystyczne" legs of KUPON html (`bet.sofa.stat_section`, from 2026-11-30;
+display only - nothing on the coupon changes; no tab since 2026-11-30: each sits in its
+match's block under "sekcja statystyczna - nie na kuponie") show each leg's analyst read. On
 `sekcja` (optionally `sekcja 10` = the 10 matches with the largest p - 1/odds), read
 those legs instead of step 2's set:
 

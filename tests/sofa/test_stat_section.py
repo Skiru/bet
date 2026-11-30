@@ -186,7 +186,9 @@ def test_view_and_page(tmp_path: Path) -> None:
     assert all(r["key"] != "1|corners_total||10.5|UNDER" for r in view["rows"])
     html = ch.render_html("2026-11-30", {"rows": [], "builders": [], "meta": {}},
                           None, view)
-    assert 'id="tabS"' in html and "sędzia surowy" in html
+    # no tab: the section's legs are drawn inside their match's block
+    assert 'id="seconly"' in html and "sędzia surowy" in html
+    assert 'id="tabS"' not in html and 'id="paneS"' not in html
     assert "__STAT__" not in html
     empty = ch.render_html("2026-11-30", {"rows": [], "builders": [], "meta": {}})
     assert '<script id="stat" type="application/json">null</script>' in empty

@@ -1,5 +1,6 @@
-"""The "Rynki statystyczne" tab of KUPON_<d>.html: the section's legs
-(bet.sofa.stat_section, stat_section.json) with their evidence.
+"""The "Rynki statystyczne" legs of KUPON_<d>.html: the section's legs
+(bet.sofa.stat_section, stat_section.json) with their evidence, shown inside
+their match's block under "sekcja statystyczna - nie na kuponie".
 
 Per leg: the dossier matchup ("zestawienie": the side's own k/n beside what
 the opponent conceded, `dossier.matchups_for_legs`, read-only DB), the
@@ -121,7 +122,7 @@ def notes_of(reads: list[Any], leg: Mapping[str, Any]) -> list[dict[str, str]]:
 
 def build(run: Path, doc: Mapping[str, Any] | None,
           db_path: str | Path | None = None) -> dict[str, Any] | None:
-    """The tab's payload, or None when the day has no section record."""
+    """The section's payload, or None when the day has no section record."""
     if not doc:
         return None
     legs = [dict(r, sport="football") for r in ss.shown(doc)]
@@ -150,6 +151,10 @@ def build(run: Path, doc: Mapping[str, Any] | None,
             "key": leg.get("key"), "event_id": str(eid or ""),
             "match": leg.get("match"), "competition": leg.get("competition"),
             "ko_utc": leg.get("kickoff_utc"), "family": fam,
+            # the internal market (the coupon rows' `family` vocabulary for
+            # football: the page's "rynek" filter), line and direction
+            "market_key": str(leg.get("market") or ""),
+            "line": leg.get("line"), "direction": str(leg.get("direction") or ""),
             "market": (f"{leg['superbet_market']}: {leg.get('superbet_selection')}"
                        if leg.get("superbet_market")
                        else f"{leg.get('market')} {leg.get('subject') or ''} "

@@ -110,8 +110,7 @@ def test_filters_work_in_a_browser(tmp_path: Path) -> None:
     probe = """
 const set=(id,v)=>{const e=document.getElementById(id);
  if(e.type==="checkbox")e.checked=v;else e.value=v;e.dispatchEvent(new Event("input"))};
-const n=()=>[...document.querySelectorAll("#body tr:not(.m)")]
- .filter(tr=>tr.children.length>1).length;  // not the "nothing matches" row
+const n=()=>document.querySelectorAll("#body tr[data-id]").length;
 const out={};const run=(k,f)=>{document.getElementById("reset").click();f();out[k]=n()};
 run("all",()=>{});
 run("window",()=>{set("t0","10:45");set("t1","13:00")});
@@ -259,9 +258,10 @@ def browser_sweep(
     doc: dict[str, Any], day: str, tmp_path: Path, n: int = 150, seed: int = 7,
     status: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Apply n random filter sets (grouped and flat) in headless Chrome and
-    compare the ids left on the page with `_expected`; check every column's
-    sort order both ways. Returns {"checked": n, "failures": [...]}."""
+    """Apply n random filter sets in headless Chrome and compare the ids left
+    on the page with `_expected`; check every sort both ways (a match's legs
+    follow the sort, matches follow their first leg). Returns {"checked": n,
+    "failures": [...]}."""
     assert CHROME
     rng = random.Random(seed)
     cases = []
@@ -273,8 +273,7 @@ def browser_sweep(
             if k in f and f[k] >= 1440:
                 del f[k], ex[k]
         cases.append({"f": {**f, **{k: _hm(f[k]) for k in ("t0", "t1") if k in f}},
-                      "exp": sorted(_expected(doc, day, ex)),
-                      "group": rng.random() < .5})
+                      "exp": sorted(_expected(doc, day, ex))})
     page = ch.render_html(day, ch.build_view(doc, day, status))
     probe = """
 const cases=__CASES__, sorts=__SORTS__, out={cases:[],sorts:[],errs:[]};
@@ -288,30 +287,25 @@ for(const c of cases){
   G("reset").click();
   for(const k of IDS)if(k in c.f)set(k,String(c.f[k]));
   set("nolock",c.f.nolock);set("readonly",c.f.readonly);
-  set("group",c.group);
   const got=ids().sort((a,b)=>a-b);
-  const empty=!!document.querySelector("#body tr:not([data-id]):not(.m)");
+  const empty=!!document.querySelector("#body tbody.empty");
   out.cases.push({got,empty,count:G("count").textContent});
 }
-G("reset").click();set("group",false);
+G("reset").click();
 for(const k of sorts){
   for(let pass=0;pass<2;pass++){
-    document.querySelector('th[data-k="'+k+'"]').click();
+    // each sort opens in its natural direction, then the other way
+    const d=(k==="confidence"||k==="x"||k==="odds")?-1:1;setSort(k,pass?-d:d);
     const rows=[...document.querySelectorAll("#body tr[data-id]")]
       .map(t=>+t.dataset.id);
-    // text columns: monotone under the browser's own collation (what the eye
-    // reads as alphabetical), the numeric ones are checked in Python
-    const v=rows.map(i=>R[i][k]);let mono=true;
-    for(let i=1;i<v.length;i++){const c=String(v[i-1]).localeCompare(String(v[i]));
-      if(pass===0?c>0:c<0)mono=false}
-    out.sorts.push({k,pass,rows,mono});
+    // text keys: the matches' first legs monotone under the browser's own
+    // collation (what the eye reads as alphabetical), numbers in Python
+    const f=[];rows.forEach((i,j)=>{if(!j||R[i].event!==R[rows[j-1]].event)f.push(R[i][k])});
+    let mono=true;
+    for(let i=1;i<f.length;i++){const c=String(f[i-1]).localeCompare(String(f[i]));
+      if(sortDir>0?c>0:c<0)mono=false}
+    out.sorts.push({k,pass,rows,mono,desc:sortDir<0});
   }
-}
-G("reset").click();set("group",true);out.gsorts=[];
-for(const k of ["x","confidence","odds"]){
-  document.querySelector('th[data-k="'+k+'"]').click();
-  out.gsorts.push({k,rows:[...document.querySelectorAll("#body tr[data-id]")]
-    .map(t=>+t.dataset.id)});
 }
 const pre=document.createElement("pre");pre.id="probe";
 pre.textContent=JSON.stringify(out);document.body.appendChild(pre);
@@ -339,37 +333,36 @@ pre.textContent=JSON.stringify(out);document.body.appendChild(pre);
             failures.append(f"filters {c['f']}: a leg shown twice")
     view = ch.build_view(doc, day, status)["rows"]
     for srt in out["sorts"]:
-        key = {"line": "line_num", "sample": "sample_rate"}.get(srt["k"], srt["k"])
-        vals = [view[i][key] for i in srt["rows"]]
-        if srt["k"] in ("ko_local", "match"):
-            if not srt["mono"]:
-                failures.append(f"sort {srt['k']} pass {srt['pass']} not ordered")
-            if sorted(srt["rows"]) != list(range(len(view))):
-                failures.append(f"sort {srt['k']}: legs lost or doubled")
-            continue
-        known = [v for v in vals if v is not None]
-        desc = srt["pass"] == (0 if srt["k"] in ("confidence", "x", "odds") else 1)
-        ordered = known == sorted(known, reverse=desc)
-        if not ordered or vals[: len(known)] != known:  # unknowns go last
-            failures.append(f"sort {srt['k']} pass {srt['pass']} not ordered")
+        k, desc = srt["k"], srt["desc"]
+        tag = f"sort {k} pass {srt['pass']}"
         if sorted(srt["rows"]) != list(range(len(view))):
-            failures.append(f"sort {srt['k']}: legs lost or doubled")
-    # grouped: a match's legs follow the chosen column, and matches follow
-    # their first leg (each click picks a new column, which opens descending)
-    for srt in out["gsorts"]:
-        desc = True
-        vals = [view[i][srt["k"]] for i in srt["rows"]]
+            failures.append(f"{tag}: legs lost or doubled")
         evs = [view[i]["event"] for i in srt["rows"]]
+        # one block per match: a match's legs are drawn together
+        blocks = [e for j, e in enumerate(evs) if j == 0 or e != evs[j - 1]]
+        if len(blocks) != len(set(blocks)):
+            failures.append(f"{tag}: a match split")
+        if k in ("ko_local", "match"):
+            if not srt["mono"]:
+                failures.append(f"{tag}: matches not ordered")
+            continue
+        key = {"line": "line_num", "sample": "sample_rate"}.get(k, k)
+        vals = [view[i][key] for i in srt["rows"]]
         firsts = [v for j, v in enumerate(vals) if j == 0 or evs[j] != evs[j - 1]]
-        if firsts != sorted(firsts, reverse=desc):
-            failures.append(f"grouped sort {srt['k']}: matches not ordered")
+        known = [v for v in firsts if v is not None]
+        # a match follows its first leg; unknowns go last
+        if known != sorted(known, reverse=desc) or firsts[: len(known)] != known:
+            failures.append(f"{tag}: matches not ordered")
         for j in range(1, len(vals)):
-            if evs[j] == evs[j - 1] and (vals[j] > vals[j - 1] if desc
-                                         else vals[j] < vals[j - 1]):
-                failures.append(f"grouped sort {srt['k']}: legs not ordered")
+            a, b = vals[j - 1], vals[j]
+            if evs[j] != evs[j - 1]:
+                continue
+            if a is None and b is not None:
+                failures.append(f"{tag}: an unknown before a known leg")
                 break
-        if sorted(srt["rows"]) != list(range(len(view))):
-            failures.append(f"grouped sort {srt['k']}: legs lost or doubled")
+            if a is not None and b is not None and (b > a if desc else b < a):
+                failures.append(f"{tag}: legs not ordered")
+                break
     return {"checked": len(cases), "failures": failures}
 
 
@@ -492,22 +485,27 @@ def test_a_match_whose_read_legs_were_all_removed_is_not_unread() -> None:
 
 
 @pytest.mark.skipif(CHROME is None, reason="no headless Chrome here")
-def test_the_page_shows_each_read_and_names_an_unread_match(tmp_path: Path) -> None:
+def test_the_page_shows_each_read_and_calls_no_match_unread(tmp_path: Path) -> None:
+    """Reads are on request (2026-11-02): an unread match or builder leg is
+    no warning any more - the page shows the reads that exist."""
     page = ch.render_html("2026-10-08", ch.build_view(_read_doc(), "2026-10-08",
                                                       None))
     probe = """
 const set=(id,v)=>{const e=document.getElementById(id);e.checked=v;
  e.dispatchEvent(new Event("input"))};
 const out={};
-out.notes=[...document.querySelectorAll("#body details.rn")].map(d=>d.textContent);
-out.markup=document.querySelectorAll("#body details.rn i").length;
-out.unread=[...document.querySelectorAll("#body tr.m")].filter(
- tr=>tr.textContent.includes("nieczytany")).map(tr=>tr.textContent.slice(0,40));
-out.kept=document.querySelectorAll("#body .tag.ok").length;
-out.blnotes=document.querySelectorAll("#builders details.rn").length;
-out.blunread=[...document.querySelectorAll("#builders .tag.warn")].length;
+out.notes=[...document.querySelectorAll("#body tr[data-id] details.rn")].map(d=>d.textContent);
+out.markup=document.querySelectorAll("#body tr[data-id] details.rn i").length;
+const q0=s=>document.querySelector(s).textContent;
+out.unread=(q0("header")+q0(".tw")+q0(".tool")).includes("nieczytan");
+out.kept=document.querySelectorAll("#body tr[data-id] .tag.ok").length;
+// the builder sits in its own match's block
+out.blev=[...document.querySelectorAll("#body .bl")].map(b=>b.closest("tbody").dataset.ev);
+out.blnotes=document.querySelectorAll("#body .bl details.rn").length;
+out.blunread=[...document.querySelectorAll("#body .bl .tag.warn")].length;
+out.readchip=!!document.querySelector('#chips .chip[data-t="readonly"]');
 set("readonly",true);
-out.readonly=[...document.querySelectorAll("#body tr:not(.m)")].length;
+out.readonly=document.querySelectorAll("#body tr[data-id]").length;
 const pre=document.createElement("pre");pre.id="probe";
 pre.textContent=JSON.stringify(out);document.body.appendChild(pre);
 """
@@ -529,10 +527,9 @@ pre.textContent=JSON.stringify(out);document.body.appendChild(pre);
     assert out["markup"] == 0  # the reason is text, never markup
     # the leg's WATCH is the bad tag, not "przeczytana"
     assert out["kept"] == 0
-    # Early and Late have no read leg; Noon has one
-    assert len(out["unread"]) == 2 and not any("Noon" in u for u in out["unread"])
-    assert out["blnotes"] == 1 and out["blunread"] == 1
-    assert out["readonly"] == 1
+    assert not out["unread"]
+    assert out["blev"] == ["2"] and out["blnotes"] == 1 and out["blunread"] == 0
+    assert out["readchip"] and out["readonly"] == 1
 
 
 def _probe(page: str, probe: str, tmp_path: Path, phone: bool = False) -> Any:
@@ -641,16 +638,15 @@ const G=id=>document.getElementById(id);
 const n=()=>document.querySelectorAll("#body tr[data-id]").length;
 const out={};
 // coming back to the page keeps the drawn chunks and an open note
-G("more").click();out.before=n();
+G("foldall").click();G("more").click();out.before=n();
 const d=document.querySelector("#body details.rn");d.open=true;
 document.dispatchEvent(new Event("visibilitychange"));
 out.after=n();out.open=d.isConnected&&d.open;
 // a header click shows in the sort list
 document.querySelector('th[data-k="line"]').click();
 const so=G("sort");out.sort=so.options[so.selectedIndex].textContent;
-// ungrouped cards show their start time
-G("group").checked=false;G("group").dispatchEvent(new Event("input"));
-const ko=document.querySelector("#body tr[data-id] .c-ko");
+// a match's card header shows its start time
+const ko=document.querySelector("#body tr.m .when");
 out.ko=getComputedStyle(ko).display!=="none"&&ko.textContent.length===5;
 out.badge=G("fcount").textContent;
 // an open panel is not stuck over the legs
@@ -660,7 +656,7 @@ done(out);
 """, tmp_path, phone=True)
     assert out["after"] == out["before"] > 200 and out["open"]
     assert out["sort"] == "linia ↑"
-    assert out["ko"] and out["badge"] == "1"
+    assert out["ko"] and out["badge"] == ""
     assert out["pos"] == "static"
     assert out["view_w"] == 390 and out["page_w"] <= 390
 
@@ -693,10 +689,11 @@ G("ftoggle").click();out.box=G("nolock").getBoundingClientRect().width;
 // a Polish keyboard types a comma: the filter reads it as the dot
 G("cmin").value="0,8";G("cmin").dispatchEvent(new Event("input"));out.comma=n();
 G("reset").click();
-// a flat list: a start on the next day carries its date
-G("group").checked=false;G("group").dispatchEvent(new Event("input"));
-out.next=[...document.querySelectorAll("#body tr[data-id]")].filter(t=>
-  V.rows[+t.dataset.id].ko_local.slice(0,10)!=="2026-10-08").map(t=>t.querySelector(".c-ko").textContent);
+// a match header: a start on the next day carries its date
+// (the header reads the match's first leg in the artifact)
+out.next=[...document.querySelectorAll("#body tbody.mg")].filter(t=>
+  V.rows.find(r=>r.event_id===t.dataset.ev).ko_local.slice(0,10)!=="2026-10-08")
+  .map(t=>t.querySelector("tr.m .when").textContent);
 done(out);
 """, tmp_path, phone=True)
     assert out["box"] <= 24
@@ -756,6 +753,7 @@ const G=id=>document.getElementById(id),c=G("cur");
 // headless --dump-dom runs no animation frames: the scroll handler's work by hand
 const wait=async()=>cur();
 (async()=>{try{const out={top:c.hidden};
+G("foldall").click();
 const hs=G("body").getElementsByClassName("m"),h=hs[2];
 // the third match's header scrolled under the tool row, its legs in view
 const y=h.getBoundingClientRect().bottom+scrollY-G("tool").offsetHeight+5;
@@ -763,6 +761,9 @@ window.scrollTo(0,y);await wait();
 out.shown=!c.hidden;out.name=c.textContent.includes(h.querySelector(".mt").textContent);
 c.click();await wait();
 out.tapped=Math.abs(h.getBoundingClientRect().top-G("tool").getBoundingClientRect().bottom)<=2;
+// a folded match has nothing under the bar: no name
+window.scrollTo(0,y);await wait();h.click();window.scrollTo(0,h.getBoundingClientRect().bottom+scrollY-G("tool").offsetHeight+5);
+await wait();out.folded_hidden=c.hidden;h.click();
 // the panel open: no bar; Escape closes the panel
 G("ftoggle").click();out.open_hidden=getComputedStyle(c).display==="none";
 document.body.focus();
@@ -776,6 +777,7 @@ out.second_full=second.querySelector("details.rn>div").textContent;
 done(out)}catch(e){done({err:String(e)})}})();
 """, tmp_path, phone=True)
     assert out["top"] and out["shown"] and out["name"] and out["tapped"]
+    assert out["folded_hidden"]
     assert out["open_hidden"] and out["esc_closed"]
     assert "<i>ok</i>" in out["first"]
     assert out["second"].endswith("to samo uzasadnienie co przy nodze wyżej")
@@ -798,3 +800,145 @@ def test_pdf_and_page_share_one_leg_x() -> None:
     assert ch.leg_x(single) == pytest.approx(0.75 * 1.31)
     assert ch.leg_x({"confidence": 0.7}) is None
     assert pdf._x_cell({"confidence": 0.7}) == "—"
+
+
+# --- one page: every match one collapsible block ------------------------------
+
+
+def _stat_row(eid: int, match: str, ko: str, conf: float | None, **kw: Any
+              ) -> dict[str, Any]:
+    """A row as bet.sofa.stat_section_view.build writes it."""
+    return {"key": f"{eid}|corners_total||9.5|OVER", "event_id": str(eid),
+            "match": match, "competition": "Liga S", "ko_utc": ko,
+            "family": "corners", "market_key": "corners_total", "line": 9.5,
+            "direction": "OVER", "market": "Liczba rzutów rożnych: powyżej 9.5",
+            "odds": 1.9, "p": 0.6, "gap": 0.074, "implied": 0.5263,
+            "odds_now": 1.9, "still": True, "first_seen_utc": ko,
+            "confidence": conf, "reason": "", "matchup": "zestawienie 7/10",
+            "referee": "", "h2h": "h2h corners_total: 11, 8", "style": "",
+            "notes": [], **kw}
+
+
+def _section_page() -> str:
+    doc = _read_doc()  # a builder on match 2
+    stat = {"caption": "Przewagi nad ceną nie ma.", "rule": "r", "frozen": False,
+            "rows": [
+                _stat_row(3, "Late - Match", "2026-10-08T22:30:00Z", 0.6),
+                _stat_row(9, "Only - Section", "2026-10-08T15:00:00Z", None,
+                          key="9|cards_points_total||4.5|UNDER", family="cards",
+                          market_key="cards_points_total", direction="UNDER",
+                          still=False, market="Kartki: poniżej 4.5")]}
+    return ch.render_html("2026-10-08", ch.build_view(doc, "2026-10-08"), None, stat)
+
+
+def test_the_stat_rows_carry_the_pages_clock() -> None:
+    page = _section_page()
+    stat = json.loads(re.search(
+        r'<script id="stat" type="application/json">(.*?)</script>', page,
+        re.S).group(1))  # type: ignore[union-attr]
+    assert [(r["ko_local"], r["ko_min"]) for r in stat["rows"]] == [
+        ("2026-10-09 00:30", 1470), ("2026-10-08 17:00", 1020)]
+    assert "tabS" not in page and "paneA" not in page and 'id="builders"' not in page
+    assert 'id="group"' not in page
+
+
+@pytest.mark.skipif(CHROME is None, reason="no headless Chrome here")
+def test_matches_fold_hold_their_section_and_builder_and_remember(
+        tmp_path: Path) -> None:
+    page = _section_page()
+    out = _probe(page, """
+const G=id=>document.getElementById(id),q=s=>document.querySelector(s);
+const tb=k=>q('#body tbody.mg[data-ev="'+k+'"]');
+const evs=()=>[...document.querySelectorAll("#body tbody.mg")].map(t=>t.dataset.ev).sort();
+const set=(id,v)=>{const e=G(id);if(e.type==="checkbox")e.checked=v;else e.value=v;
+ e.dispatchEvent(new Event("input"))};
+const out={};
+// a fresh page: every match folded, the header still says what is inside
+out.blocks=evs();
+out.closed=document.querySelectorAll("#body tbody.mg.closed").length;
+out.fold=G("foldall").textContent;
+out.head3=tb("3").querySelector("tr.m").textContent;
+out.sec3=[...tb("3").querySelectorAll("tr.sec")].length;
+out.ssh3=!!tb("3").querySelector("tr.ssh");
+out.legs9=tb("9").querySelectorAll("tr[data-id]").length;
+out.sec9=tb("9").querySelector("tr.sec").textContent;
+out.bl2=!!tb("2").querySelector(".bl")&&!q("#body tbody.mg:not([data-ev='2']) .bl");
+out.secvis0=getComputedStyle(tb("3").querySelector("tr.sec")).display;
+// a header's button unfolds its match
+tb("3").querySelector(".tg").click();
+out.aria=tb("3").querySelector(".tg").getAttribute("aria-expanded");
+out.secvis1=getComputedStyle(tb("3").querySelector("tr.sec")).display;
+out.fold1=G("foldall").textContent;
+G("foldall").click();out.allopen=document.querySelectorAll("#body tbody.mg.closed").length;
+out.fold2=G("foldall").textContent;
+G("foldall").click();out.allclosed=document.querySelectorAll("#body tbody.mg.closed").length;
+tb("3").querySelector("tr.m").click();
+// "pokaż" and the section chip
+set("show","kupon");out.kupon=[evs(),document.querySelectorAll("#body tr.sec").length];
+set("show","sekcja");out.sekcja=[evs(),document.querySelectorAll("#body tr[data-id]").length];
+G("reset").click();
+q('#chips .chip[data-t="seconly"]').click();
+out.seconly=[evs(),tb("3").querySelectorAll("tr[data-id]").length];
+G("reset").click();
+// a missing confidence fails a set minimum; the section's own market
+set("cmin","0.55");out.cmin=[evs(),document.querySelectorAll("#body tr.sec").length];
+G("reset").click();
+out.famopt=[...G("fam").options].some(o=>o.value==="cards_points_total");
+set("fam","cards_points_total");out.fam=evs();
+G("reset").click();set("dir","UNDER");out.dir=document.querySelectorAll("#body tr.sec").length;
+G("reset").click();set("t0","16:00");set("t1","18:00");out.window=evs();
+G("reset").click();
+out.count=G("count").textContent;
+// a search unfolds what it finds, the stored state stays
+set("q","early");out.search=[evs(),tb("1").classList.contains("closed")];
+G("reset").click();
+out.after=[tb("1").classList.contains("closed"),tb("3").classList.contains("closed")];
+const q0=s=>document.querySelector(s).textContent;
+out.unread=(q0("header")+q0(".tw")+q0(".tool")).includes("nieczytan");
+done(out);
+""", tmp_path)
+    assert out["blocks"] == ["1", "2", "3", "9"]
+    assert out["closed"] == 4 and out["fold"] == "Rozwiń wszystkie"
+    assert "Late - Match" in out["head3"]
+    assert "1 noga kuponu" in out["head3"] and "1 w sekcji" in out["head3"]
+    assert "pewność do 0.720" in out["head3"]
+    assert out["sec3"] == 1 and out["ssh3"]
+    assert out["legs9"] == 0 and "wypadła" in out["sec9"]
+    assert out["bl2"]
+    assert out["secvis0"] == "none"
+    assert out["aria"] == "true" and out["secvis1"] != "none"
+    assert out["fold1"] == "Rozwiń wszystkie"
+    assert out["allopen"] == 0 and out["fold2"] == "Zwiń wszystkie"
+    assert out["allclosed"] == 4
+    assert out["kupon"] == [["1", "2", "3"], 0]
+    assert out["sekcja"] == [["3", "9"], 0]
+    assert out["seconly"] == [["3", "9"], 1]
+    assert out["cmin"] == [["1", "2", "3"], 1]
+    assert out["famopt"] and out["fam"] == ["9"]
+    assert out["dir"] == 1
+    assert out["window"] == ["9"]
+    assert "4 mecze" in out["count"] and "2 z 2 nóg sekcji" in out["count"]
+    assert out["search"] == [["1"], False]
+    assert out["after"] == [True, False]
+    assert not out["unread"]
+    # the same browser opens the page again: match 3 is still unfolded
+    again = _probe(page, """
+done([...document.querySelectorAll("#body tbody.mg")].map(t=>
+  t.dataset.ev+":"+(t.classList.contains("closed")?"c":"o")).sort());
+""", tmp_path)
+    assert again == ["1:c", "2:c", "3:o", "9:c"]
+
+
+@pytest.mark.skipif(CHROME is None, reason="no headless Chrome here")
+def test_print_unfolds_and_draws_every_match(tmp_path: Path) -> None:
+    page = ch.render_html("2026-10-08", ch.build_view(_synthetic(450), "2026-10-08"))
+    out = _probe(page, """
+dispatchEvent(new Event("beforeprint"));
+const rows=[...document.querySelectorAll("#body tr[data-id]")];
+done({n:rows.length,more:!!document.getElementById("more"),
+ closed:document.querySelectorAll("#body tbody.mg.closed").length,
+ css:[...document.styleSheets[0].cssRules].some(r=>r.media&&r.media.mediaText==="screen"&&
+  r.cssRules[0].selectorText.includes(".mg.closed"))});
+""", tmp_path)
+    # every match drawn; a folded one is folded on the screen only
+    assert out["n"] == 450 and not out["more"] and out["closed"] > 0 and out["css"]

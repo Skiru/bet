@@ -650,6 +650,7 @@ c.dispatchEvent(new Event("input"));done(0);
     out = _probe(page, """
 const G=id=>document.getElementById(id),q=s=>document.querySelector(s);
 const ytop=(tr,c)=>tr.querySelector(c).getBoundingClientRect().top;
+G("foldall").click();
 const lk=q("#body tr.lk"),other=q("#body tr[data-id]:not(.lk)");
 done({rows:document.querySelectorAll("#body tr[data-id]").length,
  upcoming:G("upcoming").checked,box:getComputedStyle(G("upwrap")).display,
@@ -677,13 +678,15 @@ def test_a_builder_follows_the_sport_chip_and_names_its_line_once(
     page = ch.render_html("2026-10-16", ch.build_view(coupon, "2026-10-16", None))
     out = _probe(page, """
 const chip=s=>{document.querySelector('#chips .chip[data-sport="'+s+'"]').click();
- return document.querySelectorAll("#builders .bl").length};
-const li=document.querySelector("#builders li");
+ return document.querySelectorAll("#body .bl").length};
+const li=document.querySelector("#body .bl li");
 done({li:li.querySelector(".mkt").textContent+" | "+
   li.querySelector(".note").textContent,
+ // the builder is drawn inside its own match's block
+ ev:li.closest("tbody.mg").dataset.ev,
  hockey:chip("hockey"),football:chip("football")});
 """, tmp_path)
-    assert out["hockey"] == 0 and out["football"] == 1
+    assert out["hockey"] == 0 and out["football"] == 1 and out["ev"] == "1"
     mkt, note = out["li"].split(" | ")
     assert "8.5" not in mkt and note.startswith("linia 8.5 OVER, pewność 0.850")
 

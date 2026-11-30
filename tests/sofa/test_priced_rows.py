@@ -240,7 +240,7 @@ def test_a_day_without_the_record_falls_back_to_the_sheet(tmp_path: Path) -> Non
     assert _payload(tmp_path, {"singles": []}) is None  # nothing on disk
 
 
-def test_the_page_says_it_is_not_the_coupon_and_keeps_the_coupon_tab(
+def test_the_page_says_it_is_not_the_coupon_and_keeps_the_coupon_data(
         tmp_path: Path) -> None:
     run, doc = _view_day(tmp_path)
     view = ch.build_view(doc, "2026-10-20")
@@ -254,27 +254,50 @@ def test_the_page_says_it_is_not_the_coupon_and_keeps_the_coupon_tab(
     assert '<script id="priced" type="text/plain"></script>' in plain
 
 
+def test_each_event_carries_its_match_key(tmp_path: Path) -> None:
+    """The page folds each priced row under its match block: an event is
+    joined by its Sofascore id (the coupon rows' event_id)."""
+    run, doc = _view_day(tmp_path)
+    payload = _payload(run, doc)
+    assert payload is not None
+    assert {r["event_id"] for r in pv.as_dicts(payload)} == {"1", "2", "3"}
+    by = pv.by_event(payload)
+    assert {k: v[0] for k, v in by.items()} == {"1": 2, "2": 2, "3": 1}
+    assert by["2"][1:3] == ["football", "Home 2 - Away 2"]
+    assert by["2"][6].endswith("Z")  # the start the clock tags read
+    # an event no Sofascore id names is its own block
+    payload["events"][0][5] = ""
+    assert pv.event_key(payload, 0) == "p0" and "p0" in pv.by_event(payload)
+    assert pv.by_event(None) == {}
+
+
 @pytest.mark.skipif(CHROME is None, reason="no headless Chrome here")
-def test_the_tab_filters_in_a_browser(tmp_path: Path) -> None:
+def test_a_matchs_priced_rows_unfold_inside_its_block(tmp_path: Path) -> None:
     assert CHROME
     run, doc = _view_day(tmp_path)
     page = ch.render_html("2026-10-20", ch.build_view(doc, "2026-10-20"),
                           _payload(run, doc))
     probe = """
 <script>
-(async()=>{const T=window.pricedTab;T.show(true);
- for(let i=0;i<200&&!T.ready();i++)await new Promise(r=>setTimeout(r,10));
+(async()=>{const q=s=>document.querySelector(s),tb=k=>q('#body tbody.mg[data-ev="'+k+'"]');
+ const evs=()=>[...document.querySelectorAll("#body tbody.mg")].map(t=>t.dataset.ev).sort();
  const set=(id,v)=>{const e=document.getElementById(id);e.value=v;
   e.dispatchEvent(new Event("input"))};
- const n=()=>document.querySelectorAll("#abody tr[data-id]").length;
- const out={tab:!document.getElementById("paneA").hidden,all:n()};
- set("aprinted","1");out.printed=n();set("aprinted","0");out.notprinted=n();set("aprinted","");
- set("areason","NO_PRICE");out.reason=n();set("areason","");
- set("afam","corners_total");out.fam=n();set("afam","");
- // the sport named in Polish, filtered by its key
- out.label=document.getElementById("asport").options[1].textContent;
- out.cell=document.querySelector("#abody .a-sport").textContent;
- set("asport","football");out.sport=n();
+ const open=async k=>{const d=tb(k).querySelector("details.pw");d.open=true;
+  for(let i=0;i<200&&!d.querySelector(".prow[data-pid]");i++)await new Promise(r=>setTimeout(r,10));
+  return d};
+ const out={blocks:evs(),sum:tb("1").querySelector("details.pw summary").textContent};
+ const d=await open("1");
+ out.rows=d.querySelectorAll(".prow[data-pid]").length;
+ out.printed=d.querySelectorAll(".prow.ap").length;
+ out.gloss=d.textContent.includes("pewność poniżej 0.70");
+ out.vo=d.textContent.includes("To nie kupon");
+ // a match only the priced rows hold: shown under "wszystkie mecze z wycenami"
+ set("show","all");out.all=evs();
+ out.head2=tb("2").querySelector("tr.m").textContent;
+ const d2=await open("2");
+ out.rows2=[...d2.querySelectorAll(".prow[data-pid] .p-odds")].map(x=>x.textContent);
+ set("show","");out.back=evs();
  const p=document.createElement("pre");p.id="probe";
  p.textContent=JSON.stringify(out);document.body.appendChild(p)})();
 </script></body>"""
@@ -282,11 +305,15 @@ def test_the_tab_filters_in_a_browser(tmp_path: Path) -> None:
     html.write_text(page.replace("</body>", probe), encoding="utf-8")
     dom = subprocess.run(
         [CHROME, "--headless=new", "--disable-gpu", "--virtual-time-budget=10000",
-         "--dump-dom", html.as_uri()],
+         f"--user-data-dir={tmp_path / 'prof'}", "--dump-dom", html.as_uri()],
         capture_output=True, text=True, timeout=60, check=True).stdout
     m = re.search(r'<pre id="probe">(.*?)</pre>', dom, re.S)
-    assert m, "the tab's script did not run"
-    assert json.loads(m.group(1)) == {"tab": True, "all": 5, "printed": 2,
-                                      "notprinted": 3, "reason": 1, "fam": 1,
-                                      "sport": 5, "label": "piłka (5)",
-                                      "cell": "piłka"}
+    assert m, "the page's script did not run"
+    out = json.loads(m.group(1))
+    assert out["blocks"] == ["1", "3"]
+    assert out["sum"] == "wszystkie wyceny tego meczu (2)"
+    assert out["rows"] == 2 and out["printed"] == 1 and out["gloss"] and out["vo"]
+    assert out["all"] == ["1", "2", "3"]
+    assert "2 wyceny (żadnej nogi na kuponie)" in out["head2"]
+    assert sorted(out["rows2"]) == ["1.6", "—"]
+    assert out["back"] == ["1", "3"]
