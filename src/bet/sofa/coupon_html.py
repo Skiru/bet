@@ -307,6 +307,9 @@ def build_view(
             # epochs.SCHEDULE_TERM: the term moved the leg's p (both t)
             "schedule_term": schedule_term_label(leg),
             "verdict": _verdict(leg),
+            # epochs.READ_REMOVALS_ANNOTATE: a judgement WATCH / NO_BET kept
+            # the leg - the tag says it is an annotation
+            "read_flag": str(leg.get("read_flag") or ""),
             # the reads' stability (veto.leg_stability: CHWIEJNA wins), "" none
             "stability": "" if (st := leg_stability({"reads": notes})) == "-" else st,
             # in the read set (confidence.legs_requiring_read) ...

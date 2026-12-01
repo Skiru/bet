@@ -351,7 +351,8 @@ End with exactly one ```` ```json reads ```` block - a bare `LegRead` array
   removal: h2h alone, form / a streak, the table, a model-vs-sample gap
   (football `MODEL_ABOVE_OWN_SAMPLE` already removes those), `price_gap`, a
   cross-league bridge. Both verdicts move the leg to `removed_by_reads`,
-  graded apart; `merge_reads.py` refuses the whole report (exit 2) on a
+  graded apart (from 2026-12-02 only on a real `DEFEKT:`; any other WATCH /
+  NO_BET stays on the printed leg as `read_flag`, `epochs.READ_REMOVALS_ANNOTATE`); `merge_reads.py` refuses the whole report (exit 2) on a
   removal without a fact.
 - `context`: `MARKET` for a RYNEK reason, `RETIREMENT` for a KRECZ reason, a CONTEXT signal (`MOTIVATION |
   ROTATION | ABSENCES | DERBY | SCHEDULE | CONDITIONS | MORALE`) for a web

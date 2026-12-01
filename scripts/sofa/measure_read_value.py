@@ -12,7 +12,9 @@ removed it: hit rate against the mean confidence and the mean
 Read-only evidence (CLAUDE.md "Changing the pipeline" 1), never a gate. The
 measured sports' legs (graded by coupon_sports) join only with
 `--all-sports`, and the report then names every sport it pooled and splits
-by sport. Every read leg also carries its reads' stability
+by sport. A leg kept under epochs.READ_REMOVALS_ANNOTATE with a judgement
+WATCH / NO_BET (`read_flag`) is split out of the kept legs
+(T-READ-FLAG-FORWARD). Every read leg also carries its reads' stability
 (veto.leg_stability, epochs.STABILITY_LABEL: CHWIEJNA wins, "-" none) - the
 kept legs are split by it (T-STABILITY-LABEL-FORWARD's KEEP view).
 """
@@ -72,6 +74,10 @@ def rows(runs_dir: str, days: list[str], db_path: str,
                 if removed and src.get("reason") in (None, "auto"):
                     continue
                 v = verdict.get(leg_read_key(src))
+                if v is None and src.get("read_flag"):
+                    # flagged by a judgement veto only (veto.split_vetoes)
+                    v = ("NO_BET" if src["read_flag"] == "READ_NO_BET" else "WATCH",
+                         "analyst")
                 odds = pos.get("odds") or src.get("offered_odds")
                 if v is None or not odds:
                     continue
@@ -84,6 +90,9 @@ def rows(runs_dir: str, days: list[str], db_path: str,
                     "conf": float(src.get("confidence") or 0.0),
                     "sport": str(src.get("sport") or "football"),
                     "stability": leg_stability(src),
+                    # epochs.READ_REMOVALS_ANNOTATE: a judgement read kept on
+                    # the printed leg (T-READ-FLAG-FORWARD)
+                    "flagged": bool(src.get("read_flag")),
                 })
     return out
 
@@ -155,6 +164,10 @@ def report(rs: list[Row], first: str, last: str) -> str:
     if len(sports) > 1:
         extra += [(f"kept, {sp}", [r for r in kept if r["sport"] == sp])
                   for sp in sports]
+    flagged = [r for r in kept if r["flagged"]]
+    if flagged:
+        extra += [("kept, read_flag (annotation)", flagged),
+                  ("kept, no read_flag", [r for r in kept if not r["flagged"]])]
     labels = sorted({r["stability"] for r in kept})
     if labels != ["-"]:
         extra += [(f"kept, stability {lab}", [r for r in kept if r["stability"] == lab])

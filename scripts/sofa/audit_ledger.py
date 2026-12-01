@@ -152,7 +152,7 @@ EPOCH_GROUPS = ("do 10-04", "10-05 rano", "stats_only", "od 10-09", "od 10-12",
                 "od 10-27", "od 10-28", "od 10-30", "10-30 mieszany", "od 10-31",
                 "od 11-02", "od 11-03", "11-05 mieszany", "od 11-06",
                 "11-06 mieszany", "od 11-07", "od 11-08",
-                "11-09 mieszany", "od 11-10", "od 11-22")
+                "11-09 mieszany", "od 11-10", "od 11-22", "od 12-02")
 REFIT_EPOCH_FROM_DATE = "2026-10-09"
 PLAYER_EPOCH_FROM_DATE = "2026-10-12"
 REFIT_1013_MIXED_DATE = "2026-10-13"
@@ -332,10 +332,16 @@ SCHEDULE_TERM_1109_MIXED_DATE = "2026-11-09"
 # more legs printed, a new epoch. 11-20 .. 11-21 stay "od 11-10" (no switch
 # that changes what prints took effect on them).
 NEW_MARKETS_EPOCH_FROM_DATE = "2026-11-22"
+# epochs.READ_REMOVALS_ANNOTATE (2026-12-02 00:00Z, harness audit 12-01):
+# only a defect read / veto removes a leg, a judgement read stays on the
+# printed leg as `read_flag` - more legs print, a new epoch.
+READ_ANNOTATE_EPOCH_FROM_DATE = "2026-12-02"
 
 
 def epoch_group(row: dict[str, Any]) -> str:
     if row.get("epoch") == "stats_only":
+        if str(row.get("date", "")) >= READ_ANNOTATE_EPOCH_FROM_DATE:
+            return "od 12-02"
         if str(row.get("date", "")) >= NEW_MARKETS_EPOCH_FROM_DATE:
             return "od 11-22"
         if str(row.get("date", "")) >= SCHEDULE_TERM_EPOCH_FROM_DATE:

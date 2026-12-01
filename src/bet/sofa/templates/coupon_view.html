@@ -427,7 +427,7 @@ function tags(r){let t="";
   if(r.stakes)t+='<span class="tag">stawka: '+esc(r.stakes)+'</span>';
   if(r.matchup)t+='<span class="tag">'+esc(r.matchup)+'</span>';
   if(r.locked)t+='<span class="tag">zablokowana</span>';
-  if(r.verdict==="WATCH"||r.verdict==="NO_BET")t+='<span class="tag bad">'+r.verdict+'</span>';
+  if(r.verdict==="WATCH"||r.verdict==="NO_BET")t+='<span class="tag bad">'+r.verdict+(r.read_flag?' · adnotacja':'')+'</span>';
   else if(r.read_done)t+='<span class="tag ok">przeczytana</span>';
   return t?'<div class="tags">'+t+'</div>':""}
 // the analysts' reads riding on the leg (reads.json): verdict, author, reason;

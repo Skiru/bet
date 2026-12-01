@@ -14,6 +14,7 @@ singles, which the runbook says are not the coupon — and never reached
 The only structured output an analyst had could not touch the product.
 """
 
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, Protocol
@@ -21,6 +22,26 @@ from typing import Any, Protocol
 from pydantic import RootModel
 
 from bet.sofa.contracts import LegRead, SheetRow, Veto
+
+# A correct value the model does not use is a note, not a defect: a
+# "DEFEKT:" resting on rest, a back-to-back, form, a streak, h2h or the table
+# (10-28: "DEFEKT: dossier rest_days=1.0 ... Spurs na 2. nocy") removes nothing.
+# report_check (the merge) and defect_sourced (the coupon) read this one rule.
+FALSE_DEFECT = re.compile(
+    r"rest_days|games_7d|games_14d|back[- ]to[- ]back|\bb2b\b|2\. noc|drug\w* noc|"
+    # a streak; a best-of "seria" is taken out first (fact_sourced, 11-22)
+    r"\bform[ay]?\b|\bseri[aię]\b|"
+    r"\bh2h\b|\btabel|"
+    # a rating one disagrees with (10-29: ~30 removals "DEFEKT: 05_sheet
+    # FOOTBALL_RATING ... log strength gap") is the forbidden cross-league basis
+    r"FOOTBALL_RATING|FOOTBALL_SCORE_MARKETS|strength gap|cup_strength|rating", re.I)
+SERIES_FORMAT = re.compile(r"\b(?:bo\s?\d|best[_ ]of)\b", re.I)
+SERIA = re.compile(r"\bseri[aię]\b", re.I)
+# The artifact-defect tag ("DEFEKT: <file> <field> ..."), as the merge has
+# read it since 10-26 (report_check.DEFECT_MARK); FALSE_DEFECT is checked on
+# everything after it - a "DEFEKT: x; rating ..." is a rating read (review
+# 2026-12-01: a clause rule would let a short tag carry any judgement).
+DEFECT_TAG = re.compile(r"DEFEKT")
 
 
 class _RowKey(Protocol):
@@ -202,12 +223,71 @@ def removal_context(leg: Mapping[str, Any]) -> str:
     return "+".join(tags) or "-"
 
 
-def read_refusal(reads: list[LegRead]) -> str | None:
+def defect_sourced(reason: str) -> bool:
+    """Does a read's / veto's reason rest on a real artifact defect - a
+    "DEFEKT" tag with no rest / form / streak / h2h / table / rating
+    "defect" (FALSE_DEFECT) after it? The one rule of the merge
+    (report_check.fact_sourced) and, from epochs.READ_REMOVALS_ANNOTATE, the
+    only reason a read removes a leg."""
+    tag = DEFECT_TAG.search(reason)
+    if tag is None:
+        return False
+    tail = reason[tag.start():]
+    if SERIES_FORMAT.search(tail):
+        tail = SERIA.sub("", tail)
+    return not FALSE_DEFECT.search(tail)
+
+
+def read_refusal(reads: list[LegRead], annotate: bool = False) -> str | None:
     """Why the reads covering a row refuse it, or None: NO_BET (a veto by
-    another name) and WATCH both remove the leg from the coupon."""
+    another name) and WATCH both remove the leg from the coupon. With
+    `annotate` (epochs.READ_REMOVALS_ANNOTATE) only a read resting on an
+    artifact defect (defect_sourced) removes; the rest is read_flag's."""
+    if annotate:
+        reads = [r for r in reads if defect_sourced(r.reason)]
     verdicts = {r.verdict for r in reads}
     if "NO_BET" in verdicts:
         return "READ_NO_BET"
     if "WATCH" in verdicts:
         return "WATCHED"
     return None
+
+
+def read_flag(reads: list[LegRead], annotate: bool) -> str | None:
+    """The refusal (READ_NO_BET / WATCHED) the reads would have made before
+    epochs.READ_REMOVALS_ANNOTATE, on a leg the switch keeps - its
+    annotation (`read_flag`, shown on the PDF / HTML, T-READ-FLAG-FORWARD).
+    None off the switch, or when a defect read removes the leg anyway."""
+    if not annotate or read_refusal(reads, annotate=True) is not None:
+        return None
+    return read_refusal(reads)
+
+
+def veto_removes(veto: Veto) -> bool:
+    """Under epochs.READ_REMOVALS_ANNOTATE: a veto removes its rows only as a
+    sample that does not describe the fixture (SAMPLE_UNINFORMATIVE) or an
+    artifact defect (defect_sourced) - a CONTEXT / PRICE / OTHER judgement
+    becomes a NO_BET read (split_vetoes)."""
+    return veto.reason_class == "SAMPLE_UNINFORMATIVE" or defect_sourced(veto.reason)
+
+
+def split_vetoes(
+    vetoes: list[Veto], annotate: bool,
+) -> tuple[list[Veto], list[LegRead]]:
+    """(vetoes that remove, judgement vetoes as NO_BET reads). Off the switch
+    every veto removes, as before. On it, a judgement veto rides on its legs
+    as an analyst's NO_BET read ("WETO <class>: <reason>") - the same
+    annotation a judgement read gets, so a veto is no way around the switch."""
+    if not annotate:
+        return list(vetoes), []
+    removing = [v for v in vetoes if veto_removes(v)]
+    as_reads = [
+        LegRead(
+            sofascore_event_id=v.sofascore_event_id, market=v.market,
+            subject=v.subject, line=v.line, direction=v.direction,
+            verdict="NO_BET", author="analyst",
+            reason=f"WETO {v.reason_class}: {v.reason}", context=v.context,
+        )
+        for v in vetoes if not veto_removes(v)
+    ]
+    return removing, as_reads

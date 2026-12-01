@@ -213,7 +213,8 @@ i `backfill_event_stats.py` dla hokeja, koszykówki i siatkówki - pyta most i
 pisze do `data/sofa.db`, ~10-30 min, `ensure_bridge.py` najpierw), a dopiero
 gdy w logu jest `BRIDGE_PART_DONE` - RESOLVE i obok niego same fity:
 `refresh_line_evidence.py --before <D> --skip-history` (czytają bazę tylko do
-odczytu). CONFIDENCE (krok 3) czeka na linię `EXIT` tego logu. Exit 0 zapisano;
+odczytu). Pierwsze CONFIDENCE dnia (krok 3, a bez analityków przebudowa z
+kroku 7) czeka na linię `EXIT` tego logu. Exit 0 zapisano;
 **1** - fit jednego sportu nie wyszedł (sport czyta poprzednie wiersze) albo
 crash (`Traceback`); **2** - `fit_line_evidence.py` nie wyszedł (dzień czyta
 wczorajszy dowód - powiedz to w raporcie). `fitted_from.before` pliku
@@ -287,6 +288,13 @@ przebiegu.** Zatrzymuje wyłącznie `FAILED`.
 | „tablica się zapadła" | Rozmiar tablicy to kalendarz: 1040 meczów piłki w niedzielę, 102 w poniedziałek. Zweryfikuj surową odpowiedzią Superbetu. |
 
 ### 2a. CONFIDENCE — piłka i tenis
+
+**Tylko gdy w tym przebiegu są analitycy** (operator 2026-12-01, audyt
+harnessu): bez nich `/sofa-day` pomija tymczasowe CONFIDENCE (2a) oraz
+SPORT_CONFIDENCE i COUPON_ASSEMBLY (2b, 2c) - `rebuild_day.py` (krok 4) robi
+je sam, więc dzień budowałby się dwa razy. SHADOW, CS2 i SPORT_IDENTITY (2b)
+idą zawsze; pierwsze CONFIDENCE dnia (tu albo w przebudowie) czeka na `EXIT`
+dowodu z linii.
 
 ```bash
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/run_confidence.py --date <data>     # -> 08_confidence.json

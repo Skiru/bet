@@ -21,7 +21,9 @@ it is the one day procedure and outranks anything you remember. `sofa-pipeline`
 The day (`dzisiaj` / `wczoraj` / `YYYY-MM-DD`; empty = today UTC), and anything the
 caller says to skip (a bare run). Stage order, for orientation only (`DEFAULT_SEQUENCE`):
 BOARD, RESOLVE, OFFER, SAMPLES, OFFER, SHEET, COUPON; then CONFIDENCE, SHADOW, CS2 (two
-separate stages, each its own `--only <STAGE>` call), SPORT_IDENTITY, SPORT_CONFIDENCE, COUPON_ASSEMBLY, PDF. In a rebuild FIXTURE_CHECK runs
+separate stages, each its own `--only <STAGE>` call), SPORT_IDENTITY, SPORT_CONFIDENCE, COUPON_ASSEMBLY, PDF - without
+analysts in the run, CONFIDENCE / SPORT_CONFIDENCE / COUPON_ASSEMBLY run first inside step 7's
+`rebuild_day.py` (sofa-day steps 3-4, from 2026-12-01). In a rebuild FIXTURE_CHECK runs
 before CONFIDENCE; in a live rebuild LATE_RESOLVE first (new fixtures only -> OFFER /
 SAMPLES / SHEET `--event-ids`); on a sample switch SAMPLES / SHEET `--event-ids` for open
 fixtures (rebuild_plan 1c). SETTLE -> FIT stay separate.

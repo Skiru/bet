@@ -2887,6 +2887,23 @@ niego 08).
   defects)` („C3 <tag>: reads on request - <n> read-set legs printed
   unread”), brak `reads.json` też notatka; wydrukowana noga z WATCH / NO_BET
   dalej jest defektem C3. Weryfikator zostaje w `/sofa-day`.
+- **Odczyty to adnotacja, defekty zdejmują** (`epochs.READ_REMOVALS_ANNOTATE`,
+  kupony budowane od 2026-12-02 00:00Z; operator 2026-12-01, audyt harnessu;
+  grupa księgi „od 12-02”): WATCH / NO_BET zdejmuje nogę tylko wtedy, gdy
+  powód opiera się na prawdziwym defekcie artefaktu (`DEFEKT:`,
+  `veto.defect_sourced` - nie odpoczynek / forma / h2h / tabela / rating);
+  weto tylko jako `SAMPLE_UNINFORMATIVE` albo defekt. Każdy inny odczyt (fakt z
+  sieci, `RYNEK:`, `KRECZ:`) zostaje na wydrukowanej nodze jako `read_flag`
+  (PDF: „adnotacja: odczyt bez DEFEKT nie zdejmuje nogi”, HTML: „WATCH ·
+  adnotacja”), a weto CONTEXT / PRICE / OTHER staje się odczytem NO_BET
+  analityka („WETO <klasa>: …”) na swoich nogach (`veto.split_vetoes`).
+  Noga z adnotacją liczy się do wyniku kuponu; test w przód
+  T-READ-FLAG-FORWARD (`measure_read_value.py`, wiersze „kept, read_flag”).
+  Pomiar: usunięcia analityków z oceny 10-27..11-30 - 85 nóg, trafność 0,882
+  przy 1/kurs 0,809, ROI +9,2% [+0,7; +18,2]; zostawione nogi -4,7%. C3:
+  wydrukowana noga pod odczytem z oceny to notatka, nie defekt (musi mieć
+  `read_flag`). `/kupon` bez zmian - kupon z czatu dalej odrzuca nogę z
+  odmową.
 - **Struktura kuponu (od 2026-10-05, plan production grade F4.1-F4.4;
   adnotacja, niczego nie wybiera):**
   - `relations` — dla każdego meczu z ≥ 2 nogami każda para nóg z etykietą

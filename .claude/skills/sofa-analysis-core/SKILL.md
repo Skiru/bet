@@ -175,6 +175,8 @@ the web or another bookmaker; Superbet's price in the artifacts is the only one.
 | `WATCH` | removed into `removed_by_reads` - a fact newer than the price on one domain, or an opinion, acting through the leg's variable by a named mechanism; a `DEFEKT:`; (football, reports of 2026-10-29 on) a `RYNEK:` at its threshold (below); or (tennis, reports of 2026-11-02 on) a `KRECZ:` (below) |
 | `NO_BET` | removed - a defect, or a fact confirmed by two domains |
 
+From coupons built on 2026-12-02 00:00Z (`epochs.READ_REMOVALS_ANNOTATE`) only a read / veto resting on a real `DEFEKT:` (a veto also as `SAMPLE_UNINFORMATIVE`) removes; a WATCH / NO_BET on a web fact, `RYNEK:` or `KRECZ:` - and a CONTEXT / PRICE / OTHER veto, turned into a NO_BET read - stays on the printed leg as `read_flag` (shown, graded with the coupon, T-READ-FLAG-FORWARD). The sourcing rules are unchanged; a `/kupon` slip still drops a refused leg.
+
 - **Vetoes** (football / tennis only): a sample that does not describe the
   match, or a context that breaks every rung - normally keyed with
   `market` / `subject` / `line` / `direction` null. A veto rests on a

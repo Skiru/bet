@@ -42,7 +42,7 @@ D+1 05:00Z) (`sport_identity.day_window`).
 | agent | rola | model | pisze |
 |---|---|---|---|
 | `sofa-runner` | dzień jako podagent: czyta i wykonuje `sofa-day.md`, zwraca raport dnia | sesji | dane tylko przez skrypty |
-| `sofa-analyst-football` / `-tennis` | odczyt nóg ze swojego pliku `read_set`, weta + jeden odczyt na nogę | sesji | **tylko swój raport** |
+| `sofa-analyst-football` / `-tennis` | odczyt nóg ze swojego pliku `read_set`, weta + jeden odczyt na nogę | `sonnet` (operator 2026-12-01: koszt, usunięcia bez zmierzonej wartości) | **tylko swój raport** |
 | `sofa-analyst-sport` | to samo dla sportu mierzonego (hokej / kosz / siatka / CS2; w rundzie re-read kilka małych plików sportów naraz); tylko odczyty (strona, okres) | `sonnet` (operator 2026-10-26: koszt) | tylko swój raport |
 | `sofa-verifier` | adwersaryjna weryfikacja zbudowanego dnia; nogi, których by nie postawił, jako odczyty `author: "verifier"` | sesji | tylko swój raport |
 | `sofa-settler` | rozliczenie D-1, audyty, dziennik, opinia o refitowaniu (domyślnie „nie”) | `sonnet` | nic |
@@ -56,9 +56,10 @@ D+1 05:00Z) (`sport_identity.day_window`).
   `CLAUDE.md` jest dla sesji głównej.
 - **Routing modeli:** `sofa-settler` i `sofa-market-scout` biegną na
   `sonnet` (uruchamianie skryptów i raport; refit i tak wymaga zgody
-  operatora), `sofa-analyst-sport` też (operator 2026-10-26: koszt).
-  Analitycy piłki i tenisa oraz weryfikator — na modelu sesji (bez linii
-  `model:`).
+  operatora), wszyscy analitycy też - sport od 2026-10-26, piłka i tenis od
+  2026-12-01 (operator: koszt ~$200/mies.; ich usunięcia nie poprawiały
+  kuponu, audyt harnessu 2026-12-01). Weryfikator i runner - na modelu sesji
+  (bez linii `model:`).
 - **Effort i limit tur przypięte** (audyt harnessu 2026-12-01): każdy
   `sofa-*` ma `effort: medium` i `maxTurns` (~2x najdłuższego zmierzonego
   przebiegu: analityk piłki 160, tenisa 120, sportów 60, weryfikator 220,
@@ -114,8 +115,10 @@ operator: /sofa-day 2026-10-20
    │                   capture_closing startują pętle same
    ├─ 2. dzisiaj       run_pipeline.py: BOARD (nadaje run_id, odczyt z linii SOFA_SUMMARY)
    │                   → RESOLVE → OFFER → SAMPLES → OFFER → SHEET → COUPON (nohup, log, krótkie grep)
-   ├─ 3. CONFIDENCE    run_confidence.py (tymczasowy)
-   ├─ 4. sporty        SHADOW, CS2 → ensure_bridge.py → SPORT_IDENTITY → SPORT_CONFIDENCE → COUPON_ASSEMBLY (11)
+   ├─ 3. CONFIDENCE    run_confidence.py (tymczasowy) - tylko gdy ten przebieg ma analityków
+   │                   (od 2026-12-01; bez nich pierwsze CONFIDENCE robi rebuild_day.py w kroku 7)
+   ├─ 4. sporty        SHADOW, CS2 → ensure_bridge.py → SPORT_IDENTITY (zawsze)
+   │                   → SPORT_CONFIDENCE → COUPON_ASSEMBLY (11) - tylko z analitykami
    │                   bez PDF: wydruk tymczasowy zablokowałby nieprzeczytane nogi
    │                   od 2026-11-02 (READS_ON_REQUEST) kroki 5-6 i pętla C3 odpadają:
    │                   odczyty tylko na życzenie (/sofa-analyze, /kupon); 7 = rebuild_day.py

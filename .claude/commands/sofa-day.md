@@ -57,7 +57,7 @@ Python: `PYTHONPATH=src:. .venv/bin/python`.
 BOARD beside it (main session; a subagent such as `sofa-runner` runs the settler in the
 foreground, then BOARD) -> after the settler returns: paper test (1c, ~20 s) -> line evidence's
 bridge part (1a, background) and the loops (1b) -> RESOLVE (2) only after
-`BRIDGE_PART_DONE` -> line-evidence fits (1a) beside RESOLVE -> step 3 after their `EXIT`.
+`BRIDGE_PART_DONE` -> line-evidence fits (1a) beside RESOLVE -> step 3 (or, without analysts in this run, step 4's snapshots then step 7) after their `EXIT`.
 
 ## 1. Settle D-1 - `sofa-settler`
 
@@ -114,7 +114,7 @@ statistics part is the bridge call above, with its own `exit` lines; 2 =
 2026-11-03) the log's `settleability: exit 0` wrote `config/sofa_settleability.<D>.json`
 (the NOT_SETTLEABLE list the day reads; a non-zero exit = the day reads the latest earlier
 list - say so; `day_status.py` `settleability` checks it).
-**Step 3 waits for `EXIT`** - a build on yesterday's evidence prices the day on stale offsets.
+**The first CONFIDENCE (step 3, or step 7 without it) waits for `EXIT`** - a build on yesterday's evidence prices the day on stale offsets.
 The read set no longer reshuffles: a started member frees a place (sticky set,
 `READ_SET_STICKY_FROM_UTC` 2026-11-25); a member stays until its start.
 
@@ -190,7 +190,13 @@ UNCLASSIFIED names, report the count):
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/report_market_coverage.py --date <D>
 ```
 
-## 3. CONFIDENCE (provisional)
+## 3. CONFIDENCE (provisional) - only when this run reads
+
+**Only when the operator asked for analysts in this run's request** (steps 5-6 need an
+`11_coupon.json` to read). Otherwise skip step 3 and step 4's last two stages: step 7's
+`rebuild_day.py` runs FIXTURE_CHECK, CONFIDENCE, SPORT_CONFIDENCE and COUPON_ASSEMBLY
+itself, and a provisional build would be built twice (harness audit 2026-12-01; operator
+12-01). Step 7 then waits for step 1a's `EXIT` instead.
 
 After step 2 and step 1a's `EXIT` line:
 
@@ -205,7 +211,10 @@ the record of what was printed). Only `REFUSED: this is a stats-only build and
 05_sheet.json was not built under that rule` means re-run SHEET (step 7). Report `refused` counts, every
 `UNMATCHED_VETO` / `UNMATCHED_READ` and a `LINE_EVIDENCE_NOT_FITTED` (evidence file missing).
 
-## 4. Measured sports and the coupon (provisional)
+## 4. Measured sports (always) and the coupon (provisional - only when this run reads)
+
+Always - the snapshots and identities (`rebuild_day.py` refreshes SHADOW / CS2 only when an
+open price is stale, so a day's first snapshot is taken here):
 
 ```bash
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/run_pipeline.py --date <D> --only SHADOW
@@ -213,6 +222,11 @@ PYTHONPATH=src:. .venv/bin/python scripts/sofa/run_pipeline.py --date <D> --only
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/run_pipeline.py --date <D+1> --only CS2
 .venv/bin/python scripts/sofa/ensure_bridge.py
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/run_pipeline.py --date <D> --only SPORT_IDENTITY
+```
+
+Only when step 3 ran (analysts in this run's request):
+
+```bash
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/run_pipeline.py --date <D> --only SPORT_CONFIDENCE
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/run_pipeline.py --date <D> --only COUPON_ASSEMBLY
 ```
@@ -236,9 +250,15 @@ cost). Analyst reads are the operator's: `/sofa-analyze` (the read set, `okno 14
 `dodatkowo`) or `/kupon`. Do not launch analysts here unless the operator asked for them in
 this run's request - then Read `.claude/commands/sofa-analyze.md` and follow it after step
 4, before step 7. A read made
-earlier today (by those commands) stays in `reads.json` and still removes its leg.
+earlier today (by those commands) stays in `reads.json` and still removes its leg - from
+2026-12-02 only on a real `DEFEKT:`; any other WATCH / NO_BET stays on the printed leg as
+`read_flag` (`epochs.READ_REMOVALS_ANNOTATE`, C3 counts it in the notes).
 
 ## 7. Rebuild and print
+
+Without step 3 (no analysts in this run) this is the day's first CONFIDENCE: start it only
+after step 1a's `EXIT` line, and read its CONFIDENCE `refused` counts, `UNMATCHED_VETO` /
+`UNMATCHED_READ` and `LINE_EVIDENCE_NOT_FITTED` as step 3 says.
 
 ```bash
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <D> --dry-run
@@ -261,8 +281,10 @@ first and say why. Read the CONFIDENCE `refused` counts; a sport read counts as
 
 **C3.** The rebuild ends with `audit_variants`. With reads on request a read-set leg printed
 unread is one counted line under `notes (not defects):` (`C3 <tag>: reads on request - <n>
-read-set legs printed unread`); a printed leg carrying WATCH / NO_BET is still a C3 defect
-(run `rebuild_day.py` again, not a read). A refusing read on a locked leg is a note.
+read-set legs printed unread`); a printed leg carrying a refusing WATCH / NO_BET (from
+2026-12-02 a `DEFEKT:` one; a judgement read is a counted note, `... printed legs under a
+judgement read - annotation`) is still a C3 defect (run `rebuild_day.py` again, not a read).
+A refusing read on a locked leg is a note.
 
 ## 8. Verify - not optional
 

@@ -136,6 +136,7 @@ Effect (`veto.read_refusal`; `coupon_sports.apply_reads` for a sport leg):
 KEEP removes nothing; WATCH removes with refusal `WATCHED`, NO_BET with
 `READ_NO_BET`, into `removed_by_reads` of `11_coupon.json`, graded apart
 (audit_settlement 7i, ledger `removed:reads`), never in the coupon's result.
+From coupons built on 2026-12-02 00:00Z (`epochs.READ_REMOVALS_ANNOTATE`) only a read / veto resting on a real `DEFEKT:` (a veto also as `SAMPLE_UNINFORMATIVE`) removes; a WATCH / NO_BET on a web fact, `RYNEK:` or `KRECZ:` - and a CONTEXT / PRICE / OTHER veto, turned into a NO_BET read - stays on the printed leg as `read_flag` (shown, graded with the coupon, T-READ-FLAG-FORWARD). The sourcing rules are unchanged; a `/kupon` slip still drops a refused leg.
 `reads.json` is append-only: a later KEEP never undoes an earlier WATCH.
 `run_confidence.py` sees only football / tennis rows: it counts a sport read
 as `reads_sport` (never `UNMATCHED_READ`), and the read acts in

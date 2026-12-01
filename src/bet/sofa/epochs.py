@@ -4207,3 +4207,26 @@ SAME_EVENT_DEDUP_FROM_UTC: datetime | None = datetime(2026, 11, 8, 0, 0, tzinfo=
 def same_event_dedup(date: str, build_at: datetime | None = None) -> bool:
     """SAME_EVENT_DEDUP_FROM_UTC on the day being built and the build clock."""
     return _audit_1023_on(SAME_EVENT_DEDUP_FROM_UTC, date, build_at)
+
+
+# Harness audit 2026-12-01 (operator 12-01 "WDROŻYĆ WSZYSTKO"): the reads'
+# judgement removals did not improve the coupon - legs the analysts removed
+# on a web fact / RYNEK / KRECZ 10-27..11-30 realised ROI +9.2% [+0.7,
+# +18.2] (85 legs, hit 0.882 vs 1/odds 0.809) against -4.7% of the kept
+# read legs (docs/sofa/history/AUDYT_HARNESSU_2026-12-01.md). From this
+# switch a WATCH / NO_BET read and a veto remove a leg only when they rest
+# on an artifact defect ("DEFEKT:"; a veto also as SAMPLE_UNINFORMATIVE):
+# any other read stays on the printed leg as an annotation (`read_flag`,
+# shown on the PDF / HTML, graded with the coupon and measured apart by
+# T-READ-FLAG-FORWARD), and such a veto becomes a NO_BET read riding on its
+# legs (veto.split_vetoes). The automatic MODEL_ABOVE_OWN_SAMPLE and the
+# /kupon slips (a refused leg is out of a chat slip) are unchanged. More
+# legs print: by the day and the build clock; ledger group "od 12-02".
+READ_REMOVALS_ANNOTATE_FROM_UTC: datetime | None = datetime(
+    2026, 12, 2, 0, 0, tzinfo=UTC)
+
+
+def read_removals_annotate(date: str, build_at: datetime | None = None) -> bool:
+    """READ_REMOVALS_ANNOTATE_FROM_UTC on the day being built and the build
+    clock: only a defect read / veto removes a leg."""
+    return _audit_1023_on(READ_REMOVALS_ANNOTATE_FROM_UTC, date, build_at)

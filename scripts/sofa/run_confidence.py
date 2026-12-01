@@ -154,11 +154,14 @@ from bet.sofa.settleability import Settleability  # noqa: E402
 from bet.sofa.settleability import path_for as settleability_path_for  # noqa: E402
 from bet.sofa.tennis_winner import RATING_ONLY_MARKETS  # noqa: E402
 from bet.sofa.veto import (  # noqa: E402
+    defect_sourced,
     load_reads,
     load_vetoes,
     matching_reads,
+    read_flag,
     read_note,
     read_refusal,
+    split_vetoes,
     veto_matches,
 )
 from scripts.sofa.run_sheet import determine_side  # noqa: E402
@@ -527,12 +530,18 @@ def main() -> int:
     # Builder the PDF actually stakes. The one channel a human read has into
     # this pipeline could not reach its product.
     vetoes = load_vetoes(run_dir / "vetoes.json")
+    # epochs.READ_REMOVALS_ANNOTATE (harness audit 2026-12-01): only a defect
+    # read / veto removes a leg; a judgement veto rides on its legs as a
+    # NO_BET read and a judgement read as `read_flag` - shown, graded with
+    # the coupon (T-READ-FLAG-FORWARD).
+    annotate = so and epochs.read_removals_annotate(args.date, now)
+    vetoes, veto_reads = split_vetoes(vetoes, annotate)
     vetoed_keys: set[tuple[Any, ...]] = set()
     # The analysts' and the verifier's reads (contracts.LegRead, 2026-10-04):
     # NO_BET and WATCH refuse, and a
     # read that covers a printed leg rides on the leg so the ledger can tell
     # a watched leg from the rest.
-    reads = load_reads(run_dir / "reads.json")
+    reads = load_reads(run_dir / "reads.json") + veto_reads
     read_keys: set[tuple[Any, ...]] = set()
 
     legs: list[dict[str, Any]] = []
@@ -613,7 +622,8 @@ def main() -> int:
                     row["direction"],
                 )
             )
-        read_refused = read_refusal(row_reads)
+        read_refused = read_refusal(row_reads, annotate=annotate)
+        flagged = read_flag(row_reads, annotate)
         # Stats-only: the read is applied at the END of the chain (K6), so a
         # leg it removes is known to have passed everything else.
         if read_refused is not None and not so:
@@ -973,6 +983,7 @@ def main() -> int:
             refusing = [
                 r for r in row_reads
                 if r.verdict == ("NO_BET" if read_refused == "READ_NO_BET" else "WATCH")
+                and (not annotate or defect_sourced(r.reason))
             ]
             removal = (read_refused, "+".join(sorted({r.author for r in refusing})))
 
@@ -1063,6 +1074,9 @@ def main() -> int:
                     {"reads": [read_note(r) for r in row_reads]}
                     if row_reads else {}
                 ),
+                # epochs.READ_REMOVALS_ANNOTATE: the refusal a judgement read
+                # made before the switch - an annotation, never a gate
+                **({"read_flag": flagged} if flagged else {}),
                 # The stats-only epoch (K0/K11): the second number, never
                 # calibrated, never a gate; the price the sheet carried when
                 # the leg was re-priced at the fresh one (K2).
@@ -1095,7 +1109,9 @@ def main() -> int:
             # from the coupon"; the rest was never on it.
             if prints_as_single(leg):
                 removed_by_reads.append({
-                    **{k: v for k, v in leg.items() if not k.startswith("_")},
+                    # read_flag marks a printed leg (READ_REMOVALS_ANNOTATE)
+                    **{k: v for k, v in leg.items()
+                       if not k.startswith("_") and k != "read_flag"},
                     "refusal": removal[0],
                     "reason": removal[1],
                 })
@@ -1184,6 +1200,7 @@ def main() -> int:
                     reads, sofascore_event_id=eid_, market=market_,
                     subject=subject_, line=line_, direction=direction_,
                 ),
+                annotate=annotate,
             )
         if why is not None:
             rung = [eid_, market_, subject_, line_, direction_]
@@ -1669,6 +1686,11 @@ def main() -> int:
             "read_rungs": len(read_keys),
             "epoch": STATS_ONLY if so else "old",
             "removed_by_reads": len(removed_by_reads),
+            "read_flagged": sum(1 for leg in legs if leg.get("read_flag")),
+            "read_removals_annotate": annotate,
+            # judgement vetoes riding as NO_BET reads (an unmatched one
+            # prints UNMATCHED_READ "WETO ...")
+            "vetoes_as_reads": len(veto_reads),
         },
         "output_path": str(run_dir / artifact),
     }))

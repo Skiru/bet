@@ -214,7 +214,7 @@ Nothing can **promote** a leg.
   verdict, author, reason, context}`, `verdict` ∈ `KEEP | WATCH | NO_BET`,
   `author` ∈ `analyst | verifier`. **WATCH and NO_BET remove** the leg into
   `removed_by_reads` (graded apart, never in the coupon's result); KEEP removes
-  nothing. A sport leg: `market` = family, `direction` = side
+  nothing. From coupons built on 2026-12-02 00:00Z (`epochs.READ_REMOVALS_ANNOTATE`) only a read / veto resting on a real `DEFEKT:` (a veto also as `SAMPLE_UNINFORMATIVE`) removes; a WATCH / NO_BET on a web fact, `RYNEK:` or `KRECZ:` - and a CONTEXT / PRICE / OTHER veto, turned into a NO_BET read - stays on the printed leg as `read_flag` (shown, graded with the coupon, T-READ-FLAG-FORWARD). The sourcing rules are unchanged; a `/kupon` slip still drops a refused leg. A sport leg: `market` = family, `direction` = side
   (`T1|T2|DRAW|ODD|EVEN|YES|NO|1X|X2|12`, volleyball "1.Set/Mecz"
   `T1/T1|T1/T2|T2/T1|T2/T2`, or exact score "3:1"), `period` =
   period / quarter / set / CS2 map; COUPON_ASSEMBLY applies it (`reads_sport`).

@@ -33,7 +33,7 @@ from bet.sofa import sport_day as sd
 from bet.sofa.confidence import SHEET_SPORTS, too_close_to_kickoff
 from bet.sofa.contracts import LegRead, Veto
 from bet.sofa.locked_print import printed_after_its_start, started_by_printed_kickoff
-from bet.sofa.veto import read_note, read_refusal, veto_matches
+from bet.sofa.veto import read_flag, read_note, read_refusal, veto_matches
 
 MEASURED_SPORTS = ("hockey", "basketball", "volleyball", "cs2")
 SPORT_FIXTURES_FILE = "sport_fixtures.json"
@@ -148,10 +148,14 @@ def sport_key(leg: Mapping[str, Any]) -> SportKey:
 
 
 def apply_reads(
-    legs: Iterable[dict[str, Any]], vetoes: list[Veto], reads: list[LegRead]
+    legs: Iterable[dict[str, Any]], vetoes: list[Veto], reads: list[LegRead],
+    annotate: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
     """(kept, removed_by_reads, vetoed). A veto or a NO_BET read removes, a
-    WATCH removes (the coupon honours it); the read rides on the leg."""
+    WATCH removes (the coupon honours it); the read rides on the leg. With
+    `annotate` (epochs.READ_REMOVALS_ANNOTATE; the caller passes the
+    removing vetoes of veto.split_vetoes and the rest as reads) only a defect
+    read removes, a judgement read rides on the kept leg as `read_flag`."""
     kept: list[dict[str, Any]] = []
     removed: list[dict[str, Any]] = []
     vetoed = 0
@@ -165,13 +169,16 @@ def apply_reads(
         covering = [r for r in reads if veto_matches(r, **args, period=k[2])]  # type: ignore[arg-type]
         if covering:
             leg = {**leg, "reads": [read_note(r) for r in covering]}
-        refusal = read_refusal(covering)
+        refusal = read_refusal(covering, annotate=annotate)
         if refusal is not None:
             verdict = "NO_BET" if refusal == "READ_NO_BET" else "WATCH"
+            removing = covering if not annotate else [
+                r for r in covering if read_refusal([r], annotate=True)]
             removed.append({**leg, "refusal": refusal, "reason": "+".join(
-                sorted({r.author for r in covering if r.verdict == verdict}))})
+                sorted({r.author for r in removing if r.verdict == verdict}))})
             continue
-        kept.append(leg)
+        flag = read_flag(covering, annotate)
+        kept.append({**leg, "read_flag": flag} if flag else leg)
     return kept, removed, vetoed
 
 

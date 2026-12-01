@@ -94,7 +94,7 @@ co audyt 10-26 (-0.9 pp [-5.9, +4.2]). Analitycy to ~30% kosztu.
 Patrz sekcja 5 - lista poprawek kontraktów z audytu procesowego i
 analitycznego.
 
-## 4. Do decyzji operatora (niewdrożone)
+## 4. Do decyzji operatora (wdrożone 2026-12-01 - punkty 1-3, sekcja 6)
 
 1. **Analitycy piłki i tenisa na Sonnet** - ~$200/mies. (~13%). Ich usunięcia
    nie mają zmierzonej wartości (sekcja 2); sport na Sonnet od 10-26 bez
@@ -138,3 +138,84 @@ Analityczne:
 
 Pominięte: bufor `--buffer 25` w `/sofa-analyze` - przy sticky secie nadal
 czyta mecze wchodzące po starcie członków, więc oszczędza rundę C3.
+
+## 6. Wdrożenie decyzji operatora (2026-12-01, „WDROŻYĆ WSZYSTKO”)
+
+### 6.1 Analitycy piłki i tenisa na Sonnet
+`model: sonnet` w `sofa-analyst-football` i `sofa-analyst-tennis` (jak
+`sofa-analyst-sport` od 10-26). Oszczędność ~$200/mies. (~13% listopada).
+Działa od następnej sesji (definicje agentów wczytują się przy starcie).
+
+### 6.2 Odczyty jako adnotacja - T-READ-FLAG-FORWARD
+Przed projektem przełącznika usunięcia rozbito według podstawy
+(10-27..11-30, `measure_read_value.py`, ROI przy wydrukowanym kursie,
+bootstrap po meczu):
+
+| podstawa usunięcia | n | trafność | 1/kurs | ROI | 95% |
+|---|---|---|---|---|---|
+| analityk, ocena (WEB / RYNEK / KRECZ) | 85 | 0,882 | 0,809 | +9,2% | [+0,7; +18,2] |
+| analityk, DEFEKT | 20 | 0,800 | 0,778 | +2,4% | [-18,6; +29,7] |
+| weryfikator, DEFEKT | 38 | 0,737 | 0,824 | -11,0% | [-22,8; +25,0] |
+| zostawione (przeczytane) | 11 409 | 0,785 | 0,823 | -4,7% | |
+
+Szkodzą usunięcia z oceny; defekt to poprawność (noga błędna na wydruku).
+Stąd `epochs.READ_REMOVALS_ANNOTATE` (kupony budowane od **2026-12-02
+00:00Z**, grupa księgi „od 12-02”):
+
+- WATCH / NO_BET zdejmuje nogę tylko na prawdziwym `DEFEKT:`
+  (`veto.defect_sourced`; reguła `FALSE_DEFECT` przeniesiona z
+  `report_check` do `veto`, więc merge i kupon oceniają defekt tak samo);
+- weto zdejmuje tylko jako `SAMPLE_UNINFORMATIVE` albo defekt; weto CONTEXT /
+  PRICE / OTHER staje się odczytem NO_BET analityka na swoich nogach
+  (`veto.split_vetoes`) - weto nie obchodzi przełącznika;
+- każdy inny odczyt zostaje na wydrukowanej nodze jako `read_flag`
+  (`WATCHED` / `READ_NO_BET`) - PDF i HTML mówią „adnotacja”, noga liczy się
+  do wyniku kuponu;
+- C3 (`audit_variants`): noga z adnotacją to notatka; pojedyncza bez
+  `read_flag` pod odczytem z oceny - defekt;
+- bez zmian: `MODEL_ABOVE_OWN_SAMPLE`, reguły źródeł w merge, `/kupon`
+  (kupon z czatu dalej odrzuca nogę z odmową), selektor 06.
+
+Test w przód T-READ-FLAG-FORWARD (`config/sofa_test_registry.json`): po
+150 nogach z adnotacją, różnica (trafność - 1/kurs) z adnotacją minus bez;
+PASSED (granica 95% < 0) pozwala zaproponować powrót usunięć z oceny.
+
+### 6.3 Krótszy `/sofa-day`
+Kroki 3-4 (tymczasowe CONFIDENCE, SPORT_CONFIDENCE, COUPON_ASSEMBLY) tylko
+gdy w przebiegu są analitycy; inaczej pierwsze CONFIDENCE robi
+`rebuild_day.py` w kroku 7 (FIXTURE_CHECK .. PDF). SHADOW / CS2 /
+SPORT_IDENTITY zostają zawsze - przebudowa odświeża zrzuty sportów tylko przy
+starej cenie, więc pierwszy zrzut dnia musi powstać w kroku 4. Pierwsze
+CONFIDENCE czeka na `EXIT` dowodu z linii.
+
+Testy: `tests/sofa/test_read_flag.py` (przełącznik, defekt, weto, sport,
+CONFIDENCE end-to-end, C3, księga, PDF / HTML).
+
+### 6.4 Weryfikacja (iteracyjnie)
+- Bramki: pytest `tests/sofa`, ruff, mypy `--strict`, `check_test_registry`.
+- Niezależny przegląd diffu (osobny agent, sama specyfikacja) znalazł:
+  - **błąd** - C3 czytał zegar `built` ustawiany tylko w pętli pojedynczych;
+    kupon bez pojedynczych = `UnboundLocalError` w każdej przebudowie (test
+    pada na starym kodzie, przechodzi na nowym);
+  - **ryzyko** - kupon i merge oceniały „prawdziwy defekt” różnymi
+    regułami. Próba zawężenia `FALSE_DEFECT` do zdania `DEFEKT` (do „;”)
+    otwierała furtkę (krótki `DEFEKT: x;` + rating po średniku zdejmuje nogę) -
+    druga iteracja przeglądu ją znalazła. Ostatecznie **jedna funkcja**
+    `veto.defect_sourced` (cała reszta powodu, jak merge od 10-26), którą woła
+    też `report_check.fact_sourced`; na historii 166 z 507 odmów z
+    „DEFEKT” to prawdziwe defekty, reszta to rating / FOOTBALL_RATING. Cena:
+    2 prawdziwe defekty nawierzchni wspominające rating zostałyby adnotacją;
+  - noga oznaczona tylko wetem wypadała z T-READ-FLAG-FORWARD - poprawione;
+    noga zdjęta automatem nie niesie `read_flag`; licznik `vetoes_as_reads`;
+    kontrakt `sofa-runner`.
+- Replay E2E na kopii dnia (CONFIDENCE → COUPON_ASSEMBLY → C3 → HTML):
+  11-30 z wstrzykniętym odczytem z sieci i wetem CONTEXT - włączony: 49 nóg
+  wydrukowanych z adnotacją (1 `WATCHED`, 48 `READ_NO_BET`), C3 czysty z
+  notatką; wyłączony: te same 49 zdjęte jak dotąd. 11-21 (23 odczyty
+  weryfikatora `DEFEKT`): włączony = wyłączony, 228 zdjętych.
+- Niesprawdzone: render PDF na replayu (kopiuje do iCloud operatora) -
+  etykietę sprawdza test jednostkowy; pierwszy prawdziwy dzień to 12-02.
+- Świadomie bez zmian: `audit_vetoes.py` (7e) dalej ocenia weta jako
+  usunięcia - po 12-02 weto z oceny to „co by zdjęło”;
+  `measure_stability_label.py` liczy WATCH / NO_BET jako zdjęte (mierzy
+  pary KEEP, wynik bez zmian).

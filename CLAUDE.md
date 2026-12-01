@@ -150,7 +150,12 @@ never cached as a verified name.
   (sticky from 11-25: a member stays until its start; a match nearer than
   `READ_SET_ENTRY_CLOSE` 30 min never enters), every printed builder leg,
   `read_requests.json`. WATCH / NO_BET in `reads.json` or the automatic
-  `MODEL_ABOVE_OWN_SAMPLE` moves a leg to `removed_by_reads` (graded apart). A
+  `MODEL_ABOVE_OWN_SAMPLE` moves a leg to `removed_by_reads` (graded apart);
+  from 2026-12-02 00:00Z (`READ_REMOVALS_ANNOTATE`, ledger "od 12-02") a read
+  or veto removes only on a real `DEFEKT:` (a veto also as
+  `SAMPLE_UNINFORMATIVE`) - any other stays printed as `read_flag`, an
+  annotation (T-READ-FLAG-FORWARD; judgement removals 10-27..11-30 ROI +9.2%
+  vs -4.7% kept). Analysts run on Sonnet (football / tennis from 12-01). A
   removal names a dated fact newer than the price (`[WEB: ..., publ. ...]`),
   an artifact defect (`DEFEKT:`), or - a WATCH only, checked by the code - a
   football `RYNEK:` driver row or a tennis `KRECZ:`; h2h, form, table, a

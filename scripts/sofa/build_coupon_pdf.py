@@ -257,7 +257,16 @@ def read_label(leg: dict[str, Any]) -> str:
         budget -= len(head)
         out += (f"<br/><font size=6.5 color='{ink}'><b>{escape(verdict)} "
                 f"({escape(who)})</b>: {escape(head)}</font>")
-    return out + stability_label(reads)
+    return out + read_flag_label(leg) + stability_label(reads)
+
+
+def read_flag_label(leg: dict[str, Any]) -> str:
+    """epochs.READ_REMOVALS_ANNOTATE: a WATCH / NO_BET that rests on no
+    artifact defect no longer removes the leg - it says so beside the read."""
+    if not leg.get("read_flag"):
+        return ""
+    return ("<br/><font size=6 color='#667085'><i>adnotacja: odczyt bez "
+            "DEFEKT nie zdejmuje nogi (od 12-02)</i></font>")
 
 
 STABILITY_INK = {"CHWIEJNA": "#b54708", "STABILNA": "#027a48",

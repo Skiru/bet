@@ -529,8 +529,19 @@ and a miss recorded before a rule's switch never blocks that rule.
   `sides.<side>.retirement` (`dossier.recent_retirement`: a singles match
   lost Retired / Walkover <= 14 days before, none completed since, also
   first on the web checklist), **checked by the code**
-  (`report_check.retirement_findings`). `sofa-analyst-sport` runs on Sonnet
-  (operator 10-26: cost).
+  (`report_check.retirement_findings`). Every analyst runs on Sonnet -
+  sport from 10-26, football and tennis from 12-01 (operator: cost; their
+  removals measured no value, harness audit 12-01).
+- **Reads annotate, defects remove** (`epochs.READ_REMOVALS_ANNOTATE`,
+  coupons built from 2026-12-02 00:00Z; ledger group "od 12-02"): a WATCH /
+  NO_BET removes a leg only on a real `DEFEKT:` (`veto.defect_sourced`), a
+  veto only as `SAMPLE_UNINFORMATIVE` or a defect; any other read stays on
+  the printed leg as `read_flag` and a CONTEXT / PRICE / OTHER veto becomes a
+  NO_BET read riding on its legs (`veto.split_vetoes`); a flagged leg may
+  join a Bet Builder like any printed leg. Shown on the PDF /
+  HTML, graded with the coupon, measured by T-READ-FLAG-FORWARD
+  (`measure_read_value.py`). Retro 10-27..11-30: judgement removals 85 legs
+  ROI +9.2% [+0.7, +18.2] vs -4.7% kept. `/kupon` unchanged.
 - **Removal rules of the harness audit** (reports of days from 2026-12-02,
   `report_check.STRICT_REMOVALS_DATE`; merge refuses the report):
   `USUNIĘCIE SZEROKIE` - a WATCH / NO_BET with a null market, subject or

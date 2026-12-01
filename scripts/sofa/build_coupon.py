@@ -84,6 +84,7 @@ from bet.sofa.epochs import (  # noqa: E402
     price_gap_sports,
     read_by_event,
     read_by_value,
+    read_removals_annotate,
     read_scope_events,
     read_set_sticky,
     same_event_dedup,
@@ -97,7 +98,7 @@ from bet.sofa.locked_print import first_prints, print_history  # noqa: E402
 from bet.sofa.superbet_names import annotate as name_on_superbet  # noqa: E402
 from bet.sofa.superbet_names import board_sides  # noqa: E402
 from bet.sofa.superbet_names import label as superbet_label  # noqa: E402
-from bet.sofa.veto import load_reads, load_vetoes  # noqa: E402
+from bet.sofa.veto import load_reads, load_vetoes, split_vetoes  # noqa: E402
 
 SPORTS_ARTIFACT = "08_confidence_sports.json"
 
@@ -455,8 +456,11 @@ def prepare_sports(
     readers, vetoes and reads applied (a WATCH / NO_BET goes to
     removed_by_reads), and the sport legs of the last printed coupon whose
     match has started carried over, locked, as printed."""
-    vetoes = load_vetoes(run / "vetoes.json")
-    reads = load_reads(run / "reads.json")
+    # epochs.READ_REMOVALS_ANNOTATE: only a defect read / veto removes; a
+    # judgement veto rides on its legs as a NO_BET read (veto.split_vetoes)
+    annotate = read_removals_annotate(run.name, at)
+    vetoes, veto_reads = split_vetoes(load_vetoes(run / "vetoes.json"), annotate)
+    reads = load_reads(run / "reads.json") + veto_reads
     # Only a coupon a PDF was rendered from is "printed" (the print record:
     # every render in printed/ with each leg as first printed - F0.1 - else
     # 12_printed.json; else an 11 whose PDF is at least as new) - a
@@ -487,10 +491,10 @@ def prepare_sports(
     off_schedule = [x for x in fresh if fs.not_as_scheduled(
         status.get(int(x["sofascore_event_id"])))]
     fresh = [x for x in fresh if x not in off_schedule]
-    kept, removed, vetoed = cs.apply_reads(fresh, vetoes, reads)
+    kept, removed, vetoed = cs.apply_reads(fresh, vetoes, reads, annotate)
     # A veto / read covering a locked leg does not remove it (its match is
     # under way): shown, never acted on - like locked_late_refusals.
-    _, late, _ = cs.apply_reads(locked, vetoes, reads)
+    _, late, _ = cs.apply_reads(locked, vetoes, reads, annotate)
     return {**sports, "legs": [*locked, *kept], "removed_by_reads": removed,
             "vetoed": vetoed, "started_since_build": len(started),
             "not_as_scheduled_since_build": len(off_schedule),
@@ -518,7 +522,10 @@ def render_md(doc: dict[str, Any], date: str) -> str:
         f"Zbudowany {doc['created_at_utc']}; epoka {doc['epoch']}; "
         f"{doc['positions']} pozycji, {doc['locked_singles']} w grze, "
         f"{sum(1 for b in doc['builders'] if b.get('builder_no'))} Bet Builderów, "
-        f"{len(doc['removed_by_reads'])} zdjętych przez odczyt.",
+        f"{len(doc['removed_by_reads'])} zdjętych przez odczyt"
+        # epochs.READ_REMOVALS_ANNOTATE: judgement reads stay as an annotation
+        + (f", {n} z adnotacją odczytu" if (n := sum(
+            1 for s in doc["singles"] if s.get("read_flag"))) else "") + ".",
         "",
         "| # | mecz | rynek | linia | pewność | model | kurs | x | start | uwagi |",
         "|---|---|---|---|---|---|---|---|---|---|",
@@ -680,6 +687,7 @@ def main() -> int:
             "locked_singles": doc["locked_singles"],
             "builders": sum(1 for b in doc["builders"] if b.get("builder_no")),
             "removed_by_reads": len(doc["removed_by_reads"]),
+            "read_flagged": sum(1 for s in doc["singles"] if s.get("read_flag")),
             "read_requests": len(doc["read_requests"]),
             "read_requests_unmatched": len(unmatched),
             "outside_day_window": doc["outside_day_window"],

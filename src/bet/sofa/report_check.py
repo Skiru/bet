@@ -39,6 +39,7 @@ from bet.sofa.dossier import (
 from bet.sofa.epochs import READ_SCOPE_DATE
 from bet.sofa.names import normalize_name
 from bet.sofa.price_gap import GAP
+from bet.sofa.veto import FALSE_DEFECT, defect_sourced
 
 CONTEXT_MARK = re.compile(r"kontekst\s*\(web\)", re.IGNORECASE)
 DOSSIER_MARK = re.compile(r"dossier", re.IGNORECASE)
@@ -51,8 +52,6 @@ WEB_TAG = re.compile(r"\[WEB:[^\]]*\]", re.I)
 DATED = re.compile(
     r"\bpubl\w*\.?:?\s*(?:ok\.\s*|~\s*|prognoza\s+)?(?:\d|dzi|wczor)", re.I)
 DEFECT_MARK = re.compile(r"DEFEKT")
-SERIES_FORMAT = re.compile(r"\b(?:bo\s?\d|best[_ ]of)\b", re.I)
-SERIA = re.compile(r"\bseri[aię]\b", re.I)
 KILL_MARK = re.compile(r"fakty\s+zab[oó]jcze", re.I)
 SUMMARY_MARK = re.compile(r"\*\*W skr[oó]cie", re.I)
 STYLE_MARK = re.compile(r"styl gry i zestawienie", re.I)
@@ -87,17 +86,9 @@ PUBL_ISO = re.compile(r"\bpubl\w*\.?:?\s*(?:ok\.\s*|~\s*)?(\d{4}-\d{2}-\d{2})", 
 # read from the dossier, binding reports of days from READABLE_SECTION_DATE.
 MARKET_MARK = re.compile(r"RYNEK:")
 COUNT = re.compile(r"\d+\s*/\s*\d+")
-# A correct value the model does not use is a note, not a defect: a
-# "DEFEKT:" resting on rest, a back-to-back, form, a streak, h2h or the table
-# (10-28: "DEFEKT: dossier rest_days=1.0 ... Spurs na 2. nocy") removes nothing.
-FALSE_DEFECT = re.compile(
-    r"rest_days|games_7d|games_14d|back[- ]to[- ]back|\bb2b\b|2\. noc|drug\w* noc|"
-    # a streak; a best-of "seria" is taken out first (fact_sourced, 11-22)
-    r"\bform[ay]?\b|\bseri[aię]\b|"
-    r"\bh2h\b|\btabel|"
-    # a rating one disagrees with (10-29: ~30 removals "DEFEKT: 05_sheet
-    # FOOTBALL_RATING ... log strength gap") is the forbidden cross-league basis
-    r"FOOTBALL_RATING|FOOTBALL_SCORE_MARKETS|strength gap|cup_strength|rating", re.I)
+# FALSE_DEFECT / SERIES_FORMAT / SERIA live in bet.sofa.veto (one rule for
+# the merge and the coupon, epochs.READ_REMOVALS_ANNOTATE).
+
 # The two thresholds a `RYNEK:` WATCH stands on (sofa-analysis-core, "What a
 # removal's reason must name" 3), checked against the leg's own row of the
 # dossier's `style.matchup` (schema >= MARKET_DOSSIER_SCHEMA) - a k/n written
@@ -236,14 +227,10 @@ def market_sourced(reason: str) -> bool:
 def fact_sourced(reason: str) -> bool:
     """A removal reason naming a dated web fact or an artifact defect (a
     "defect" that is a schedule / form / h2h fact does not count)."""
-    defect = DEFECT_MARK.search(reason)
-    tail = reason[defect.start():] if defect else ""
-    # a best-of series ("seria" next to Bo3 / best_of, either side) is a
-    # format, not a streak (11-22: "best_of null - seria może być Bo1" refused)
-    if SERIES_FORMAT.search(tail):
-        tail = SERIA.sub("", tail)
-    real_defect = bool(defect and not FALSE_DEFECT.search(tail))
-    return real_defect or any(DATED.search(t) for t in WEB_TAG.findall(reason))
+    # one rule with the coupon (veto.defect_sourced): a best-of series
+    # ("seria" next to Bo3 / best_of) is a format, not a streak (11-22)
+    return defect_sourced(reason) or any(
+        DATED.search(t) for t in WEB_TAG.findall(reason))
 
 
 SECTION_REPORT = "sekcja"

@@ -69,6 +69,7 @@ from bet.sofa.epochs import (  # noqa: E402
     TENNIS_TOTALS_FLOOR_MARKER,
     leg_floor,
     one_sided_singles,
+    read_removals_annotate,
     reads_on_request,
 )
 from bet.sofa.locked_print import (  # noqa: E402
@@ -84,8 +85,11 @@ from bet.sofa.locked_print import (  # noqa: E402
 )
 from bet.sofa.veto import (  # noqa: E402
     load_reads,
+    load_vetoes,
     matching_reads,
+    read_flag,
     read_refusal,
+    split_vetoes,
 )
 
 TOL = 1e-4
@@ -210,7 +214,8 @@ def audit_confidence(runs_dir: str, date: str) -> list[str]:
     if name == COUPON_ARTIFACT:
         out += audit_print_record(run, doc, tag, started_by)
     if date >= READS_CUTOVER:
-        out += audit_reads(run, doc, tag, on_request=reads_on_request(date))
+        out += audit_reads(run, doc, tag, on_request=reads_on_request(date),
+                           annotate=read_removals_annotate(date, doc_built))
     return out
 
 
@@ -354,11 +359,14 @@ def audit_coupon_order(doc: dict[str, Any], tag: str) -> list[str]:
 
 
 def audit_reads(run: Path, doc: dict[str, Any], tag: str,
-                on_request: bool = False) -> list[str]:
+                on_request: bool = False, annotate: bool = False) -> list[str]:
     """C3: the printed official legs `legs_requiring_read` names (the best 30
     singles and every builder leg) were read, and no leg it prints is WATCH
     or NO_BET. With reads on request (epochs.READS_ON_REQUEST_FROM_UTC) an
-    unread leg is only counted in the notes; a refusing read still fails."""
+    unread leg is only counted in the notes; a refusing read still fails.
+    With `annotate` (epochs.READ_REMOVALS_ANNOTATE, by the coupon's build
+    clock) only a defect read refuses; a printed single under a judgement
+    WATCH / NO_BET must carry `read_flag` (counted in the notes)."""
     path = run / "reads.json"
     printed = [
         *printed_singles(doc),
@@ -380,8 +388,12 @@ def audit_reads(run: Path, doc: dict[str, Any], tag: str,
         return [f"C3 {tag}: reads.json missing - none of {len(required)} legs "
                 "that need a read has one"]
     reads = load_reads(path)
+    if annotate:
+        # a judgement veto rides on its legs as a NO_BET read (split_vetoes)
+        reads += split_vetoes(load_vetoes(run / "vetoes.json"), True)[1]
     out: list[str] = []
-    unread = 0
+    unread = flagged = 0
+    singles = {id(x) for x in printed_singles(doc)}
     for leg in printed:
         covering = matching_reads(
             reads,
@@ -405,7 +417,13 @@ def audit_reads(run: Path, doc: dict[str, Any], tag: str,
                 unread += 1
             else:
                 out.append(f"C3 {label}: printed without an analyst's read")
-        refused = read_refusal(covering)
+        refused = read_refusal(covering, annotate=annotate)
+        judged = read_flag(covering, annotate)
+        if judged is not None and not leg.get("locked"):
+            flagged += 1
+            if id(leg) in singles and leg.get("read_flag") != judged:
+                out.append(f"C3 {label}: under {judged} without read_flag "
+                           "(READ_REMOVALS_ANNOTATE)")
         if refused is not None and leg.get("locked"):
             # Printed before its match started; a read refusing it now did
             # not remove it (bet.sofa.locked_print). Shown, not a defect.
@@ -418,6 +436,9 @@ def audit_reads(run: Path, doc: dict[str, Any], tag: str,
     if unread:
         notes.append(f"C3 {tag}: reads on request - {unread} read-set legs "
                      "printed unread")
+    if flagged:
+        notes.append(f"C3 {tag}: {flagged} printed legs under a judgement read "
+                     "- annotation (READ_REMOVALS_ANNOTATE)")
     return out
 
 

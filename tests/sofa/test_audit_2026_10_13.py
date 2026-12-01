@@ -325,7 +325,8 @@ def test_the_audit_epoch_from_10_14_is_never_added_to_earlier_days() -> None:
     assert epochs.VB_SET1_MATCH_FROM_UTC is not None
     assert epochs.VB_SET1_MATCH_FROM_UTC.strftime("%Y-%m-%d") == (
         audit_ledger.NEW_MARKETS_EPOCH_FROM_DATE)
-    assert audit_ledger.EPOCH_GROUPS[-25:] == (
+    # "od 12-02" (READ_REMOVALS_ANNOTATE) follows: test_read_flag.py
+    assert audit_ledger.EPOCH_GROUPS[-26:-1] == (
         "10-16 mieszany", "10-17 mieszany", "od 10-18", "10-18 mieszany", "od 10-19",
         "od 10-21", "10-21 mieszany", "od 10-22", "od 10-23", "od 10-24",
         "od 10-27", "od 10-28", "od 10-30", "10-30 mieszany", "od 10-31",

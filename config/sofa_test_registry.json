@@ -1017,6 +1017,31 @@
           "quote": "The \"Rynki statystyczne\" section (operator 2026-11-29)"
         }
       ]
+    },
+    {
+      "id": "T-READ-FLAG-FORWARD",
+      "registered_on": "2026-12-01",
+      "status": "REGISTERED",
+      "hypothesis": "A printed leg carrying a judgement WATCH / NO_BET read (a dated web fact, RYNEK:, KRECZ:, or a CONTEXT / PRICE / OTHER veto turned into a NO_BET read - no artifact defect), kept on the coupon as an annotation (`read_flag`, epochs.READ_REMOVALS_ANNOTATE from 2026-12-02 00:00Z), realises further below its printed price than the read legs without a flag. Retro 10-27..11-30 said the opposite: such legs removed by the analysts hit 0.882 against 1/odds 0.809, ROI +9.2% [+0.7, +18.2] (85 football / tennis legs), against -4.7% of the kept read legs.",
+      "rule": "Unit: a printed single of 11_coupon.json with a read (the reads riding on the leg, reads.json) graded WIN / LOSS in the day's grading (record_results.graded_confidence, variant official; refund / void / ungraded out), every sport; flagged = the leg's `read_flag` field set. Measure: (hit - 1/odds at the printed odds) of the flagged legs minus that of the read legs without a flag; flat ROI of both reported. scripts/sofa/measure_read_value.py --from 2026-12-02 --to <d> --all-sports (rows 'kept, read_flag (annotation)' and 'kept, no read_flag').",
+      "population": "Coupon days from 2026-12-02 (built under READ_REMOVALS_ANNOTATE), legs read by /sofa-analyze, C3 reads or the verifier (reads.json); /kupon reads (reads_slip.json) out - a chat slip still drops a refused leg.",
+      "data_window": {
+        "from": "2026-12-02",
+        "to": null
+      },
+      "required_n": {
+        "flagged_legs": 150,
+        "basis": "10-27..11-30 had ~100 judgement removals in 35 days (85 settled football / tennis); 150 flagged legs gives a match-bootstrap half-width of ~6-7 pp on the difference at ~1.25 prices - enough to see the retro +7 pp turn negative."
+      },
+      "evaluation": "Match bootstrap (cluster = (day, event)), 2000 draws, seed 1, 95% percentile interval, pooled and per sport, as scripts/sofa/measure_read_value.py computes it on the flagged vs unflagged kept legs.",
+      "stop_criterion": "Judged once, on the first 150 flagged legs in kickoff order (every unflagged read leg up to the 150th flagged leg's kickoff). PASSED when flagged - unflagged < 0 with the 95% upper bound < 0: the session may then propose to the operator turning judgement removals back on from a future day - never on its own. NOT_PASSED keeps judgement reads an annotation. An earlier look never changes the rule; a changed definition is a new test.",
+      "evidence": [
+        {
+          "source": "docs/sofa/history/AUDYT_HARNESSU_2026-12-01.md",
+          "line": 149,
+          "quote": "T-READ-FLAG-FORWARD"
+        }
+      ]
     }
   ]
 }
