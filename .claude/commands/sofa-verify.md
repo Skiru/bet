@@ -35,7 +35,8 @@ PYTHONPATH=src:. .venv/bin/python scripts/sofa/merge_reads.py --date <d> --repor
    legs have all started, stop here: report the reads as not applied.
 4. Rebuild when merge_reads wrote anything (it did not print both
    `vetoes.json unchanged - not rewritten` and `reads.json unchanged - not
-   rewritten`) or the verifier listed a `kurs zmieniony` note; otherwise skip
+   rewritten`) or the verifier listed a `kurs zmieniony` note (or
+   `grep -c 'kurs zmieniony' <report>` > 0); otherwise skip
    it and say so - but a `day_status.py` `coupon` BROKEN (STALE_CONFIDENCE,
    STALE_COUPON) is always fixed by this rebuild, never by `run_confidence.py`
    / `build_coupon_pdf.py` by hand whatever the message says. Rebuild with the
@@ -44,11 +45,14 @@ PYTHONPATH=src:. .venv/bin/python scripts/sofa/merge_reads.py --date <d> --repor
 
 ```bash
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <d> --dry-run
-PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <d>
+nohup env PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <d> > runs/sofa/<d>/rebuild_bg.log 2>&1 &
 ```
 
+`rebuild_day.py` runs in the background (10-42 min, past a foreground Bash call's 10-min limit; `--dry-run` stays in the foreground): wait for its final line, `grep '^SOFA_SUMMARY: {"stage": "REBUILD"' runs/sofa/<d>/rebuild_bg.log`, checked with short calls spaced by other work (no `sleep`, no `tail -f`); its `verdict` OK / PARTIAL / FAILED is exit 0 / 1 / 2, the step lines stand above it; a line after it in the block runs only once it has ended.
+
 5. The rebuild ends with `audit_variants` / `audit_coupon` - read them there; re-run
-   them by hand only after `rebuild_day.py --skip-audits`. A removed leg lets the next match into the read set: when C3 names unread
+   them by hand only after `rebuild_day.py --skip-audits`. A started member frees a place in the read set (sticky set,
+   `READ_SET_STICKY_FROM_UTC` 2026-11-25; a member stays until its start): when C3 names unread
    legs, run `/sofa-analyze`'s C3 loop (step 5) - not its whole pass:
    `.venv/bin/python scripts/sofa/ensure_bridge.py`, then
    `PYTHONPATH=src:. .venv/bin/python scripts/sofa/read_set.py --date <d> --unread --split 6`,

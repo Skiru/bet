@@ -496,8 +496,10 @@ def icloud_check(runs: Path, date: str) -> Check:
     if not (runs / date / f"KUPON_{date}.pdf").exists():
         return Check("icloud", NOT_CHECKED, f"KUPON_{date}.pdf not rendered yet")
     if diffs:
+        # the html script renders the view and copies both files; the PDF
+        # script run by hand is a print (harness audit 2026-12-01)
         return Check("icloud", WARN, f"{dest}: {', '.join(diffs)} - "
-                     f"re-render (build_coupon_pdf.py --date {date})")
+                     f"re-copy (build_coupon_html.py --date {date})")
     return Check("icloud", OK, f"{dest}: pdf + html equal to the local render")
 
 

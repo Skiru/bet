@@ -2,7 +2,8 @@
 
 Operator ruling 2026-10-29: for **every** leg the analyst checks the factors that drive that
 market (style of play, players, crosses, statistics, format), grounded in the literature. Read
-this file once before the first match; then consult the block of each market family you read.
+the intro and your sport's section once before the first match (`sed` by heading, as your
+agent file writes it), not the whole file; then consult the block of each market family you read.
 Distilled 2026-10-29 from two literature reviews (football counts; tennis / hockey / basketball
 / volleyball / CS2). Grades: **S** solid (peer-reviewed and replicated, a rule, or arithmetic of
 the Laws / format), **M** one study or several partly agreeing, **W** weak (blog, thesis,
@@ -18,7 +19,7 @@ market's units against the line. "brak danych" is an answer; silence is not.
 
 | sport | held by SHEET / CONFIDENCE |
 |---|---|
-| football | recent rates per side; opponent correction; venue; league prior; referee's shrunk cards / fouls rate since 2026-10-21 (`referee_rule` on the row); closeness term in cards / shots totals; a footballer's shrunk share of his side's shots / SOT / fouls (`bet.sofa.player_share`); per-line curves on 33 keys |
+| football | recent rates per side; opponent correction; venue; league prior; referee's shrunk cards / fouls rate since 2026-10-21 (`referee_rule` on the row); closeness term in shots totals (cards left it from 2026-11-10, `CARDS_CLOSENESS_OFF`); a footballer's shrunk share of his side's shots / SOT / fouls (`bet.sofa.player_share`); per-line curves on 33 keys |
 | tennis | rating (Elo-type), surface, hold / break through SHEET's serve / return; class curves (women, team cups) |
 | hockey / basketball / volleyball | the sport's score model (team ratings, league rate; basketball season restart) - **no rest term** |
 | CS2 | the CS2 engine: map pool, Elo, lineup gap for unrated pairs, series mixing |
@@ -150,8 +151,9 @@ they can differ.
 - **Where:** `header.referee` (named? - none = x1 in the model; `games` / cards are his career,
   all competitions) and `referee_rule` on the row; `style.*.games[].fouls`
   both ways; the ladder (closeness); `table` and the web (derby, decider, crowd, stadium ban).
-- **Already in the model:** referee shrunk rate and closeness - check only that the referee is
-  named and his sample is not tiny; do not add them again.
+- **Already in the model:** the referee's shrunk rate - check only that the referee is named
+  and his sample is not tiny; do not add it again. Closeness is not in the cards centre from
+  2026-11-10 (`CARDS_CLOSENESS_OFF`; shots keep it).
 - **Red flags:** cards OVER with an unnamed referee or one with < 10 matches on record; cards OVER
   in a lopsided match (supremacy above ~1.5 goals; M/W inference); team cards_for OVER on a home
   side in a full stadium; cards UNDER with a derby + strict referee (W + S: a WATCH at most

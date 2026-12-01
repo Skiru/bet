@@ -68,8 +68,20 @@ READABLE_SECTION_DATE = "2026-10-29"
 # READ_SCOPE_DATE, 2026-10-27, operator's go 10-26) - never mid-day.
 SOURCED_REMOVALS_DATE = READ_SCOPE_DATE
 REPORT_DAY = re.compile(r"(\d{4}-\d{2}-\d{2})_(?:analiza|weryfikacja)")
-READS_BLOCK = re.compile(r"```json reads[^\n]*\n(.*?)```", re.DOTALL)
-VETOES_BLOCK = re.compile(r"```json vetoes[^\n]*\n(.*?)```", re.DOTALL)
+# Every fenced JSON array, read as merge_reads.parse_report reads it: indented,
+# "``` json", any label or none. Before 2026-12-01 only an exact "```json
+# reads" label was checked, while merge took any ```json fence - a block
+# labelled otherwise skipped every check here and still merged (harness audit).
+JSON_FENCE = re.compile(
+    r"^[ \t]*```[ \t]*json[ \t]*([A-Za-z_-]*)[^\n]*\n(.*?)^[ \t]*```", re.M | re.S)
+# The removal rules of the 2026-12-01 harness audit bind reports of days from
+# the next day (a rule that changes what may remove a leg): a WATCH / NO_BET
+# names its leg (market, subject, direction never null - a null key removed
+# every rung of the match nobody read; 22 such reads 10-13..11-30), a web fact
+# that is newer than the price (a "publ." date before D-1 is not), and a
+# match-wide null KEEP is refused at merge.
+STRICT_REMOVALS_DATE = "2026-12-02"
+PUBL_ISO = re.compile(r"\bpubl\w*\.?:?\s*(?:ok\.\s*|~\s*)?(\d{4}-\d{2}-\d{2})", re.I)
 # A market-driver WATCH (operator 2026-10-29: a style / concession signal is
 # never skipped): "RYNEK: <driver>: <numbers>" carrying at least one k/n count
 # read from the dossier, binding reports of days from READABLE_SECTION_DATE.
@@ -128,30 +140,91 @@ CONTRA_ROW = re.compile(r"^\s*\|.*ZESTAWIENIE PRZECIW.*\|\s*$", re.M)
 MIN_KEEP_REASON = 40
 
 
-def reads_block(text: str) -> list[dict[str, Any]]:
-    """The report's ```json reads array (empty when absent or malformed -
-    merge_reads reports those)."""
-    out: list[dict[str, Any]] = []
-    for body in READS_BLOCK.findall(text):
+def _arrays(text: str) -> list[tuple[str, list[dict[str, Any]]]]:
+    """(label, entries) of every fenced JSON array of the report (malformed
+    blocks skipped - merge_reads reports those)."""
+    out: list[tuple[str, list[dict[str, Any]]]] = []
+    for label, body in JSON_FENCE.findall(text):
         try:
             entries = json.loads(body)
         except ValueError:
             continue
         if isinstance(entries, list):
-            out += [e for e in entries if isinstance(e, dict)]
+            out.append((label.lower(), [e for e in entries if isinstance(e, dict)]))
     return out
 
 
+def _block(text: str, label: str, key: str) -> list[dict[str, Any]]:
+    """The entries of every array labelled `label` or whose entries all carry
+    `key` (merge_reads classifies by the entries, whatever the label)."""
+    return [e for lab, arr in _arrays(text)
+            if lab == label or (arr and all(key in e for e in arr)) for e in arr]
+
+
+def reads_block(text: str) -> list[dict[str, Any]]:
+    """The report's reads: a ```json reads array, or any fenced array whose
+    entries all carry a verdict."""
+    return _block(text, "reads", "verdict")
+
+
 def vetoes_block(text: str) -> list[dict[str, Any]]:
-    """The report's ```json vetoes array (empty when absent or malformed)."""
-    out: list[dict[str, Any]] = []
-    for body in VETOES_BLOCK.findall(text):
-        try:
-            entries = json.loads(body)
-        except ValueError:
+    """The report's vetoes: a ```json vetoes array, or any fenced array whose
+    entries all carry a reason_class."""
+    return _block(text, "vetoes", "reason_class")
+
+
+def stale_web_only(reason: str, day: str) -> bool:
+    """A removal resting only on web facts whose every publication date is
+    before D-1 - the price already knew them. A defect, a market driver, a
+    retirement or a fact dated "dziś" / "wczoraj" / without an ISO date is
+    never stale here."""
+    if (DEFECT_MARK.search(reason) or MARKET_MARK.search(reason)
+            or RETIREMENT_MARK.search(reason)):
+        return False
+    tags = [t for t in WEB_TAG.findall(reason) if DATED.search(t)]
+    if not tags:
+        return False
+    try:
+        start = datetime.date.fromisoformat(day)
+        floor = (start - datetime.timedelta(days=1)).isoformat()
+    except ValueError:
+        return False
+    for tag in tags:
+        found = PUBL_ISO.search(tag)
+        if found is None or found.group(1) >= floor:
+            return False
+    return True
+
+
+def strict_removal_findings(
+    reads: Iterable[Mapping[str, Any]], vetoes: Iterable[Mapping[str, Any]],
+    day: str | None,
+) -> list[str]:
+    """The removal rules binding reports of days from STRICT_REMOVALS_DATE."""
+    if day is not None and day < STRICT_REMOVALS_DATE:
+        return []
+    out: list[str] = []
+    for r in reads:
+        if r.get("verdict") == "KEEP":
             continue
-        if isinstance(entries, list):
-            out += [e for e in entries if isinstance(e, dict)]
+        label = (f"{r.get('sofascore_event_id')} {r.get('market')} "
+                 f"{r.get('subject') or ''} {r.get('line')} {r.get('direction')}")
+        wide = [k for k in ("market", "subject", "direction") if r.get(k) is None]
+        if wide:
+            out.append(
+                f"USUNIĘCIE SZEROKIE: {label}: {r.get('verdict')} z pustym "
+                f"{', '.join(wide)} zdejmuje każdą nogę meczu - odczyt nazywa "
+                "swoją nogę (klucz z read setu; `subject` \"\" dla nogi bez strony)")
+        if day is not None and stale_web_only(str(r.get("reason") or ""), day):
+            out.append(
+                f"FAKT STARSZY NIŻ CENA: {label}: wszystkie fakty [WEB: …] "
+                "opublikowane przed D-1 - cena już je zna; usunięcie wymaga faktu "
+                "nowszego niż cena albo defektu artefaktu")
+    for v in vetoes:
+        if day is not None and stale_web_only(str(v.get("reason") or ""), day):
+            out.append(
+                f"FAKT STARSZY NIŻ CENA: weto {v.get('sofascore_event_id')} "
+                f"{v.get('market')}: fakty [WEB: …] sprzed D-1 - cena już je zna")
     return out
 
 
@@ -273,6 +346,7 @@ def findings(
                     "([WEB: domena, publ. <data>, fetched]) albo defekt artefaktu "
                     "(„DEFEKT: …”, nie odpoczynek / forma / h2h); czynnik rynku "
                     "(„RYNEK: …”) daje najwyżej WATCH w odczycie, nigdy weto")
+    out += strict_removal_findings(reads, vetoes_block(text) if readable else [], day)
     if not reads:
         return out
     if stability is None:

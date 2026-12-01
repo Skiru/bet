@@ -16,8 +16,10 @@ measured incident; the rule it left is in bold.
   whose match has started, whatever reads arrive later (shown in
   `locked_late_refusals`, never acted on). Early kickoffs lock unread legs
   (10-11: 22). **Render the PDF when the coupon is meant, and read a buffer of
-  the next matches** (`read_set.py --buffer N`) so a rebuild that reshuffles
-  the top 20 matches (30 before 2026-10-27) does not print unread legs (10-18: 101).
+  the next matches** (`read_set.py --buffer N`): from 2026-11-25 the set is
+  sticky (`READ_SET_STICKY_FROM_UTC`) - a member stays until its start, a
+  started member frees a place for the next match; before it every rebuild
+  reshuffled the top 20 (30 before 2026-10-27) and printed unread legs (10-18: 101).
 - **Positions shift after every rebuild.** Name a leg by `group_key` + market +
   line + direction, never by position, unless the request is against the
   build the operator is looking at.

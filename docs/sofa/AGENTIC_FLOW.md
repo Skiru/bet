@@ -59,6 +59,26 @@ D+1 05:00Z) (`sport_identity.day_window`).
   operatora), `sofa-analyst-sport` też (operator 2026-10-26: koszt).
   Analitycy piłki i tenisa oraz weryfikator — na modelu sesji (bez linii
   `model:`).
+- **Effort i limit tur przypięte** (audyt harnessu 2026-12-01): każdy
+  `sofa-*` ma `effort: medium` i `maxTurns` (~2x najdłuższego zmierzonego
+  przebiegu: analityk piłki 160, tenisa 120, sportów 60, weryfikator 220,
+  settler 140, runner 220, scout 100). Bez tego agent dziedziczył effort
+  sesji - weryfikator 9 z 35 razy biegł na `low`, runner zawsze. `maxTurns`
+  to bezpiecznik na pętlę, nie limit pracy (`tests/sofa/test_harness_budget.py`).
+- **Reguły usunięć od raportów z 2026-12-02** (`report_check.STRICT_REMOVALS_DATE`,
+  merge odrzuca raport): `USUNIĘCIE SZEROKIE` - WATCH / NO_BET z pustym
+  `market`, `subject` albo `direction` (zdejmował każdą nogę meczu);
+  `FAKT STARSZY NIŻ CENA` - usunięcie / weto oparte tylko na faktach
+  `[WEB: ...]` opublikowanych przed D-1; `KEEP ZBIORCZY` blokuje. Każdy blok
+  ```json jest sprawdzany tak, jak czyta go merge (wcześniej inna etykieta
+  omijała kontrolę). Hook łapie też `tee -a`, `cp` / `mv`, `sed -i`, zapis
+  przez zmienną. Pomiar 10-27..11-30: nogi zdjęte przez analityków dały
+  ROI +7.9% [+0.8, +15.7] (105 nóg) przy -4.7% zostawionych.
+- **CLAUDE.md skrócony do zasad** (82 KB -> 26 KB, 2026-12-01): pełne sekcje
+  reguł (artefakty, pewność, co drukuje, sporty, rozliczenie, wszystkie opcje
+  wejść) są dosłownie w
+  `.claude/skills/sofa-pipeline/references/coupon-rules.md`; sesja główna
+  czyta stamtąd sekcję przed zmianą lub pomiarem.
 - Definicje agentów i skille wczytują się na starcie sesji: poprawka wchodzi
   w **następnej** sesji — nie pisz, że „już działa”.
 

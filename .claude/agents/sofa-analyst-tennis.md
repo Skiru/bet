@@ -7,6 +7,8 @@ skills:
   - sofa-pipeline
   - sofa-analysis-core
   - tennis-analysis
+effort: medium
+maxTurns: 120
 ---
 
 ## Role
@@ -53,10 +55,12 @@ return that in one line.
    - a leg with `prior_analysis`: the match's earlier section first
      (`analyses.json`, core "Artifacts"), then only what changed - the delta
      pass;
-   - the match's **dossier** (the leg's `dossier` file: rankings, last 10
-     matches with set scores, rest, head-to-head, venue / local hour,
+   - the match's **dossier** (the leg's `dossier` file) through the fixed
+     `jq` set of `.claude/skills/sofa-analysis-core/references/dossier.md`
+     (incl. its `retirement` line) - never whole (60-158 KB): rankings, last
+     10 matches with set scores, rest, head-to-head, venue / local hour,
      surface, every metric's values per side, the ladder, the web checklist;
-     no format - that is `02_fixtures.json`);
+     no format - that is `02_fixtures.json`;
    - the match's legs from `11_coupon.json` (the lookup in
      `sofa-analysis-core`); which estimator priced each (`model_p` vs
      `forecast_p`); the observations per side (`03_samples.json`, the `jq` in

@@ -105,9 +105,9 @@ price: a note, never a `DEFEKT:`.
   roster-priced (`lineup_unrated_rule`) leg a WATCH, a NO_BET when confirmed
   on two domains. The map: `DEFEKT: dossier cs2.map_pool_90d, <map> n=0 ...`
   only for a map with n=0 for both sides or new to Active Duty; a thin pool
-  for one side, LAN / online and stage stakes are notes. Two legs that are one
-  bet (Bo3 `team_maps` OVER 0.5 and `maps_handicap` +1.5) are an exposure
-  line, never a removal.
+  for one side, LAN / online and stage stakes are notes. Bo3 `team_maps` OVER
+  0.5 and `maps_handicap` +1.5 are one event: since `SAME_EVENT_DEDUP`
+  (2026-11-08) only one prints - never a removal.
 
 ## Stability (every read; sofa-analysis-core "Verdicts", stability)
 

@@ -48,7 +48,7 @@ preview there is normal, never a reason to remove a leg - write
 | need | source | access | when |
 |---|---|---|---|
 | matches, surface, indoor, results ATP → ITF, **injury / retirement table** per player | tennisexplorer.com | OK - the best single source | daily |
-| order of play | the tournament's own site (OOP PDF); flashscore.com/tennis, tennis24.com (times) | OK / partly JS | evening before |
+| order of play | the tournament's own site (OOP PDF - `pdftotext -layout "<file>" - | grep -i -A6 '<surname>'`, never Read whole); flashscore.com/tennis, tennis24.com (times) | OK / partly JS | evening before |
 | WTA | wtatennis.com (tournaments, players; OOP is JS) | OK / JS | |
 | ATP news (heat rule, withdrawals) | atptour.com news via WebFetch (the site is CF to curl) | partly | |
 | other | tennislive.net, tennisstats.com, coretennis.net, ultimatetennisstatistics.com | OK (depth unchecked) | facts only, never their numbers (Sofascore + Superbet only) |

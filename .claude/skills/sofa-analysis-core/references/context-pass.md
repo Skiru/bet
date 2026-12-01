@@ -52,7 +52,7 @@ by a named mechanism.
 | a mood report, a narrative, a derby, "they need the points" (`MORALE` / `MOTIVATION` / `DERBY`) | at most `WATCH`, only through the leg's variable by a named mechanism (operator 2026-10-20); the literature measures ~0 here - name it, KEEP by default |
 | a tipster's pick, a preview's prediction | nothing - a lead to verify |
 | what the price / model already carries (home advantage, the named referee's rate - football cards / fouls since 2026-10-21, form, table, closeness) | nothing, unless the **input changed** (a new referee, a neutral venue, closed doors) |
-| rest, back-to-back | a note: rest is in no model (football / tennis show it in `schedule` / `context_flags`), the price probably holds it; a WATCH only through who rests, announced since the price |
+| rest, back-to-back | a note: rest is in no count model; football 1X2 / DC / DNB / score markets carry the schedule term from 2026-11-09 11:30Z (`epochs.SCHEDULE_TERM_MARKETS`, the leg's `schedule_term`) - never add it again (football / tennis show rest in `schedule` / `context_flags`), the price probably holds it; a WATCH only through who rests, announced since the price |
 | market-driver evidence from the dossier (`style.matchup`) | football only: at most `WATCH` as `RYNEK:` (core, "What a removal's reason must name") - not a web finding, written in **Styl gry i zestawienie** |
 | nothing relevant | KEEP, with "nic istotnego dla tych nóg" in the section |
 
@@ -90,6 +90,11 @@ shots"), never the mood alone.
   delta reads only the dossier's fresh fields (`lineups` asked_at, line
   moves) and says so in its **Kontekst (web).** line ("delta: pełny przegląd
   <czas>, nic nowego"). The new legs still each get their own verdict.
+- **A fetched PDF is never Read whole** (an order of play, a draw, a referee
+  list): WebFetch saves it under a `tool-results/*.pdf` path; read only the
+  lines you need - `pdftotext -layout "<file>" - | grep -n -i -B2 -A6
+  '<surname>'` (pdftotext is installed). A whole OOP PDF put 3.3 MB into one
+  tennis analyst's context in November, carried on every later turn.
 - Queries that cannot return a scoreline (the fact and its period, never the
   two names alone). Pages published before the start only; a leaked result
   is named and the claim marked `CANNOT VERIFY`.
@@ -147,10 +152,10 @@ prints:
 | `W SKRÓCIE` | a read section, a delta included, without `**W skrócie:**` | nie (hook) |
 | `ZESTAWIENIE` | a full football section with a count-market read lacks the **Styl gry i zestawienie** paragraph and its table | nie (hook) |
 | `PRZECIW BEZ ODCZYTU` | a table row `ZESTAWIENIE PRZECIW` with no read of that match carrying a `line` | nie (hook) |
-| `KEEP ZBIORCZY` | a KEEP with `market: null` - one read per family | nie (hook) |
+| `KEEP ZBIORCZY` | a KEEP with `market: null` - one read per family | nie (hook); **tak** for reports of days from 2026-12-02 |
 | `KEEP BEZ UZASADNIENIA` | a KEEP reason that is a bare count or under 40 characters | nie (hook) |
 | `ŹRÓDŁO` | a context removal without a source | nie (hook) |
-| `USUNIĘCIE BEZ FAKTU` | a WATCH / NO_BET without a dated WEB tag (`publ. ?` is not dated), a real `DEFEKT:`, (football WATCH) `RYNEK:` with a k/n or (tennis WATCH) `KRECZ:` - outside football `RYNEK:` counts as none, so does a `DEFEKT:` citing rest_days / games_7d / back-to-back / 2. noc / form / a streak (`seria` not followed by Bo<n> / best_of / map) / h2h / tabela / a rating | **tak** |
+| `USUNIĘCIE BEZ FAKTU` | a WATCH / NO_BET without a dated WEB tag (`publ. ?` is not dated), a real `DEFEKT:`, (football WATCH) `RYNEK:` with a k/n or (tennis WATCH) `KRECZ:` - outside football `RYNEK:` counts as none, so does a `DEFEKT:` citing rest_days / games_7d / back-to-back / 2. noc / form / a streak (`seria`, unless the `DEFEKT:` tail also names Bo<n> / best_of - `SERIES_FORMAT`) / h2h / tabela / a rating | **tak** |
 | `WETO BEZ FAKTU` | a veto without a dated WEB tag or a real `DEFEKT:` (`RYNEK:` / `KRECZ:` never) | **tak** |
 | `RYNEK TYLKO WATCH` | a NO_BET resting on `RYNEK:` | **tak** |
 | `RYNEK BEZ TAGU` | a `RYNEK:` WATCH without `context: "MARKET"` | **tak** |
@@ -159,9 +164,11 @@ prints:
 | `RYNEK BEZ DOSSIER` / `RYNEK BEZ WIERSZA` | no football dossier (schema >= 3) / no `style.matchup` row for that leg | **tak** |
 | `RYNEK PONIŻEJ PROGU` | neither threshold (a) nor (b) holds on the dossier row | **tak** |
 | `RYNEK INNE LICZBY` | the reason does not quote the dossier row's k/n | **tak** |
-| `KRECZ TYLKO WATCH` | a NO_BET / veto resting on `KRECZ:` | **tak** |
+| `KRECZ TYLKO WATCH` | a NO_BET resting on `KRECZ:` (a veto on it is `WETO BEZ FAKTU`) | **tak** |
 | `KRECZ BEZ TAGU` | a `KRECZ:` WATCH without `context: "RETIREMENT"` | **tak** |
 | `KRECZ BEZ DOSSIER` / `KRECZ NIEPOTWIERDZONY` | no tennis dossier / its `sides.<side>.retirement` does not show the retirement | **tak** |
+| `USUNIĘCIE SZEROKIE` | (reports of days from 2026-12-02, `report_check.STRICT_REMOVALS_DATE`) a WATCH / NO_BET with a null `market`, `subject` or `direction` - name the leg (`subject` "" for a leg without a side; a null `line` is allowed) | **tak** |
+| `FAKT STARSZY NIŻ CENA` | (reports of days from 2026-12-02) a removal / veto resting only on `[WEB: …]` facts all published before D-1 - the price knew them | **tak** |
 | `STABILNOŚĆ` / `STABILNOŚĆ BEZ POWODU` | a read without `stability` (STABILNA / CHWIEJNA / BRAK_PODSTAW) / without `stability_reason` | **tak** |
 
 "tak" = `merge_reads.py` refuses the whole report (exit 2, "nothing merged");

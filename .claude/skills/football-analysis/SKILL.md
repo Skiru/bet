@@ -12,7 +12,7 @@ question: *given these rows, does the sample describe tonight's match?*
 | reference | read it when |
 |---|---|
 | `references/data-inventory.md` | you need what is measured, from which Sofascore field, and what is absent |
-| `.claude/skills/sofa-analysis-core/references/market-drivers.md` | **before the first match, and per market family before its verdict**: the drivers you must check and write (mandatory, operator 2026-10-29) |
+| `.claude/skills/sofa-analysis-core/references/market-drivers.md` | **before the first match** (only the intro and §1 Football: `sed -n '1,/^## 2\. Tennis/p' <file>`), **and per market family before its verdict**: the drivers you must check and write (mandatory, operator 2026-10-29) |
 | `references/market-playbook.md` | you grade a specific market: base rates, kill cases, score markets, player props, builders |
 | `references/methodology.md` | you need the model behind a claim: counts, referee bias, game state, two-legged ties, congestion, shrinkage |
 | `references/event-protocol.md` | you write a match section (the Polish template) |

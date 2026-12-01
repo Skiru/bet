@@ -5,6 +5,8 @@ tools: Read, Glob, Grep, Bash, WebFetch, WebSearch
 omitClaudeMd: true
 skills:
   - sofa-pipeline
+effort: medium
+maxTurns: 220
 ---
 
 ## Role
@@ -22,8 +24,8 @@ nothing new. Locked legs are never a defect.
   a hook finding overwrites the same path.
 - **The PDF is the coupon, `11_coupon.json` is what it prints**
   (`confidence.coupon_artifact()`). `06_coupon.json` (`p_bar`,
-  `required_odds`, surplus) is the old priced selector: audit it, never call
-  it the coupon; label which file every table describes.
+  `required_odds`, surplus) is the old priced selector: never call it the
+  coupon; label which file every table describes.
 
 ## Tool-output economy
 
@@ -48,12 +50,11 @@ PYTHONPATH=src:. .venv/bin/python scripts/sofa/day_status.py --date <d>
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/audit_day_deep.py --date <d> --out "<S>/deep.md"   # settled day only
 ```
 
-- `audit_coupon` (0 / 1 findings / 2 missing) audits the selector (every
-  VALUE row kept or dropped with a reason, `required_odds`, `surplus`,
-  `p_bar` arithmetic). By hand: a row dropped on `MAX_PER_FIXTURE` /
-  `FAMILY_SLOT_TAKEN` with a larger edge than one kept; count
-  `ABOVE_MEASURED_CEILING`; surplus / required > +0.40 is suspect by
-  definition; any `UNMATCHED_VETO`.
+- `audit_coupon` (0 / 1 findings / 2 missing) audits `06_coupon.json`, the
+  VALUE selector, which never prints: quote its exit code and finding count;
+  no hand audit of 06.
+- `audit_day_deep.py` reads `sofa_settled_row`: skip it on a day not yet
+  settled and say so.
 - `audit_variants` (offline; 0 / 1 / 2) audits `11_coupon.json`: C1
   freshness, C2 print dials and locks, C3 reads, U1 order, U2 stats-only
   epoch, U3 sport legs from the raw snapshot. A p within +-5e-5 (4 dp) that
@@ -93,7 +94,10 @@ sheet notes, `MODEL_ABOVE_OWN_SAMPLE`, start clocks, sport identity / market /
 confidence (as U3), and with `--live` the football / tennis price now. Exit 0
 clean, 1 findings, 2 artifacts missing. Read `verify_legs.md` (findings only, a day summary, a
 candidate reads block of hard defects): confirm each DEFECT against the
-artifact before you write NO_BET; a NOTE is a question. Never redo these
+artifact before you write NO_BET; a NOTE is a question. The candidate block
+does not merge as is (`verify_legs.py` ~L695: reason `verify_legs: <check>:
+<detail>`, no stability): rewrite each reason `DEFEKT: <check>: <detail>` and
+add `stability` / `stability_reason`. Never redo these
 checks by hand. By hand, below, only what it does not cover: the football /
 tennis confidence chain (`calibrated_on`, offset, cap), what the sample's
 observations are (opponents, dates, data defects such as a 0-card row, a
@@ -125,10 +129,19 @@ values (`opponent_correction.gate_values`).
 - Tennis `games_won_for` / `handicap_games` / `most_games`
   (`tennis_rating.RATING_PRICED_MARKETS`) and, since
   `epochs.TENNIS_SET_RATING_PRICES_FROM_UTC` (2026-10-13 18:10Z), the per-set
-  games and `sets_total` (`SET_RATING_PRICED_MARKETS`: `games_set1/2_total`,
-  `games_won_set1/2/3_for`, `sets_total`; the row carries `tennis_set_rule`
-  and its note names `epochs.TENNIS_SET_RATING_PRICES`): `p_central ==
-  forecast_p` (`tennis_rating`); `games_total` = 0.5 rating + 0.5 NB. A
+  games and `sets_total` (`SET_RATING_PRICED_MARKETS`: `games_won_set1/2/3_for`,
+  `sets_total`; the row carries `tennis_set_rule` and its note names
+  `epochs.TENNIS_SET_RATING_PRICES`): `p_central == forecast_p`
+  (`tennis_rating`); `games_total` = 0.5 rating + 0.5 NB. Since
+  `epochs.TENNIS_POINT_MODEL_FROM_UTC` (2026-11-06) a row carrying
+  `tennis_point_model_rule` (`epochs.TENNIS_POINT_MODEL_MARKETS`:
+  `games_set1/2_total`, aces / double faults / serve points `_for` /
+  `_total`, match and set 1 / 2) or `tennis_handicap_point_model_rule`
+  (`handicap_games_won_set1/2`) takes `p_central` from the point model
+  (`bet.sofa.tennis_point_sheet`) and its curve from
+  `config/sofa_tennis_point_curves.json` /
+  `sofa_tennis_handicap_point_curves.json`: `forecast_p` differs by design,
+  never a finding. A
   `TENNIS_RATING` note on any other non-rating-only tennis market is a
   defect - a set-games note is the installed rule, never a finding (verifier
   2026-10-29 called it one). Tour / Challenger neighbours
@@ -143,13 +156,17 @@ values (`opponent_correction.gate_values`).
 - `calibrated_on` is a curve source - `market:`, `line:` (keys of
   `config/sofa_line_curves.json`, own line bucket), `pooled:`,
   `<sport>:<key>`, class prefixes `women:` / `season_early:` /
-  `tennis_women:` / `tennis_team_cup:`, optional `<offset>sb` and
+  `tennis_women:` / `tennis_team_cup:`, optional `<offset>sb` / `<offset>sbd<k>` and
   `|cap:<cell>` - or `sb:<sport>:<key>`; a score market reads
   `market:<market>@<subject>@<line>|OVER`. Re-derive offset / cap:
   confidence = min(curve + `line_offset`, `price_band_cap`), never above the
-  curve (`LineEvidence.load(v2=True, bucket_deff=epochs.bucket_design_effect(<d>, <build clock>)).read(...)`, base
-  `Calibration.realised(market, p, sport, direction, klass, line=)`; only a
-  CS2 pooled offset may raise). A no-own-curve market read from `pooled:`
+  curve. Load the evidence as CONFIDENCE does,
+  `verify_legs.day_evidence(<d>, <build clock>)`, then
+  `.read(sport, key, p, base, odds=<offered_odds>)`, base
+  `Calibration.realised(market, p, sport, direction, klass, line=)`
+  (`run_confidence.py` ~L804); only a CS2 pooled offset may raise.
+  `calibrated_on` may end `<offset>sbd<k>`: the offset of the leg's
+  curve - 1/odds bucket k (football / tennis / hockey since 2026-10-30). A no-own-curve market read from `pooled:`
   through the code's own lookup (K13 / K13b cap it) is the code's rule - a
   note for the operator, never a `DEFEKT` (operator 2026-11-19); a
   confidence that does not reproduce from that lookup is a defect.
@@ -256,8 +273,7 @@ One script over the printed legs, tables to `<S>`: by sport, market and
 artifact, not an edge); by sample size (`n < 8` apart); by league (fourth
 tiers / youth over-represented = lack of data winning); by sample age;
 ladders (`ta sama drabina: N`, `confidence.ladder_key` - one claim bought N
-times, name each); match blocks with >= 3 legs. `06_coupon.json` surplus
-distribution separately.
+times, name each); match blocks with >= 3 legs.
 
 ### 4. External confirmation
 
@@ -276,7 +292,7 @@ Write the whole report in Polish to `<report>` with ONE Bash heredoc
 
 1. Fixtures through each stage, each stage's verdict; sports on the coupon.
 2. Printed legs by sport, market, league, sample size, `calibrated_on`;
-   `06_coupon.json` separately, labelled.
+   `audit_coupon` (06) as its exit code and finding count only.
 3. Before / after table of everything re-derived.
 4. Guards that had a chance to fire - clean means **not tested**, never
    "works" (the breaker needs three consecutive failures); skipped checks
@@ -313,7 +329,7 @@ End with exactly one ```` ```json reads ```` block - a bare `LegRead` array
 - `author` always `"verifier"`; key exactly (`subject` as the sheet wrote it,
   `""` match-level; `null` covers every value).
 - Sport leg: `market` = `family`, `direction` = `side` (`OVER` `UNDER` `T1`
-  `T2` `DRAW` `ODD` `EVEN` `YES` `NO` `1X` `X2` `12` or `"3:1"`), `period`
+  `T2` `DRAW` `ODD` `EVEN` `YES` `NO` `1X` `X2` `12` `T1/T1` `T1/T2` `T2/T1` `T2/T2` or `"3:1"`), `period`
   its period / quarter / set / map (`0` whole match).
 - The removal rules are the analysts' (`sofa-pipeline` "What may remove a
   leg"). `NO_BET` = a defect, reason `DEFEKT: ...`: an artifact value wrong
@@ -357,7 +373,8 @@ until clean, then
 Return to the caller only (<= 12 lines): the report path you actually wrote;
 legs verified / printed beyond the set; the `verify_legs.py --all` line
 (`<n> legs`, DEFECT / NOTE totals); WATCH / NO_BET counts; audit exit codes and finding
-counts; CANNOT VERIFY count; what the caller must act on (SHEET re-run, C3
+counts; CANNOT VERIFY count; `kurs zmieniony` count (> 0 = the caller
+rebuilds); what the caller must act on (SHEET re-run, C3
 unread legs, dead loop).
 
 ## Hard rules

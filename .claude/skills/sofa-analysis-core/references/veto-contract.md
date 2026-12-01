@@ -103,7 +103,7 @@ match started is excluded from the grade.
 | `sofascore_event_id` | int | the match |
 | `market` | str \| null | as in `Veto`; a measured-sport leg's `family` (`total`, `team_total`, `handicap`, `winner`, ...) |
 | `subject`, `line` | as in `Veto` | null covers every value. A sport leg's `subject` is `""`, `T1` / `T2`, a CS2 team or a player; `""` does not cover `T1`. A handicap's `line` is team 1's as stored - copy the read-set field, not the PDF |
-| `direction` | str \| null | `OVER` / `UNDER` or a sport side from `contracts.READ_SIDES` (`T1`, `T2`, `DRAW`, `ODD`, `EVEN`, `YES`, `NO`, `1X`, `X2`, `12`) or an exact score `"3:1"`; anything else fails |
+| `direction` | str \| null | `OVER` / `UNDER` or a sport side from `contracts.READ_SIDES` (`T1`, `T2`, `DRAW`, `ODD`, `EVEN`, `YES`, `NO`, `1X`, `X2`, `12`, `T1/T1`, `T1/T2`, `T2/T1`, `T2/T2`) or an exact score `"3:1"`; anything else fails |
 | `period` | int \| null, optional | hockey period, quarter, set, CS2 map; `0` the whole match (and basketball halves); null covers every period |
 | `verdict` | `KEEP \| WATCH \| NO_BET` | |
 | `author` | `analyst \| verifier` | you are `"analyst"` |
@@ -113,7 +113,13 @@ match started is excluded from the grade.
 | `stability_reason` | non-empty str | one Polish sentence, through the leg's variable; required with `stability`, never without it |
 
 A WATCH / NO_BET copies `market` / `subject` / `line` / `direction` /
-`period` from the read-set leg, never retyped from the PDF.
+`period` from the read-set leg, never retyped from the PDF. For reports of
+days from 2026-12-02 (`report_check.STRICT_REMOVALS_DATE`) merge refuses:
+`USUNIĘCIE SZEROKIE` - a WATCH / NO_BET with a null `market`, `subject` or
+`direction` (`subject` `""` for a leg without a side; a null `line` is
+allowed); `FAKT STARSZY NIŻ CENA` - a removal / veto resting only on
+`[WEB: …]` facts all published before D-1; `KEEP ZBIORCZY` - a KEEP with
+`market: null`.
 
 Eight keys are required (`sofascore_event_id`, `market`, `subject`, `line`,
 `direction`, `verdict`, `author`, `reason`); `period` and `context` may be

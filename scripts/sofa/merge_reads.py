@@ -71,6 +71,7 @@ from bet.sofa.coupon_sports import sport_event_ids  # noqa: E402
 from bet.sofa.report_check import (  # noqa: E402
     MARKET_BLOCKING,
     RETIREMENT_BLOCKING,
+    STRICT_REMOVALS_DATE,
     checked_reads,
     load_dossiers,
     reads_block,
@@ -158,7 +159,14 @@ BLOCKING_FINDINGS = ("USUNIĘCIE BEZ FAKTU", "RYNEK TYLKO WATCH", "RYNEK BEZ TAG
                      "WETO BEZ FAKTU", *MARKET_BLOCKING, *RETIREMENT_BLOCKING,
                      # every read owes its leg's stability from
                      # epochs.STABILITY_LABEL_FROM_UTC (report_check.stability_required)
-                     "STABILNOŚĆ")
+                     "STABILNOŚĆ",
+                     # harness audit 2026-12-01 (report_check.STRICT_REMOVALS_DATE):
+                     # a removal names its leg and a fact newer than the price
+                     "USUNIĘCIE SZEROKIE", "FAKT STARSZY NIŻ CENA")
+# blocking only for reports of days from STRICT_REMOVALS_DATE (an older
+# day's report re-merged keeps its rules): a match-wide null KEEP marks every
+# leg of the match read, so C3 sees legs nobody read as read
+STRICT_BLOCKING = ("KEEP ZBIORCZY",)
 
 
 def merge(run: Path, reports: list[Path], author: str | None, dry_run: bool,
@@ -176,7 +184,8 @@ def merge(run: Path, reports: list[Path], author: str | None, dry_run: bool,
             set_legs)
         blocking = [f for f in report_findings(text, day, **report_kind(path.name),
                                                dossiers=dossiers)
-                    if f.startswith(BLOCKING_FINDINGS)]
+                    if f.startswith(BLOCKING_FINDINGS)
+                    or (day >= STRICT_REMOVALS_DATE and f.startswith(STRICT_BLOCKING))]
         if blocking:
             raise ReportError(
                 f"{path}: removals without a fact - nothing merged; relaunch the "

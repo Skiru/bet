@@ -114,8 +114,9 @@ statistics part is the bridge call above, with its own `exit` lines; 2 =
 2026-11-03) the log's `settleability: exit 0` wrote `config/sofa_settleability.<D>.json`
 (the NOT_SETTLEABLE list the day reads; a non-zero exit = the day reads the latest earlier
 list - say so; `day_status.py` `settleability` checks it).
-**Step 3 waits for `EXIT`** - a build on yesterday's evidence reshuffles the 20 best-value
-matches on the rebuild and leaves read legs unread.
+**Step 3 waits for `EXIT`** - a build on yesterday's evidence prices the day on stale offsets.
+The read set no longer reshuffles: a started member frees a place (sticky set,
+`READ_SET_STICKY_FROM_UTC` 2026-11-25); a member stays until its start.
 
 ## 1b. Loops
 
@@ -241,9 +242,11 @@ earlier today (by those commands) stays in `reads.json` and still removes its le
 
 ```bash
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <D> --dry-run
-PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <D>
+nohup env PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <D> > runs/sofa/<D>/rebuild_bg.log 2>&1 &
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/day_status.py --date <D> | grep -i icloud
 ```
+
+`rebuild_day.py` runs in the background (10-42 min, past a foreground Bash call's 10-min limit; `--dry-run` stays in the foreground): wait for its final line, `grep '^SOFA_SUMMARY: {"stage": "REBUILD"' runs/sofa/<D>/rebuild_bg.log`, checked with short calls spaced by other work (no `sleep`, no `tail -f`); its `verdict` OK / PARTIAL / FAILED is exit 0 / 1 / 2, the step lines stand above it; a line after it in the block runs only once it has ended.
 
 `/sofa-rebuild` owns the plan: follow its sections 0-3 - its hand-off to `/sofa-verify`
 is replaced by step 8 here (one verifier pass, not two). After every `rebuild_day.py` (step 7, step 8) the
@@ -276,15 +279,17 @@ PYTHONPATH=src:. .venv/bin/python scripts/sofa/merge_reads.py --date <D> --repor
 Rebuild - **only if the rule below says so** (otherwise skip this block and say so):
 
 ```bash
-PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <D>
+nohup env PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <D> > runs/sofa/<D>/rebuild_bg.log 2>&1 &
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/day_status.py --date <D> | grep -i icloud
 ```
+
+`rebuild_day.py` runs in the background (10-42 min, past a foreground Bash call's 10-min limit; `--dry-run` stays in the foreground): wait for its final line, `grep '^SOFA_SUMMARY: {"stage": "REBUILD"' runs/sofa/<D>/rebuild_bg.log`, checked with short calls spaced by other work (no `sleep`, no `tail -f`); its `verdict` OK / PARTIAL / FAILED is exit 0 / 1 / 2, the step lines stand above it; a line after it in the block runs only once it has ended.
 
 merge_reads: exit 0 merged, 1 merged with an `UNMATCHED_VETO`, 2 refused (nothing written; a
 removal without a fact too) = relaunch the verifier with the refusal line / findings and the next `_r<n>` path (at most 2 relaunches,
 then report it). **Rebuild when merge_reads wrote anything** (it did not print both
 `vetoes.json unchanged - not rewritten` and `reads.json unchanged - not rewritten`) **or the
-verifier listed a `kurs zmieniony` (changed price) note**; otherwise skip the rebuild and say
+verifier listed a `kurs zmieniony` (changed price) note** (or `grep -c 'kurs zmieniony' <report>` > 0); otherwise skip the rebuild and say
 so. Whatever you decided, run `day_status.py --date <D>`: a `coupon` BROKEN
 (STALE_CONFIDENCE / STALE_COUPON / PDF older than 11) is fixed only with
 `rebuild_day.py --date <D>` - never `run_confidence.py` or `build_coupon_pdf.py` by hand,

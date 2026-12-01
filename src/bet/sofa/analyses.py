@@ -55,8 +55,26 @@ NOT_A_MATCH = re.compile(
 _FENCE = re.compile(r"^[ \t]*```.*?(?:^[ \t]*```[^\n]*$|\Z)", re.M | re.S)
 WEB_TAG = re.compile(r"\[WEB:", re.I)
 CONTEXT_HEAD = re.compile(r"kontekst\s*\(web\)", re.I)
-# A delta section (a re-read citing the earlier one) is not a full pass.
+# A delta section (a re-read citing the earlier one) is not a full pass. It
+# cites "[wcześniej: ...]" in its opening (event-protocol: the line under
+# **W skrócie:**); a full pass may cite earlier findings the same way further
+# down, which before 2026-12-01 made it a "delta" - it then skipped the kill
+# facts / style checks and never reset the 6 h full-pass clock.
 DELTA_MARK = re.compile(r"\[wcze[sś]niej:", re.I)
+# the opening ends at the first bold section marker other than W skrócie
+_SECTION_MARKER = re.compile(r"^\s*\*\*(?!W skr[oó]cie)", re.M | re.I)
+
+
+def is_delta(body: str) -> bool:
+    """A section whose opening (heading to the first section marker after
+    **W skrócie:**) cites an earlier section."""
+    lines = body.split("\n", 1)
+    rest = lines[1] if len(lines) > 1 else ""
+    first_two = [ln for ln in rest.split("\n") if ln.strip()][:2]
+    if any(DELTA_MARK.search(ln) for ln in first_two):
+        return True  # also the 10-26 form "**Dossier.** [wcześniej: ...]"
+    cut = _SECTION_MARKER.search(rest)
+    return bool(DELTA_MARK.search(rest[: cut.start()] if cut else rest[:1500]))
 # A section kept whole up to this size; a longer one is cut (a report that
 # pasted an artifact into a match section).
 MAX_SECTION_CHARS = 30_000
@@ -189,7 +207,7 @@ def split_sections(text: str, matches: Mapping[int, str] | None = None
             "markdown": body,
             "web_tags": len(WEB_TAG.findall(body)),
             "context_pass": bool(CONTEXT_HEAD.search(body)),
-            "delta": bool(DELTA_MARK.search(body)),
+            "delta": is_delta(body),
             "_end": end,
         })
     for s in out:

@@ -30,7 +30,7 @@ The caller names one file: `runs/sofa/<d>/read_set/read_set_<sport>[_<i>].json`
 | `superbet_market`, `superbet_selection` | Superbet's words - name the leg with them |
 | `confidence`, `offered_odds`, `price_gap` | pewność, the price, the over-price flag |
 | `position`, `locked` | coupon position (a builder leg has none); `locked` = printed before its start, stays whatever you say |
-| `in_set` | `required` (C3 needs your read) or `buffer` (the next matches; read them the same way); a chat slip's file (`read_set_slip_<sport>.json`, the `/kupon` loop) holds `slip` (on the slip) or `slip_reserve` (its replacements) - read them the same way |
+| `in_set` | `required` (C3 needs your read) or `buffer` (the next matches; read them the same way); a chat slip's file (`read_set_slip_<sport>.json`, the `/kupon` loop) holds `slip` (on the slip) or `slip_reserve` (its replacements) - read them the same way; `stat_section` (`read_set_stat/`, with `stat_family`, `p_minus_price`) is not in `11_coupon.json` - its row is in `stat_section.json` |
 | `model_p`, `forecast_p`, `calibrated_on`, `sample_size`, `sample_hit_rate`, `sample_oldest_days`, `sample_newest_days`, `context_flags`, `superbet_event_id`, `source_date` | the leg's numbers - use them before any lookup (a field is absent when null) |
 | `slip_price` | a chat slip's leg only: `coupon_odds`, the price `/kupon` re-asked just now (`odds`), `fresh` (`OK` = re-asked, `GONE`, `NOT_ASKED` = the coupon's price stands) and its `age_min` - with `OK` never write "the slip does not check the price"; with `NOT_ASKED` say "sprawdź kurs na ekranie" |
 | `dossier` | the match's fact sheet path (below, first artifact) |
@@ -42,14 +42,19 @@ the file or `11_coupon.json` is missing, stop and say so. A `locked` leg:
 read it only if it is in the file, and say your read cannot remove it.
 
 Anything else on the leg (`market_p`, `overround`, `one_sided_market`, ...) is
-on the coupon leg, not in the read-set file. Pull one match's legs:
+on the coupon leg, not in the read-set file. Pull one read-set leg's market
+(`<market>` = the leg's `market`; a sport leg's family), the fields you use only:
 
 ```bash
-.venv/bin/python -c "import json,sys; d=json.load(open(sys.argv[1]))
+.venv/bin/python -c "import json,sys; d=json.load(open(sys.argv[1])); e,m=sys.argv[2:4]
+K=('market','subject','line','direction','period','confidence','offered_odds','x','market_p','overround','one_sided_market','line_offset','price_band_cap','price_gap','floor_rule')
 for s in d['singles']+d['removed_by_reads']:
-  if str(s['sofascore_event_id'])==sys.argv[2]: print(json.dumps({k:v for k,v in s.items() if k not in ('sample_observations','reads')},ensure_ascii=False))
-" runs/sofa/<d>/11_coupon.json <sofascore_event_id>
+  if str(s['sofascore_event_id'])==e and m in (s['market'],s.get('family')):
+    r={k:s[k] for k in K if s.get(k) is not None}; r['peer_preferred']=(s.get('peer') or {}).get('preferred'); print(json.dumps(r,ensure_ascii=False))
+" runs/sofa/<d>/11_coupon.json <sofascore_event_id> <market>
 ```
+
+`unfitted_constants`: see the row, never dropped from the report.
 
 A builder leg sits in `builders[].legs` (market, subject, line, direction,
 confidence, odds only); its match is the builder's.
@@ -343,7 +348,7 @@ entry of the day).
    5. ` ```json vetoes ` (football / tennis; `[]` is normal), then
       ` ```json reads ` - bare arrays, labelled exactly so.
 3. Validate, in this order (read-only; no pipe that hides the exit code):
-   1. `PYTHONPATH=src:. .venv/bin/python scripts/sofa/check_analyst_report.py --report <path>`
+   1. `PYTHONPATH=src:. .venv/bin/python scripts/sofa/check_analyst_report.py --report <path> --read-set <your read-set file>`
       - exit 1 = rewrite what it lists (findings: `references/context-pass.md`,
       "The check"; the PostToolUse hook sends the same list);
    2. `PYTHONPATH=src:. .venv/bin/python scripts/sofa/merge_reads.py --date <d> --report <path> --author analyst --read-set <your read-set file> --dry-run > "${TMPDIR:-/tmp}/<report basename>.mr.txt" 2>&1; echo exit=$?`
@@ -354,6 +359,8 @@ entry of the day).
       on a refusal. Exit 1 = `UNMATCHED_VETO` / `UNMATCHED_READ` /
       `LEG_WITHOUT_READ` (a key that hits no row / a leg you missed), exit 2
       = a block does not validate: fix the report and re-run both.
+      `LEG_WITHOUT_READ` for legs of a match you dropped as started, or legs
+      you did not reach, is expected - list them in the summary, write no read.
 4. Return to the caller at most 12 lines: the path, legs read, KEEP / WATCH /
    NO_BET counts, the veto count, anything the caller must act on (a match
    moved, a defect in an artifact, legs you did not reach).

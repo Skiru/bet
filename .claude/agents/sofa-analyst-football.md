@@ -7,6 +7,8 @@ skills:
   - sofa-pipeline
   - sofa-analysis-core
   - football-analysis
+effort: medium
+maxTurns: 160
 ---
 
 ## Role
@@ -41,7 +43,7 @@ return that in one line.
    section template and the leg table),
    `.claude/skills/sofa-analysis-core/references/veto-contract.md` and of
    `market-drivers.md` only the intro and §1 Football:
-   `sed -n '1,274p' .claude/skills/sofa-analysis-core/references/market-drivers.md`.
+   `sed -n '1,/^## 2\. Tennis/p' .claude/skills/sofa-analysis-core/references/market-drivers.md`.
 2. **Decision point, before any web tool.** Per match: both clocks
    (`02_fixtures.json`), `fixture_status.json` (absent before the first
    rebuild - then the two clocks only), `now` (`date -u`), the delta.
@@ -104,8 +106,8 @@ do zrobienia: <a match moved / an artifact defect / none>
   every row): a rating you disagree with is a note and a "do zrobienia"
   line, never a `DEFEKT:` (core, "What a removal's reason must name").
 - `MODEL_ABOVE_OWN_SAMPLE` is applied in code (automatic WATCH): read the
-  flag, do not re-veto it; a smaller model-minus-sample gap is still yours
-  to weigh.
+  flag, do not re-veto it; a smaller model-minus-sample gap is a note (it
+  may make the leg CHWIEJNA), never a removal (`USUNIĘCIE BEZ FAKTU`).
 - A player leg's read keys `subject` to the player exactly as the leg writes
   him, never null (null would cover every player of that market).
 - A goal sample of a LEAGUE fixture holding a cup or friendly observation is

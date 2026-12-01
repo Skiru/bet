@@ -6,6 +6,8 @@ skills:
   - sofa-pipeline
 omitClaudeMd: true
 model: sonnet
+effort: medium
+maxTurns: 140
 ---
 
 ## Role

@@ -52,15 +52,17 @@ to read it) - as whole-match requests (every market), then re-assemble:
 
 ```bash
 .venv/bin/python scripts/sofa/ensure_bridge.py
-PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <date>
+nohup env PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <date> > runs/sofa/<date>/rebuild_bg.log 2>&1 &
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/window_reads.py --date <date> --start-from <od> --start-to <do>
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/build_coupon.py --date <date>
 ```
 
+`rebuild_day.py` runs in the background (10-42 min, past a foreground Bash call's 10-min limit; `--dry-run` stays in the foreground): wait for its final line, `grep '^SOFA_SUMMARY: {"stage": "REBUILD"' runs/sofa/<date>/rebuild_bg.log`, checked with short calls spaced by other work (no `sleep`, no `tail -f`); its `verdict` OK / PARTIAL / FAILED is exit 0 / 1 / 2, the step lines stand above it; a line after it in the block runs only once it has ended.
+
 `window_reads.py` lists the matches it chose (exit 1 = no match left in the window: say
-so and stop). Then step 2 with `--unread --buffer 0 --split 5` (legs read earlier today
-are not read again; the window's matches are now part of C3, beside whatever the fresh
-prices moved into the day's 20; parts of 5 matches read in parallel - a part of 86 legs
+so and stop). Then step 2 on the window's matches only (the ids of its `sofa:<id>` lines):
+`read_set.py --date <date> --unread --event-ids <id,id,...> --split 5` (legs read earlier
+today are not read again; parts of 5 matches read in parallel - a part of 86 legs
 took 8.6 min on 10-27, and the window's first kickoffs do not wait) and steps 3-6 as usual; the final
 rebuild re-renders the PDF / HTML and the iCloud copy. Report the window's matches by
 name with their read verdicts.
@@ -82,9 +84,8 @@ Files land in `runs/sofa/<date>/read_set_stat/` (never the coupon's `read_set/`)
 football analysts those paths and the report names
 `runs/sofa/<date>/<date>_analiza_sekcja[_<i>].md`. Merge with `merge_reads.py` as usual
 (a read of a leg off the coupon is display only; a WATCH / NO_BET on a leg that is on the
-coupon removes it by the coupon's own rule), then re-render the page:
-`PYTHONPATH=src:. .venv/bin/python scripts/sofa/build_coupon_html.py --date <date>`; then
-`rebuild_day.py --date <date>` anyway - a merge rewrites `reads.json`, and `day_status.py`
+coupon removes it by the coupon's own rule), then `rebuild_day.py --date <date>` (in the
+background, as in step 4; its PDF step re-renders the page) - a merge rewrites `reads.json`, and `day_status.py`
 reads `08_confidence.json` older than it as `coupon` BROKEN (STALE_CONFIDENCE) even when no
 coupon leg was read (2026-11-30). Skip step 5's C3 loop. Report: legs, matches,
 every WATCH / NO_BET, and say the section's measured price: about -3% before the 12% tax,
@@ -144,8 +145,10 @@ Merge the **returned** paths; one call may take several `--report`, never two ca
 ```bash
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/merge_reads.py --date <date> --author analyst --report <returned path> [--report <returned path> ...]
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <date> --dry-run
-PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <date>
+nohup env PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <date> > runs/sofa/<date>/rebuild_bg.log 2>&1 &
 ```
+
+`rebuild_day.py` runs in the background (10-42 min, past a foreground Bash call's 10-min limit; `--dry-run` stays in the foreground): wait for its final line, `grep '^SOFA_SUMMARY: {"stage": "REBUILD"' runs/sofa/<date>/rebuild_bg.log`, checked with short calls spaced by other work (no `sleep`, no `tail -f`); its `verdict` OK / PARTIAL / FAILED is exit 0 / 1 / 2, the step lines stand above it; a line after it in the block runs only once it has ended.
 
 - `merge_reads.py` also stamps each read (`read_at_utc`) and files each report's match
   sections in `analyses.json` (the HTML / PDF show them at the legs); `NO_SECTIONS: <file>`

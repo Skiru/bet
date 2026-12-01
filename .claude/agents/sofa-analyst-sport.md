@@ -8,6 +8,8 @@ skills:
   - sofa-pipeline
   - sofa-analysis-core
   - sport-analysis
+effort: medium
+maxTurns: 60
 ---
 
 ## Role

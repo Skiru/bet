@@ -73,8 +73,10 @@ historical prices - correct, report it.
 ## 2. Rebuild
 
 ```bash
-PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <date>
+nohup env PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <date> > runs/sofa/<date>/rebuild_bg.log 2>&1 &
 ```
+
+`rebuild_day.py` runs in the background (10-42 min, past a foreground Bash call's 10-min limit; `--dry-run` stays in the foreground): wait for its final line, `grep '^SOFA_SUMMARY: {"stage": "REBUILD"' runs/sofa/<date>/rebuild_bg.log`, checked with short calls spaced by other work (no `sleep`, no `tail -f`); its `verdict` OK / PARTIAL / FAILED is exit 0 / 1 / 2, the step lines stand above it; a line after it in the block runs only once it has ended.
 
 One line per step (post them as they come); full output in
 `runs/sofa/<date>/rebuild_<ts>.log` (read it with `grep` / `tail`), a final `SOFA_SUMMARY`
@@ -106,8 +108,9 @@ Never run `refresh_line_evidence.py`, `prepare_refit.py` or a `fit_*` in a rebui
 
 ## 3. Audits and reads
 
-`audit_variants` (C1-C3, U1-U3) and `audit_coupon` must be clean. A C3 finding (a moved
-position put an unread leg into the read set) goes to `/sofa-analyze`'s C3 loop
+`audit_variants` (C1-C3, U1-U3) and `audit_coupon` must be clean. A C3 finding (a started
+member freed a place for an unread match - sticky set, `READ_SET_STICKY_FROM_UTC` 2026-11-25:
+a member stays until its start) goes to `/sofa-analyze`'s C3 loop
 (`ensure_bridge.py`, then `read_set.py --date <date> --unread --split 6`), not its whole pass.
 From 2026-11-02 (`epochs.READS_ON_REQUEST_FROM_UTC`, reads on request) unread read-set legs
 are a C3 `notes (not defects)` line - report it; only a printed leg carrying WATCH / NO_BET

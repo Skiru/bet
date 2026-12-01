@@ -58,12 +58,12 @@ h2h / lineups and writes dossiers - not read-only) and
 --read-set-dir runs/sofa/<date>/read_set_slip --md-out runs/sofa/<date>/slips/<HHMM>.md
 --json-out runs/sofa/<date>/slips/<HHMM>.json`
 (`<HHMM>` = now, local, each round - always, so a staked slip can be traced
-and graded the next day: `slip_experiment.py settle --out-dir runs/sofa/<date>/slips`)
+and graded the next day: `slip_experiment.py settle --date <date> --out-dir runs/sofa/<date>/slips`)
 (add `--new-matches` when the operator asks for other matches than the day's earlier
 slips; the "Ekspozycja" section - legs already in an earlier slip of the day - is
 relayed as it stands)
 (every market in one pass, each leg on its own statistics and reads - the
-families on the plus removed by the operator 2026-10-31; 2 legs and no
+families on the plus removed by the operator 2026-10-31; no leg cap and no
 builders unless the operator asked, see Arguments), the
 analysts' reports at `runs/sofa/<date>/<date>_analiza_<sport>_kupon_<hhmm>_<round>.md`
 (`<hhmm>` = the request's local time, fixed for all its rounds) and `merge_reads.py --slip --author analyst ...
@@ -80,7 +80,7 @@ step.
 - No slip at all: relay the script's first line (with the reachable price) and
   offer a lower target or a wider window - never fill with legs outside the
   window.
-- Target out of reach of the leg limit ("Na ~X trzeba N nóg - każda kolejna
+- Only with `--max-legs N`: target out of reach of the cap ("Na ~X trzeba N nóg - każda kolejna
   noga to ok. −4% więcej; z 2 nogami najbliżej ~Y"): relay that line first,
   the closest slip as built (marked "Cel ~X NIE osiągnięty"), and offer a
   lower target or `N nogi` - never add a leg the operator did not ask for.

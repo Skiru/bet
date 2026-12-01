@@ -25,9 +25,11 @@ typo is a validation error). The day is **UTC**; datetimes are UTC ISO with
 | `08_confidence.json` / `.md` | CONFIDENCE | football / tennis legs + builders - input of 11 |
 | `sport_fixtures.json` | SPORT_IDENTITY | pinned Sofascore ids of the sports' events |
 | `08_confidence_sports.json` | SPORT_CONFIDENCE | hockey / basketball / volleyball / CS2 legs |
-| `08_refusals.json`, `08_refusals_sports.json` | CONFIDENCE / SPORT_CONFIDENCE (`bet.sofa.priced_view`) | every priced row with its refusal reason - the KUPON html tab of all priced rows, display only |
+| `08_refusals.json`, `08_refusals_sports.json` | CONFIDENCE / SPORT_CONFIDENCE (`bet.sofa.priced_view`) | every priced row with its refusal reason - the KUPON html's folded "wszystkie wyceny tego meczu" per match, display only |
 | `11_coupon.json` / `.md` | COUPON_ASSEMBLY | **the coupon** |
-| `KUPON_<d>.pdf`, `KUPON_<d>.html` | PDF | **the product**; the HTML is a filterable view of the same legs |
+| `KUPON_<d>.pdf`, `KUPON_<d>.html` | PDF | **the product**; the HTML is a filterable view of the same legs - one page, one collapsible block per match, no tabs (from 2026-11-30) |
+| `stat_section.json` | COUPON_ASSEMBLY (`bet.sofa.stat_section`, from 2026-11-30) | the "Rynki statystyczne" record (football cards / corners / shots / fouls rows), append-only per key; shown inside each match's block - display only, not the coupon |
+| `read_set_stat/read_set_<sport>_<i>.json`, `<d>_analiza_sekcja[_<i>].md` | `read_set.py --stat-section` / analysts | the statistics section's read set and its reports (`/sofa-analyze sekcja`) |
 | `12_printed.json`, `printed/<ts>.json` | PDF | the print record |
 | `vetoes.json`, `reads.json`, `read_requests.json` | analysts / verifier / operator | the channels (SKILL.md) |
 | `analyses.json` | `merge_reads.py` (`bet.sofa.analyses`) | the analysts' and the verifier's match sections by match, newest first - display / `prior_analysis` |
@@ -301,7 +303,7 @@ A JSON list; each entry has `requested_by`, `at_utc` and either
 `direction` (nullable; `null` = all), `reason_class` (`SAMPLE_UNINFORMATIVE |
 CONTEXT | PRICE | OTHER`), `reason` (Polish, the operator reads it),
 `context` (with `CONTEXT` only: `MOTIVATION | ROTATION | ABSENCES | DERBY |
-SCHEDULE | CONDITIONS`). Read by COUPON, CONFIDENCE and COUPON_ASSEMBLY.
+SCHEDULE | CONDITIONS | MORALE`). Read by COUPON, CONFIDENCE and COUPON_ASSEMBLY.
 Every vetoed row is still settled and graded (`audit_settlement` 7e,
 `audit_vetoes.py`).
 
@@ -312,7 +314,9 @@ Every vetoed row is still settled and graded (`audit_settlement` 7e,
 `author` (`analyst | verifier`), `reason` (non-empty, Polish), `context`
 (optional, the veto tags). Sport leg: `market` = family, `direction` = side
 (`contracts.READ_SIDES`: OVER, UNDER, T1, T2, DRAW, ODD, EVEN, YES, NO, 1X,
-X2, 12, or an exact score "3:1"), `period` = period / quarter / set / CS2 map.
+X2, 12, T1/T1, T1/T2, T2/T1, T2/T2, or an exact score "3:1"), `period` = period /
+quarter / set / CS2 map. `stability` (`STABILNA | CHWIEJNA | BRAK_PODSTAW`) and
+`stability_reason` (required together; every read merged from 2026-11-16 17:00Z).
 One bad entry fails the file and every stage reading it - merge only through
 `merge_reads.py`. Append-only; WATCH / NO_BET win over KEEP whoever wrote
 them. The covering reads are written on the leg as `reads: [{verdict, author,

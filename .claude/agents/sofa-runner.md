@@ -5,6 +5,8 @@ tools: Bash, Read, Glob, Grep, Task, Agent
 skills:
   - sofa-pipeline
 omitClaudeMd: true
+effort: medium
+maxTurns: 220
 ---
 
 ## Role

@@ -38,9 +38,11 @@ CONTRACTS = sorted(
     if "legacy" not in p.parts
 )
 
-# What a retired product is called anywhere in a contract.
+# What a retired product is called anywhere in a contract. The product names
+# WARIANT / WSZYSTKIE are matched in capitals only: the KUPON html's own label
+# "Rozwiń / Zwiń wszystkie" is Polish UI text, not the retired product.
 RETIRED = re.compile(
-    r"WARIANT|WSZYSTKIE|_wariant|--profile wariant|sport[ -]coupons?\b"
+    r"(?-i:WARIANT|WSZYSTKIE)|_wariant|--profile wariant|sport[ -]coupons?\b"
     r"|KUPON_<d(?:ate)?>_(?:CS2|HOKEJ|KOSZYKOWKA|SIATKOWKA)"
     r"|run_sport_coupon|run_multi_coupon|settle_multi_coupon|settle_sport_coupon"
     r"|multi_coupon|sofa-sport-runner",

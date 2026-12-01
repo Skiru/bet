@@ -258,7 +258,9 @@ finding marked "blokuje merge: tak" in
 `.claude/skills/sofa-analysis-core/references/context-pass.md` ("The check"):
 USUNIĘCIE BEZ FAKTU, RYNEK TYLKO WATCH, RYNEK BEZ TAGU, WETO BEZ FAKTU;
 KRECZ TYLKO WATCH / BEZ TAGU / BEZ DOSSIER / NIEPOTWIERDZONY; STABILNOŚĆ (a
-read without `stability` / `stability_reason`); and on
+read without `stability` / `stability_reason`); from reports of 2026-12-02
+USUNIĘCIE SZEROKIE (a removal with a null market / subject / direction), FAKT
+STARSZY NIŻ CENA (only web facts published before D-1), KEEP ZBIORCZY; and on
 a `RYNEK:` WATCH its leg's dossier row does not carry (RYNEK ZAKAZANY - h2h /
 form / rating after the mark; RYNEK BEZ LINII; RYNEK BEZ DOSSIER - no schema
 >= 3 dossier; RYNEK BEZ WIERSZA; RYNEK PONIŻEJ PROGU - threshold (a) / (b)

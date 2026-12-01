@@ -13,8 +13,9 @@ jq '.schema, .header, .sides.home.summary, .sides.away.summary, .table.positions
 jq -c '.lineups | {status, confirmed, asked_at_utc, player_legs, h: .home.missing_players, a: .away.missing_players, hr: .home.regulars_not_in_xi, ar: .away.regulars_not_in_xi}' <dossier>
 jq -c '.samples.gaps' <dossier>
 jq -c '.head_to_head_source, (.head_to_head[]? | {date, score, metrics})' <dossier>
-# football - the style block (match-up, league rate):
-jq '{h:.style?.home.means,a:.style?.away.means,hp:.style?.home.corners_by_own_possession,ap:.style?.away.corners_by_own_possession,lg:.style?.league,m:[.style?.matchup[]?|{leg,confidence,implied,s:[.sides[]|{team,own,opponent_conceded,games}],league}]}' <dossier>
+# football - the style block (match-up rows of your read-set legs' markets only, league rate;
+# market/subject/line/direction/price_gap/joint name the row and its RYNEK threshold):
+jq --arg mk '<market,market,...>' '{h:.style?.home.means,a:.style?.away.means,hp:.style?.home.corners_by_own_possession,ap:.style?.away.corners_by_own_possession,lg:.style?.league,m:[.style?.matchup[]?|select(.market as $x|$mk|split(",")|index($x))|{leg,market,subject,line,direction,price_gap,joint,confidence,implied,s:[.sides[]|{team,own,opponent_conceded,games}],league}]}' <dossier>
 jq -c '.style.home.games[]?' <dossier>             # one game a line, when a driver needs it
 jq -c '.sides.home.last_games[]' <dossier>         # one game a line
 jq -c '.market.rows[]? | select(.first != .last)' <dossier>   # moved lines - sports only

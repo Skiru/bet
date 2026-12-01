@@ -183,7 +183,7 @@ league / h2h / referee cells.
 bridge (h2h, lineups) and writes dossiers. Run `.venv/bin/python
 scripts/sofa/ensure_bridge.py` first, and always pass `--json-out
 runs/sofa/<d>/slips/<HHMM>.json` (the slips as data, graded the next day by
-`slip_experiment.py settle --out-dir runs/sofa/<d>/slips`) and `--md-out
+`slip_experiment.py settle --date <d> --out-dir runs/sofa/<d>/slips`) and `--md-out
 runs/sofa/<d>/slips/<HHMM>.md` (`mkdir -p runs/sofa/<d>/slips`) so a staked
 slip can be traced.
 
@@ -210,6 +210,7 @@ second slip of the day never collides with the first); `<HHMM>` of `--md-out`
    mkdir -p runs/sofa/<d>/slips
    PYTHONPATH=src:. .venv/bin/python scripts/sofa/build_slip.py --date <d> --target <X> \
        [--start-from HH:MM --start-to HH:MM] [--slips N] [--max-legs N] [--builders] \
+       [--safest] [--no-shaky] [--new-matches] [--allow-no-sample] \
        --read-set-dir runs/sofa/<d>/read_set_slip --md-out runs/sofa/<d>/slips/<HHMM>.md \
        --json-out runs/sofa/<d>/slips/<HHMM>.json
    ```
