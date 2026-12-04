@@ -1366,7 +1366,15 @@ with dev-only weights (EV = blended p x odds > 1, one leg per match, odds 1.50-2
 matches +9.9% [+0.7, +18.9] before tax, -3.3% after; dev in-sample +5.2%; reverse (hold-out weights on
 dev) -0.3% - mixed. Paper test `T-STAT-BLEND-FORWARD` from 12-05 (1000 matches, futility at 500,
 frozen `forward_blend.py`). Tax is paid once a slip: a 2-/3-leg AKO clears it if the per-leg ROI
-before tax is >= +6.6% / +4.4%. Nothing changed; `docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/README.md`.
+before tax is >= +6.6% / +4.4%. Cheap checks (README section 8): weekly walk-forward -3.6% [-7.9, +0.5]
+(-7.4% before 11-11, +8.5% from 11-11; edge appears in November in table and non-table markets alike,
+cause unknown); goals placebo b ~0, rule -14..-36%; same-day legs independent (ratio 1.02), AKO realises
+0.88(1+e)^n - 1 both ways. The coupon's confidence keeps 10-25% of p_central's log-loss gain over the price
+in stat families (fouls 0.41 vs 3.52 per 1000 rows, shots 0.41 vs 2.29, corners 0.03 vs 0.32; goal kicks
+~90%); conservative at >= 0.70 (hit - conf +1..+4 pp) - a ranking loss, not a safety defect; candidate
+measurement: per-family weight instead of the fixed price-gap offset (replay + go). Grading vs Superbet
+never verified except cards; goal kicks / throw-ins favour UNDER by 4-7.5 pp (possible counting difference);
+the rule without them holds (+12.1% hold-out). Nothing changed; `docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/README.md`.
 
 ## (e) Open questions, not modelled yet, before the next refit
 

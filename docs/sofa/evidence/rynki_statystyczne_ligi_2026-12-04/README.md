@@ -217,6 +217,81 @@ prawdziwym +5% około 37%, przy +10% około 90%. Ocena:
 `PYTHONPATH=src:. .venv/bin/python docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/forward_blend.py --from 2026-12-05 --first-matches 1000`
 (odtwarza obie tabele co do liczby). Test papierowy: nic nie drukuje, analitycy nic nie czytają.
 
+## 8. Tanie sprawdzenia (2026-12-04, wieczór)
+
+Operator: „przeprowadź te najtańsze”. Skrypty: `skrypty/c1.py` (8a–8d), `c2.py` (8b), `c3_conf.py` (8e).
+Wszystko tylko odczyt, bez sieci.
+
+**8a. Test krok po kroku (wagi rodzin dopasowywane co poniedziałek na wszystkich wcześniejszych
+tygodniach), 10-05..12-03, jedna noga na mecz:**
+
+| okres | mecze | trafienie | 1/kurs | ROI przed podatkiem | po podatku |
+|---|---|---|---|---|---|
+| cały okres | 1 909 | 0,528 | 0,541 | **−3,6% [−7,9; +0,5]** | −15,1% |
+| przed 11-11 | 1 451 | 0,508 | 0,540 | −7,4% [−12,4; −2,6] | −18,5% |
+| od 11-11 | 458 | 0,592 | 0,544 | +8,5% [+0,4; +17,0] | −4,5% |
+
+Tygodnie: 10-05 −11,2%, 10-12 −3,5%, 10-19 −11,6%, 10-26 −12,5%, 11-02 +2,3%, 11-09 +27,5%,
+11-16 +5,9%, 11-23 +7,7%, 11-30 +5,2%. **Przewaga pojawia się dopiero w listopadzie**; w
+październiku ta sama metoda traciła. Wynik 9,9% z sekcji 7 zawdzięcza dużo temu, że hold-out
+wypadł w dobrym okresie. Kontrola: ten skrypt na podziale z sekcji 7 daje 435 meczów +8,7%
+(wagi liczone z nieco innego zbioru linii) — wynik jest czuły na drobne zmiany wag.
+
+**8b. Czy to zmiana z 11-07 (tabela sezonu w SHEET dla 35 rynków — faule, wybicia, spalone,
+wrzuty, odbiory)?** Nie tylko: waga naszego p rośnie też poza tymi rynkami (mało grane rodziny
+poza tabelą 0,02 → 0,29; kartki / strzały / rożne poza tabelą 0,18 → 0,25), a typy poza tabelą
+przeszły z −10,4% na +7,2%. Przyczyna nieustalona. Hipoteza (niezmierzona): w październiku
+próbki drużyn (10 ostatnich meczów) zawierały jeszcze poprzedni sezon.
+
+**8c. Kontrola na golach.** Ta sama metoda na rynkach goli: waga naszego p ≈ 0 (od −0,12 do +0,16),
+reguła −14% … −36%. Metoda nie produkuje zysku tam, gdzie Superbet jest ostry — przewaga w
+statystykach nie jest artefaktem metody.
+
+**8d. AKO na prawdziwych typach.** Nogi z tego samego dnia są niezależne (rozrzut dziennych sum
+reszt / oczekiwany przy niezależności = 1,02; ta sama liga tego samego dnia 1,04). Losowe AKO z typów
+krok po kroku: AKO-2 −18,6% [−25,5; −12,0], AKO-3 −22,3% po podatku — zgodnie ze wzorem
+0,88 × (1+e)^n − 1 przy e = −3,6%. AKO mnoży przewagę w obie strony.
+
+**8e. Pewność na kuponie a informacja ze statystyki.** Wiersze z pewnością (08_confidence + 08_refusals),
+run dates 10-31..12-03, 227 336 wierszy / 3 128 meczów. Zysk log-loss na 1000 wierszy ponad samą cenę
+(większy = więcej informacji):
+
+| rodzina | pewność kuponu | surowe p_central | trafienie − pewność przy pewności ≥ 0,70 |
+|---|---|---|---|
+| faule | 0,41 | 3,52 | – (0 wierszy) |
+| spalone | 0,94 | 3,82 | +4,1 pp (931) |
+| strzały | 0,41 | 2,29 | +2,9 pp (2 398) |
+| czerwone kartki | 0,74 | 2,67 | +0,3 pp (1 530) |
+| wybicia od bramki | 2,59 | 2,80 | – |
+| rzuty karne | 0,59 | 1,22 | +1,6 pp (1 968) |
+| rożne | 0,03 | 0,32 | +1,4 pp (20 642) |
+| kartki | 0,04 | 0,22 | +1,2 pp (3 443) |
+| strzały celne | 0,09 | 0,16 | +1,6 pp (3 962) |
+
+Krzywa + dowody linii (przesunięcie od ceny, czapka pasma) zostawiają w pewności 10–25% informacji, którą
+surowe p_central ma ponad cenę (wybicia ~90%). W strefie druku pewność jest ostrożna (trafienie 1–4 pp
+nad nią) — to nie defekt bezpieczeństwa, ale kupon gorzej odróżnia dobrą nogę od złej przy tej samej
+cenie, niż pozwala statystyka. Liczby w próbie, bez przedziałów; przy rodzinach < 2 000 wierszy ok. 0,3
+to szum.
+
+**8f. Czy nasze rozliczenie zgadza się z Superbetem** (przegląd kodu i dokumentów, subagent, cytaty
+plik:linia sprawdzone wyrywkowo). Nic w repozytorium nie porównuje naszych rozliczeń z faktycznymi
+rozliczeniami Superbetu. Jedyna spisana reguła Superbetu dotyczy kartek (punkty 1/2/3, zgodne).
+Rodziny liczbowe rozlicza `metrics.extract_metric` (`src/bet/sofa/metrics.py:1739-1801`) według kluczy
+Sofascore: `fouls`, `offsides`, `goalKicks`, `throwIns`, `totalTackle`, `totalShotsOnGoal`, `shotsOnGoal`,
+`cornerKicks`. Po dogrywce wiersz nie jest rozliczany; brak statystyki = wiersz pominięty, nie 0;
+połowy z danych połówkowych Sofascore. Wartości są wiarygodne (faule mediana 24, wybicia 15,
+wrzuty 35, odbiory 32, strzały 28). **Ryzyko:** wybicia od bramki i wrzuty — nasze rozliczenie
+sprzyja UNDER o 4–7,5 pp ponad cenę (wybicia suma UNDER 0,570 vs 0,495). Tak wyglądałaby różnica w
+liczeniu między Sofascore a Superbetem, ale też zwykły błąd linii — rozstrzygnąć tego tu nie da się.
+Reguła bez wybić, wrzutów i karnych: hold-out 310 meczów +12,1% [+2,0; +21,5]; krok po kroku cały okres
+−2,8% [−7,7; +1,8], od 11-11 +9,9% [+0,7; +19,3] — zysk nie opiera się na tych rodzinach.
+Rozstrzygnąć może tylko zestawienie prawdziwych rozliczeń operatora z Superbetu na tych rynkach z
+naszymi ocenami tych samych meczów.
+
+**Wpływ na kupon dziś: żaden.** Kandydat na pomiar (wymaga replay CONFIDENCE i zgody operatora na
+przełącznik): pewność rodzin statystycznych z wagą rodziny zamiast stałego przesunięcia od ceny.
+
 ## Czego nie sprawdzono
 
 - Ruch ceny do zamknięcia dla typów reguły: zamknięcie jest zapisywane tylko dla nóg-kandydatów
@@ -236,5 +311,6 @@ prawdziwym +5% około 37%, przy +10% około 90%. Ocena:
 - `skrypty/` — pomiar: `extract.py` (zrzut z bazy, ~10 s), `common.py`,
   `a1_roi.py` (sekcja 1), `a2_league.py` + `a3.py` (sekcja 2, trwałość),
   `a4_wf.py` (sekcja 2, na pieniądzach), `a5_combo.py` (sekcje 3–4), `b1.py` (7a),
-  `b2_clv.py` (7a, zamknięcie), `b3_blend.py` (7b), `b4_blend_rule.py` + `b5_robust.py` (7c);
+  `b2_clv.py` (7a, zamknięcie), `b3_blend.py` (7b), `b4_blend_rule.py` + `b5_robust.py` (7c),
+  `c1.py` / `c2.py` / `c3_conf.py` (sekcja 8);
   uruchamiane z katalogu roboczego (`STAT_SCR`); `a1_wynik.txt` pełna tabela.
