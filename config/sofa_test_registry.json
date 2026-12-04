@@ -1046,7 +1046,7 @@
     {
       "id": "T-LOWLIQ-STAT-FORWARD",
       "registered_on": "2026-12-04",
-      "status": "REGISTERED",
+      "status": "WITHDRAWN",
       "hypothesis": "In the least traded football statistics markets (fouls, offsides, goal kicks, throw-ins, tackles) at odds 1.50-2.99, a frozen logistic model of Superbet's de-vigged price plus the league's past error at the main line and SHEET p_central picks one leg per match that hits above its raw price (hit - 1/odds > 0) and returns more than the stake after the 12% tax.",
       "rule": "docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/forward_lowliq.py (frozen 2026-12-04, coefficients fitted on run dates 2026-09-28..2026-11-10, never refitted): rows of sofa_settled_row with offered_odds and market_p, families fouls / offsides / goal_kicks / throw_ins / tackles, team 'for' and match 'total' lines, any half; features as-of the run date (earlier run dates only): league x market past error of the fair price at the main line /(N+100), team past error /(N+20), league mean vs line in sd, p_central - market_p; one leg per match = largest p_hat - 1/odds, kept when > 0. Paper only: nothing prints, no analyst reads.",
       "population": "Every football match from run date 2026-12-05 with a qualifying leg, graded WIN / LOSS in sofa_settled_row (refund / ungraded out), at offered_odds.",
@@ -1060,7 +1060,33 @@
       },
       "evaluation": "PYTHONPATH=src:. .venv/bin/python docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/forward_lowliq.py --from 2026-12-05 --first-matches 300 (run-date order, event id within a day): hit - 1/odds and ROI before / after the 12% tax with a 1000-draw match bootstrap (one leg per match). Pre-registration measurement (same script): dev 389 matches +2.9% [-5.9, +13.0] before tax, -9.4% after; hold-out 11-11..12-03 135 matches hit 0.600 vs 1/odds 0.548, +5.2 pp [-3.4, +13.6], ROI +9.9% [-6.1, +25.6], -3.3% after tax.",
       "stop_criterion": "Judged once at the first 300 matches: PASSED when the lower bound of hit - 1/odds is above 0 AND ROI after the 12% tax is above 0 (point estimate) - then proposed to the operator as a display section, never a coupon change without a go; otherwise NOT_PASSED and the lead is closed.",
-      "caveat": "The family set was chosen AFTER looking at the hold-out top 5% of the combined model (offsides +23.7%, fouls +10.6%, goal kicks +9.8% there); hold-out by family was unstable (offsides +30%, goal kicks +24%, fouls -17%, tackles -21%). Expect NOT_PASSED. A SHEET estimator switch for these families changes f_model's meaning; the report names any such switch inside the window.",
+      "caveat": "WITHDRAWN 2026-12-04, before its window opened (no data seen): the same day's mechanism measurement showed our statistics add no information beyond the price in tackles / throw-ins and unstably in offsides (blend weight dev +0.08, hold-out +0.82), so this family set was the weaker definition; superseded by T-STAT-BLEND-FORWARD. The family set was chosen AFTER looking at the hold-out top 5% of the combined model (offsides +23.7%, fouls +10.6%, goal kicks +9.8% there); hold-out by family was unstable (offsides +30%, goal kicks +24%, fouls -17%, tackles -21%). Expect NOT_PASSED. A SHEET estimator switch for these families changes f_model's meaning; the report names any such switch inside the window.",
+      "evidence": [
+        {
+          "source": "docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/README.md",
+          "line": 1,
+          "quote": "Rynki statystyczne przy kursie 1.5+ i efekt ligi"
+        }
+      ]
+    },
+    {
+      "id": "T-STAT-BLEND-FORWARD",
+      "registered_on": "2026-12-04",
+      "status": "REGISTERED",
+      "hypothesis": "In football statistics markets (team 'for' and match 'total' lines of 12 families) at odds 1.50-2.99, Superbet's de-vigged price blended per family with SHEET p_central - weights fitted on run dates 2026-09-18..2026-11-10 - picks one leg per match (largest EV = p x odds, kept when > 1) whose ROI before tax beats Superbet's raw price (ROI > 0).",
+      "rule": "docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/forward_blend.py (frozen 2026-12-04, WEIGHTS never refitted): p(OVER) = logistic(a + c*logit(market_p) + b*(logit(p_central) - logit(market_p))) per family; b (weight of our statistics) fouls 0.48, red cards 0.62, penalties 0.61, cards 0.33, goal kicks 0.29, shots 0.28, saves 0.19, shots on target 0.15, corners 0.12, offsides 0.08, tackles -0.11, throw-ins -0.03. Paper only: nothing prints, no analyst reads.",
+      "population": "Every football match from run date 2026-12-05 with a qualifying leg, graded WIN / LOSS in sofa_settled_row (refund / ungraded out), at offered_odds.",
+      "data_window": {
+        "from": "2026-12-05",
+        "to": null
+      },
+      "required_n": {
+        "matches": 1000,
+        "basis": "Hold-out 11-11..12-03: 434 matches in 23 days (~19 a day); the 95% interval at n=1000 is about +-6 pp of ROI, so a true +5% passes with ~37% chance and a true +10% with ~90%. Futility look at 500 matches. Winter breaks may push 1000 into February 2027."
+      },
+      "evaluation": "PYTHONPATH=src:. .venv/bin/python docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/forward_blend.py --from 2026-12-05 --first-matches 1000 (run-date order, event id within a day): hit vs 1/odds, ROI before / after the 12% tax with a 1000-draw match bootstrap (one leg per match), and the implied after-tax ROI of a 2- / 3-leg AKO of such legs (0.88 x (1+ROI)^n - 1, tax paid once a slip). Pre-registration measurement (same script): dev (in-sample weights) 1,030 matches +5.2% [-0.4, +10.6] before tax, -7.5% after; hold-out 11-11..12-03 434 matches hit 0.606 vs 1/odds 0.551, ROI +9.9% [+0.7, +18.9], -3.3% after tax; implied AKO-2 +6.3%, AKO-3 +16.9% at the point estimate.",
+      "stop_criterion": "STOPPED_FUTILE at the first 500 matches if the ROI-before-tax interval lies below 0. Judged once at the first 1000 matches (or on what exists at 2027-03-31 if >= 500; WITHDRAWN below 500): PASSED when the lower bound of ROI before tax is above 0 - the statistics then beat Superbet's price including its margin; singles stay below zero after the tax unless ROI > 13.6%, so a PASSED test goes to the operator as a proposal (display section, AKO arithmetic), never a coupon change without the operator's go. Otherwise NOT_PASSED and the lead is closed.",
+      "caveat": "Several rules were looked at on the same hold-out on 2026-12-04 (combined model top-k, low-liquidity families, model-only, this blend) - this one was chosen because it has no hold-out-tuned choice, but the multiplicity stands. Reverse check: weights fitted on the hold-out applied to dev give -0.3% [-4.9, +4.4] on 1,569 matches - the evidence is mixed. A SHEET estimator switch for these families inside the window changes p_central's meaning; the report names it. Penalties are in the population as fitted.",
       "evidence": [
         {
           "source": "docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/README.md",

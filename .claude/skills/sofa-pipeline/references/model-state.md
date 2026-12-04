@@ -1357,8 +1357,16 @@ logistic model, past league error lifts the hit 2-3 pp over the fair price, ROI 
 the model's top 5% on the hold-out -4.5% [-8.7, -0.2], -16.0% after tax. Our own p_central shows no
 persistent league bias (dev -> hold-out 0.01). Only lead, chosen after viewing the hold-out:
 fouls / offsides / goal kicks / throw-ins / tackles, one leg per match, hold-out 135 matches +9.9% [-6.1,
-+25.6], -3.3% after tax -> paper test `T-LOWLIQ-STAT-FORWARD` from 12-05 (300 matches, frozen
-`forward_lowliq.py`). Nothing changed; `docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/README.md`.
++25.6], -3.3% after tax -> paper test `T-LOWLIQ-STAT-FORWARD`, WITHDRAWN the same day before its
+window (weaker definition). Follow-up (README section 7): the lead is our statistics, not the league
+(league term alone picks nothing). Weight b of p_central next to the fair price at the main line, dev /
+hold-out, both intervals above 0: fouls 0.48 / 0.53, cards 0.33 / 0.45, shots 0.28 / 0.35, goal kicks
+0.29 / 0.66, red cards 0.62 / 0.70; ~0 tackles, throw-ins, SOT; offsides unstable 0.08 / 0.82. Rule
+with dev-only weights (EV = blended p x odds > 1, one leg per match, odds 1.50-2.99): hold-out 434
+matches +9.9% [+0.7, +18.9] before tax, -3.3% after; dev in-sample +5.2%; reverse (hold-out weights on
+dev) -0.3% - mixed. Paper test `T-STAT-BLEND-FORWARD` from 12-05 (1000 matches, futility at 500,
+frozen `forward_blend.py`). Tax is paid once a slip: a 2-/3-leg AKO clears it if the per-leg ROI
+before tax is >= +6.6% / +4.4%. Nothing changed; `docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/README.md`.
 
 ## (e) Open questions, not modelled yet, before the next refit
 

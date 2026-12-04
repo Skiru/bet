@@ -15,6 +15,14 @@ rynki: spalone, wybicia od bramki, faule, wrzuty, odbiory) dał na hold-oucie
 jako papierowy test w przód **T-LOWLIQ-STAT-FORWARD** (od 2026-12-05). Kupon
 bez zmian.
 
+**Ciąg dalszy tego samego dnia (sekcja 7).** Mechanizm się potwierdził: w faulach, kartkach,
+strzałach i wybiciach nasza statystyka trwale wnosi informację ponad linię Superbetu (waga ok.
+0,3–0,5 obok ceny, w obu okresach). Reguła z wagami dopasowanymi tylko na dev daje poza próbą
+434 mecze, ROI +9,9% [+0,7; +18,9] przed podatkiem, −3,3% po. To pierwszy wynik tej serii, który
+bije kurs z marżą, ale dowód jest mieszany. T-LOWLIQ wycofany przed startem, zamiast niego
+**T-STAT-BLEND-FORWARD** (od 12-05, 1000 meczów). Podatek płaci się raz od kuponu, więc jeśli
+przewaga jest prawdziwa, AKO z 2–3 takich nóg wychodzi na plus po podatku.
+
 Dane: `sofa_settled_row`, piłka, każda linia z kursem Superbetu
 (`offered_odds`), dni 2026-09-18..2026-12-03 (77 dni, 23 840 meczów), bez
 nóg wydrukowanych osobno — **wszystkie** wycenione linie, nie tylko kupon.
@@ -112,7 +120,7 @@ noga na mecz** (największa przewaga).
 Hold-out wg rodzin: spalone +30%, wybicia +24%, wrzuty −0,5%,
 faule −17%, odbiory −21%; tygodnie +36%, −8,5%, +15%, −36%. Wynik jest niestabilny.
 
-**T-LOWLIQ-STAT-FORWARD** (`config/sofa_test_registry.json`): od 2026-12-05,
+**T-LOWLIQ-STAT-FORWARD** — *wycofany tego samego dnia, przed otwarciem okna, zastąpiony przez T-STAT-BLEND-FORWARD (sekcja 7)*. Pierwotnie: od 2026-12-05,
 ocena raz na pierwszych 300 meczach. ZALICZONY, gdy dolna granica (trafienie −
 1/kurs) > 0 i ROI po podatku > 0. Test nic nie kosztuje, bo baza i tak zapisuje
 każdą wycenioną linię z wynikiem; nic nie drukuje i niczego nie czyta
@@ -135,8 +143,84 @@ strzałach i kartkach przy 1.5+ nawet tyle nie. Obniżenie progu było mierzone
 [−9,7; +0,4], ROI −9,2% [−19,9; +0,5], po podatku −20,1%; kontrola −11,4%;
 różnica +1,35 pp [−5,3; +7,4]. Ocena przy 150 meczach (za 1–2 dni).
 
+## 7. Ciąg dalszy (2026-12-04, po południu): skąd trop i lepsza reguła
+
+Operator: „poprowadź tę analizę”. Skrypty: `skrypty/b1.py` .. `b5_robust.py`.
+
+**7a. Rozbiór tropu z sekcji 4 (jedna noga na mecz).**
+
+- Przewagę daje nasza statystyka, nie liga. Sam składnik ligowy nie daje ani jednego typu ponad
+  kurs; sam model meczu: dev +2,2 pp, hold-out +10,4 pp [+0,5; +19,6].
+- Rodziny zmieniają znak między okresami:
+
+| rodzina | dev: trafienie − 1/kurs | hold-out |
+|---|---|---|
+| faule | +10,2 pp [+2,0; +18,1] (138) | −0,3 pp (31) |
+| spalone | −5,4 pp (101) | +18,2 pp [+5,5; +30,5] (47) |
+| wybicia od bramki | +7,1 pp (63) | +9,8 pp (20) |
+| odbiory | −7,5 pp (38) | −8,0 pp (17) |
+| wrzuty | −7,1 pp (49) | −10,4 pp (20) |
+
+- Typy pochodzą z 28 lig; bez 5 największych (Serie A, LK Narodów C, LE, LM, LaLiga): −0,4 pp.
+- Ruch ceny do zamknięcia: **niesprawdzony**. Zamknięcie jest zapisane tylko dla nóg-kandydatów
+  kuponu; z liniami tych rodzin łączy się 11 wierszy.
+
+**7b. Mechanizm: gdzie nasza statystyka wnosi informację ponad linię Superbetu.** Linia główna,
+logit P(over) = a + c·logit(cena bez marży) + b·(logit(nasze p) − logit(cena bez marży)); b = 0:
+nic ponad cenę, b = 1: liczy się tylko nasze. Przedziały po meczach.
+
+| rodzina | linie | b dev (09-18..11-10) | b hold-out (11-11..12-03) |
+|---|---|---|---|
+| faule | 5 510 | +0,48 [+0,29; +0,65] | +0,53 [+0,14; +0,91] |
+| kartki | 16 308 | +0,33 [+0,18; +0,48] | +0,45 [+0,17; +0,77] |
+| strzały | 9 153 | +0,28 [+0,15; +0,40] | +0,35 [+0,06; +0,54] |
+| wybicia od bramki | 1 932 | +0,29 [+0,07; +0,56] | +0,66 [+0,07; +1,27] |
+| czerwone kartki | 5 830 | +0,62 [+0,17; +1,02] | +0,70 [+0,03; +1,30] |
+| rożne | 29 616 | +0,12 [+0,04; +0,21] | +0,15 [−0,02; +0,30] |
+| strzały celne | 9 994 | +0,15 [−0,00; +0,28] | −0,02 [−0,26; +0,23] |
+| obrony | 5 989 | +0,19 [−0,01; +0,39] | +0,15 [−0,24; +0,51] |
+| spalone | 6 211 | +0,08 [−0,10; +0,28] | +0,82 [+0,47; +1,16] |
+| odbiory | 1 893 | −0,11 | −0,04 |
+| wrzuty | 3 328 | −0,03 | −0,27 |
+
+Faule, kartki, strzały i wybicia: nasza statystyka trwale widzi więcej, niż jest w linii Superbetu
+(w obu okresach). Pełne zaufanie do naszego p (b = 1, jak w sekcji „Rynki statystyczne”) jest za
+duże, a zero za mało: właściwa waga to ok. 0,3–0,5.
+
+**7c. Reguła z tych wag (dopasowane tylko na dev).** Typ, gdy p (zmieszane) × kurs > 1, jedna noga
+na mecz, kurs 1,50–2,99, wszystkie 12 rodzin; żadnego wyboru na hold-oucie.
+
+| okres | mecze | trafienie | 1/kurs | ROI przed podatkiem | po podatku |
+|---|---|---|---|---|---|
+| dev (wagi w próbie) | 1 030 | 0,570 | 0,540 | +5,2% [−0,4; +10,6] | −7,5% |
+| **hold-out** | **434** | **0,606** | **0,551** | **+9,9% [+0,7; +18,9]** | −3,3% [−11,4; +4,6] |
+| hold-out bez 5 największych lig | 315 | 0,632 | 0,556 | +13,8% [+3,6; +23,1] | +0,1% |
+| odwrotnie: wagi z hold-outu → dev | 1 569 | 0,526 | 0,524 | −0,3% [−4,9; +4,4] | −12,2% |
+
+Hold-out: wszystkie 4 tygodnie na plusie przed podatkiem (+23,0 / +2,3 / +11,9 / +11,0%),
+obie strony (OVER +10,8%, UNDER +9,2%), 66 lig (5 największych to 27% typów). Filtr „EV po
+podatku > 1” nie działa (23 mecze, −24%) — skrajne przewidywania są przesadzone.
+
+To pierwszy wynik w tej serii pomiarów (por. `przewaga_nad_cena_2026-11-20.md`), który poza
+próbą bije kurs surowy Superbetu razem z marżą. Dowód jest mieszany (kierunek odwrotny ≈ 0,
+kilka reguł oglądanych na tym samym hold-oucie), więc rozstrzyga test w przód.
+
+**Podatek płaci się raz od kuponu.** Przy ROI przed podatkiem e na nogę AKO z n nóg z różnych
+meczów ma 0,88 × (1 + e)^n − 1 po podatku. Próg: n = 2 → e ≥ +6,6%, n = 3 → e ≥ +4,4%.
+Przy e z hold-outu (+9,9%): AKO-2 +6,3%, AKO-3 +16,9%; przy e z dev (+5,2%): −2,7% / +2,4%.
+To arytmetyka na estymacie punktowej, nie cena kuponu.
+
+**T-STAT-BLEND-FORWARD** (`config/sofa_test_registry.json`): od 2026-12-05, około 19 meczów
+dziennie. Przy 500 meczach test stopuje się, jeśli cały przedział ROI jest pod zerem. Ocena raz,
+przy 1000 meczach: ZALICZONY, gdy dolna granica ROI przed podatkiem > 0. Moc testu: przy
+prawdziwym +5% około 37%, przy +10% około 90%. Ocena:
+`PYTHONPATH=src:. .venv/bin/python docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/forward_blend.py --from 2026-12-05 --first-matches 1000`
+(odtwarza obie tabele co do liczby). Test papierowy: nic nie drukuje, analitycy nic nie czytają.
+
 ## Czego nie sprawdzono
 
+- Ruch ceny do zamknięcia dla typów reguły: zamknięcie jest zapisywane tylko dla nóg-kandydatów
+  kuponu (11 wierszy pasuje).
 - Ceny otwarcia piłki nie są zapisywane (04_offer nadpisywany), więc nie
   wiadomo, czy wcześniejsza cena byłaby lepsza.
 - Hokej / koszykówka (strzały, faule NBA) — inne tabele, nie mierzone tutaj.
@@ -147,8 +231,10 @@ różnica +1,35 pp [−5,3; +7,4]. Ocena przy 150 meczach (za 1–2 dni).
 
 ## Pliki
 
-- `forward_lowliq.py` — zamrożona ocena testu (wagi, reguła, raport).
+- `forward_blend.py` — zamrożona ocena T-STAT-BLEND-FORWARD (wagi rodzin, reguła, raport, rachunek AKO).
+- `forward_lowliq.py` — zamrożona ocena wycofanego T-LOWLIQ-STAT-FORWARD.
 - `skrypty/` — pomiar: `extract.py` (zrzut z bazy, ~10 s), `common.py`,
   `a1_roi.py` (sekcja 1), `a2_league.py` + `a3.py` (sekcja 2, trwałość),
-  `a4_wf.py` (sekcja 2, na pieniądzach), `a5_combo.py` (sekcje 3–4);
+  `a4_wf.py` (sekcja 2, na pieniądzach), `a5_combo.py` (sekcje 3–4), `b1.py` (7a),
+  `b2_clv.py` (7a, zamknięcie), `b3_blend.py` (7b), `b4_blend_rule.py` + `b5_robust.py` (7c);
   uruchamiane z katalogu roboczego (`STAT_SCR`); `a1_wynik.txt` pełna tabela.
