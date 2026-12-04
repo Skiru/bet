@@ -1345,6 +1345,21 @@ Godoy Cruz - Tristán Suárez (17488518, final in Córdoba, 2026-11-15) had no `
 +0.311 (n 5,954); difference -0.159 [-0.330, +0.014] - includes zero; history listings carry no venue, so not
 replayable. Nothing changed; `docs/sofa/evidence/neutral_venue_2026-11-24.md`.
 
+### Football statistics markets at odds 1.5+ and the league effect (measured 2026-12-04, declined)
+
+Every priced football statistics line 09-18..12-03 (no player props), odds >= 1.5: 530,774 lines / 9,101
+matches, hit 0.375 = Superbet's de-vigged price 0.375, ROI -14.9% [-15.4, -14.4] before tax, -25.1% after;
+median overround 8.5% (corners) .. 12.1% (saves). Best of ~150 cells: goal kicks total UNDER +5.4% [-1.8,
++12.5] (noise). League x market error of the fair price at the main line: dev -> hold-out persistence corr
+0.041 vs permutation 0.031 (p 0.33); interleaved days give a persistent 2.5 pp [1.3, 3.4] (fouls 4.8,
+offsides 3.4, cards / shots ~0) - real but priced in: the league mean vs line weighs -0.01 in a combined
+logistic model, past league error lifts the hit 2-3 pp over the fair price, ROI -3.5..-6.3% before tax;
+the model's top 5% on the hold-out -4.5% [-8.7, -0.2], -16.0% after tax. Our own p_central shows no
+persistent league bias (dev -> hold-out 0.01). Only lead, chosen after viewing the hold-out:
+fouls / offsides / goal kicks / throw-ins / tackles, one leg per match, hold-out 135 matches +9.9% [-6.1,
++25.6], -3.3% after tax -> paper test `T-LOWLIQ-STAT-FORWARD` from 12-05 (300 matches, frozen
+`forward_lowliq.py`). Nothing changed; `docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/README.md`.
+
 ## (e) Open questions, not modelled yet, before the next refit
 
 - **Audit 2026-11-07 of the 11-06 changes - open, need a measurement or the
