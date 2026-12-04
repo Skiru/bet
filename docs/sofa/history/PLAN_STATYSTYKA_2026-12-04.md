@@ -294,7 +294,7 @@ pytest `tests/sofa` 7 197 passed / 3 skipped; ruff czysty; mypy --strict 417 pli
 `check_test_registry` 53 testy, 0 uwag. Przebudowa 12-04 na sucho po zmianach: zero kroków okna
 (`window_resample` / `window_reprice` 0), zero przeliczeń gemów tenisa; SPORT_CONFIDENCE w planie.
 
-### Decyzje i czynności operatora
+### Decyzje i czynności operatora (stan ~18:00Z; wykonane wieczorem - sekcja niżej)
 
 - **Wieczorna przebudowa 12-04** (`rebuild_day.py --date 2026-12-04`, ~20–21Z) podejmie kształt NBA dla
   meczów NBA dnia sportu 12-04 (ATL–PHI 00:00Z, DAL–SAS 02:30Z); noga Mavericks – Spurs „Mecz: 2” (wydrukowana
@@ -307,3 +307,17 @@ pytest `tests/sofa` 7 197 passed / 3 skipped; ruff czysty; mypy --strict 417 pli
   (~1,2% meczów) - reguła rozliczenia do decyzji operatora.
 - Poranne dopasowania (`config/sofa_superbet_line_evidence.json`, `config/sofa_settleability.2026-11-25..12-04.json`)
   nie weszły do commitów tego przebiegu - osobny commit „daily fits”, jak dotąd.
+
+## Wieczór 12-04 (zgoda operatora ~17:45Z: „ZGADZAM SIĘ NA WSZYSTKO - INSTALUJ”)
+
+| czynność | wynik |
+|---|---|
+| przebudowa 12-04 (`rebuild_day.py`, 17:47–17:57Z) | PARTIAL (zdrowe: LATE_RESOLVE / OFFER / SPORT_IDENTITY). Wszystkie 2 431 zablokowane nogi są równe pierwszemu drukowi. 715 nóg, których mecze się zaczęły, jest zablokowanych. 47 nierozpoczętych nóg wypadło, 49 doszło. NBA: 2 mecze, 1 654 wiersze, 2 nogi Mavericks – Spurs z `bb_nba_shape_v1`. iCloud równy lokalnemu. `day_status` WARN tylko `clv` (13 z 1 480 bez zamknięcia). |
+| dogrywka: liczby na 90 minutach (poprawka poprawności, od razu) | `metrics.regulation_statistic`: 1ST + 2ND, gdy feed dzieli ET1 / ET2 i okresy sumują się do ALL. Kartki, czerwone kartki i karne tylko z czasu regulaminowego. Gole bez zmian. `regrade_settled.py --extra-time`: 2 078 wierszy ocenionych, kupon +168 rozliczonych pozycji (133 W / 35 P), nogi usunięte przez odczyty +3. `audit_ledger` 09-01..12-03 kończy się kodem 0. Próbki bez przełącznika (1,04% meczów, SAMPLES bierze z nich tylko gole). `evidence/statystyka_2026-12-04/extra_time.md` |
+| refit kluczy piłki / tenisa (`REFIT_KLUCZE_2026-12-04.md`) | Replay uczy się okna próbki i formatu decydującego seta. 16 z 33 jednostek przechodzi A/B zamrożone przed wynikami. Plik `config/sofa_confidence_calibration.next.2026-12-05.json`, od 12-05 00:00Z. |
+| refit koszykówki z kształtem NBA (`REFIT_KOSZ_NBA_2026-12-04.md`) | Odtwarzanie wbudowane (`--bb-nba-shape`). Refit gorszy na liniach Superbetu (+0,00028 [+0,00022; +0,00034], NBA +0,00029 [+0,00015; +0,00042]) i w historii, kontrola tak samo, więc **nie zainstalowany**. |
+| poranne dopasowania 12-04 | commit `567e390f` |
+| rozliczenia Superbetu wrzutów / wybić w pucharach UEFA | czekają na eksport historii zakładów operatora (`grading.md` sekcja 5) |
+
+Commity: `7d2775e3` (dogrywka, replay, plik 12-05, odtwarzanie NBA) i ten z dokumentacją refitu NBA. Bramki na
+końcowym drzewie: pytest 7 270 passed / 3 skipped, ruff czysty, mypy --strict 417 plików bez uwag, rejestr 53 testy / 0 uwag.
