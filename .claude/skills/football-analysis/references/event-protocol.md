@@ -48,6 +48,7 @@ Headings exactly as below (`report_check` reads them):
 ```markdown
 ### <Gospodarz> – <Gość> — <rozgrywki>, <runda> · sofa:<sofascore_event_id>
 **W skrócie:** <2-3 zdania prostym językiem: kto faworytem i czemu, jak mecz się prawdopodobnie ułoży (kto będzie miał piłkę), co decyduje o nogach>
+**Prognoza:** <z pola `forecast` nóg, liczby przepisane: „rożne: centrum 10.4 przy linii 9.5 (ZA), próbka 15/20 (po korekcie rywala), trend ostatnie 5 / 10: 11.0 / 9.8 (ZA), sędzia x0.96” - 1-2 zdania; trend PRZECIW = adnotacja, nie usunięcie; bez bloku „brak prognozy”>
 **Start:** 2026-09-21 20:00Z (Superbet 20:00Z) · **identity:** CONFIRMED · nierozpoczęty o 09:12Z
 **Fakty zabójcze (przed siecią):** <co złamałoby te nogi - 1 linia>
 
@@ -119,7 +120,7 @@ JSON. A buy / kill that reaches no leg is not written.
 
 A match with a prior section today (`prior_analysis`) gets the same heading;
 its first body line is `**W skrócie:**`, its second `[wcześniej: <report>,
-<recorded_at_utc>]`. It needs no table, but updates the rows that changed;
+<recorded_at_utc>]`, then `**Prognoza:**` (the legs' `forecast` now). It needs no table, but updates the rows that changed;
 **Dossier** / **Próbka** say only what changed; it keeps a **Kontekst
 (web).** line - the delta pass, or "delta: pełny przegląd <czas>, nic
 nowego".

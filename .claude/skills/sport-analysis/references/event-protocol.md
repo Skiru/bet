@@ -17,6 +17,7 @@ Write it **to be read**:
 ```markdown
 ### <Gospodarz> – <Gość> — <rozgrywki> · sofa:<sofascore_event_id>
 **W skrócie:** <2-3 zdania prostym językiem: kto faworytem i czemu, jak mecz się prawdopodobnie ułoży, co decyduje o nogach>
+**Prognoza:** <z pola `forecast` nóg, liczby przepisane: „1. tercja, handicap: marża drużyny 1 z formy -0.7, forma 19/20 na stronę nogi, próbka modelu 19/20, trend ZA”; zawodnik: „model 1.15 strzału przy linii 2.5” - 1-2 zdania; trend PRZECIW = adnotacja, nie usunięcie; bez bloku „brak prognozy”>
 **Start:** 2026-10-25 23:00Z (FIXTURE_CHECK 23:00Z) · tożsamość sprawdzona · nierozpoczęty o 18:40Z
 **Fakty zabójcze (przed siecią):** <co złamałoby te nogi: bramkarz rezerwowy / gwiazda Out / zmiennik w piątce / odpoczynek atakującego - 1 linia>
 **Kluczowe przed meczem:** <prostym językiem: hokej - bramkarze obu (potwierdzony / przewidywany / niesprawdzone, źródło, godz.); kosz - raport kontuzji obu (nie zagra / niepewny / limit minut); CS2 - czy piątki obu są takie jak ostatnio, do ilu map, LAN czy online, ile razy każda drużyna grała mapę nogi w 90 dniach; siatkówka - atakujący / rozgrywający / przyjmujący (zwykle niesprawdzone), format>
@@ -40,7 +41,7 @@ removed leg on its own line. A single-leg match with no finding may skip
 
 A re-read (`prior_analysis`) - the delta section: the same heading; first
 body line `**W skrócie:**`, second `[wcześniej: <report>,
-<recorded_at_utc>]`; then only what changed (a goalie confirmed since, a
+<recorded_at_utc>]`, then `**Prognoza:**` (the legs' `forecast` now); then only what changed (a goalie confirmed since, a
 status change, a stand-in), and always a `**Kontekst (web).**` line
 ("delta: pełny przegląd <czas>, nic nowego" is allowed).
 

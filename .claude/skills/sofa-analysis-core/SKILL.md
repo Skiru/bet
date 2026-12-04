@@ -33,6 +33,7 @@ The caller names one file: `runs/sofa/<d>/read_set/read_set_<sport>[_<i>].json`
 | `in_set` | `required` (C3 needs your read) or `buffer` (the next matches; read them the same way); a chat slip's file (`read_set_slip_<sport>.json`, the `/kupon` loop) holds `slip` (on the slip) or `slip_reserve` (its replacements) - read them the same way; `stat_section` (`read_set_stat/`, with `stat_family`, `p_minus_price`) is not in `11_coupon.json` - its row is in `stat_section.json` |
 | `model_p`, `forecast_p`, `calibrated_on`, `sample_size`, `sample_hit_rate`, `sample_oldest_days`, `sample_newest_days`, `context_flags`, `superbet_event_id`, `source_date` | the leg's numbers - use them before any lookup (a field is absent when null) |
 | `slip_price` | a chat slip's leg only: `coupon_odds`, the price `/kupon` re-asked just now (`odds`), `fresh` (`OK` = re-asked, `GONE`, `NOT_ASKED` = the coupon's price stands) and its `age_min` - with `OK` never write "the slip does not check the price"; with `NOT_ASKED` say "sprawdź kurs na ekranie" |
+| `forecast` | **the leg's statistical forecast, computed by code** (`bet.sofa.leg_forecast`, display only): football / tennis `centre` vs `line` (`centre_minus_line`, `centre_vs_leg`), `hits` k/n of the sample SHEET priced (`values_from`: `corrected_sample` or raw; = the leg's `sample_hit_rate`), `sides.<side>` values / mean / `season` / `venue`, `trend` (`last5`, `last10`, `vs_leg` ZA / PRZECIW / PŁASKO), `tonight_venues`, `referee`, `sheet_notes`; a measured sport `expected` / `expected_margin_t1` from each side's last 10 games graded as SHADOW_SETTLE grades them (`form_hits`; `sample` = SPORT_CONFIDENCE's k/n), a player line the model's `expected`; `kind: probability` = a market without units |
 | `dossier` | the match's fact sheet path (below, first artifact) |
 | `prior_analysis` | the match was analysed earlier today (`report`, `recorded_at_utc`, `web_tags`, `context_pass`, `full_pass_report`, `full_pass_at_utc`): read that section first and do a **delta pass** (`references/context-pass.md`, "Budget and the delta pass") |
 
@@ -97,7 +98,8 @@ Recompute a number only **from the row's own fields** (say so). Never present `p
 
 ## Order of operations - never reverse it
 
-0. **Expectation first, in the market's units**, before any price ("expect
+0. **Expectation first, in the market's units**, from the leg's `forecast`
+   (quote its numbers - never recompute them from raw samples), before any price ("expect
    9.8 corners; the ten matches ran 6-15").
 1. **Decision point** (below) - drop what has started.
 2. **Data integrity** - the observations, not the summary: n, dates,
@@ -338,7 +340,11 @@ entry of the day).
       `merge_reads.py` files the section under that match in `analyses.json`,
       and the HTML view / the PDF appendix show it at the match's legs. The
       section is what the operator reads behind a leg, on a phone: it opens
-      with **W skrócie** (2-3 plain sentences; a delta too), full sentences throughout,
+      with **W skrócie** (2-3 plain sentences; a delta too), then **Prognoza:** (1-2
+      sentences from the legs' `forecast`: centre / expected vs line, k/n, trend
+      ZA / PRZECIW / PŁASKO; no block = "brak prognozy"; hook `PROGNOZA` from
+      reports of 2026-12-05) - a trend PRZECIW is a note (`read_flag`), never a
+      removal, full sentences throughout,
       every number with its unit and meaning, team names in full, FAKT ->
       RACHUNEK -> IMPLIKACJA -> RYZYKO only in the closing **Za / Przeciw**
       line, technical internals only in **Szczegóły techniczne**; no

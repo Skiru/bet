@@ -79,6 +79,14 @@ PYTHONPATH=src:. .venv/bin/python scripts/sofa/read_set.py --date <d> --out-dir 
 written under `runs/`; the analysts' dossiers are already in
 `runs/sofa/<d>/dossier/` - read them, never rewrite them.)
 
+**Forecast check.** Each leg keeps its `forecast` (`bet.sofa.leg_forecast`,
+offline; centre / expected vs line, k/n, trend `vs_leg`). For every leg an
+analyst read today (`<d>_analiza_*.md`, `analyses.json`): the block exists
+(none = note "brak prognozy: <leg>"), and the section's `**Prognoza:**`
+numbers equal it (centre or expected, line, k/n, trend label) - a
+difference is a section note `PROGNOZA ROZBIEŻNA: <noga Superbetu>: raport
+<x>, blok <y>`, a trend PRZECIW an annotation; neither removes a leg.
+
 One `read_set_<sport>.json` per sport (the 20 best-value matches' unlocked
 legs, printed builder legs, `read_requests.json`). Then the deterministic
 screen - on the read set with the live re-ask, and on every printed leg

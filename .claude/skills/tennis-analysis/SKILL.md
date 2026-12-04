@@ -200,7 +200,7 @@ line.
 ## Tennis output requirements
 
 Per match, in the section of `references/event-protocol.md`, with these
-labels: heading with `sofa:<id>`, **W skrócie:**, **Fakty zabójcze (przed
+labels: heading with `sofa:<id>`, **W skrócie:**, **Prognoza:**, **Fakty zabójcze (przed
 siecią):**, **Kluczowe przed meczem:**, **Czynniki rynku.**, **Kontekst
 (web).**, **Nogi.**, **Za / Przeciw:**, **Szczegóły techniczne:**. Content:
 format from `02_fixtures.json` `default_period_count`; surface from `ground_type` or

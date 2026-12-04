@@ -11,7 +11,7 @@ analyst has read yet.
 
     PYTHONPATH=src:. .venv/bin/python scripts/sofa/read_set.py --date <d> \\
         [--buffer N] [--unread] [--split K] [--out-dir <dir>]
-        [--event-ids ID[,ID...]] [--dossier-dir <dir>]
+        [--event-ids ID[,ID...]] [--dossier-dir <dir>] [--no-forecast]
 
 --buffer N   also the next N matches after the required matches, in the order
              legs_requiring_read ranks them (a provisional build reshuffles
@@ -67,6 +67,12 @@ dossier says h2h was not answered), and every football / hockey / basketball
 match not yet started gets Sofascore's pre-match line-up
 (`bet.sofa.prematch_lineups` -> runs/sofa/<d>/lineups_prematch.json, never the
 cache; --no-lineups skips it). These two are the only requests it makes.
+Each leg also gets its statistical forecast in the market's units
+(`bet.sofa.leg_forecast`, field `forecast`: SHEET's centre against the line,
+the sample as SHEET priced it with k/n, the trend, the venue split, the
+referee term; a measured sport's form graded as SHADOW_SETTLE grades it) -
+display only, never a gate; offline (the day's artifacts, data/sofa.db
+read-only), so --no-dossier keeps it; --no-forecast skips it.
 
 Writes <out-dir>/read_set_<sport>[_<i>].json (default runs/sofa/<d>/read_set/;
 stale sport files of an earlier call are removed) and prints one line per
@@ -95,6 +101,7 @@ from bet.sofa import (  # noqa: E402
     analyses,
     dossier,
     h2h,
+    leg_forecast,
     prematch_lineups,
     schedule_term_view,
     stat_section,
@@ -111,6 +118,7 @@ from bet.sofa.confidence import (  # noqa: E402
     read_required_events,
     read_value,
 )
+from bet.sofa.contracts import Fixture  # noqa: E402
 from bet.sofa.veto import load_reads, matching_reads  # noqa: E402
 
 # What an analyst needs to find the leg in the artifacts and on the screen.
@@ -128,13 +136,36 @@ FIELDS = (
     # bet.sofa.stakes / stakes_groups: what the match is played for (display)
     "stakes",
     # a builder leg carries `odds`; a measured-sport leg `family` / `side` /
-    # `map_nr` beside its market / direction
-    "odds", "family", "side", "map_nr",
+    # `map_nr` beside its market / direction, `market_id` (its spec, the
+    # forecast's grading) and its own sample k / n
+    "odds", "family", "side", "map_nr", "market_id", "sample_k", "sample_n",
 )
 
 
 # What a re-read needs to find the earlier section (`jq` on analyses.json).
 PRIOR_FIELDS = ("report", "recorded_at_utc", "web_tags", "context_pass")
+
+
+def subject_sides(run: Path) -> leg_forecast.SideOf:
+    """(event id, subject) -> side_a / side_b / None as SHEET resolved the
+    subject (run_sheet.determine_side on the day's 02_fixtures.json), for
+    the forecast's per-side sample."""
+    from scripts.sofa.run_sheet import determine_side
+
+    fixtures: dict[int, Fixture] = {}
+    raw = run / "02_fixtures.json"
+    if raw.exists():
+        for f in json.loads(raw.read_text(encoding="utf-8")):
+            try:
+                fixtures[int(f["sofascore_event_id"])] = Fixture.model_validate_json(
+                    json.dumps(f))
+            except (ValueError, KeyError, TypeError):
+                continue
+
+    def side_of(event_id: int, subject: str) -> str | None:
+        fixture = fixtures.get(event_id)
+        return determine_side(subject, fixture) if fixture is not None else None
+    return side_of
 
 
 def buffer_legs(doc: dict[str, Any], n: int) -> list[dict[str, Any]]:
@@ -345,6 +376,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="dossiers from the cache only, no Sofascore h2h request")
     ap.add_argument("--no-lineups", action="store_true",
                     help="no Sofascore pre-match line-up request")
+    ap.add_argument("--no-forecast", action="store_true",
+                    help="no per-leg statistical forecast (bet.sofa.leg_forecast)")
     ap.add_argument("--event-ids", default=None,
                     help="only these Sofascore event ids (comma-separated)")
     ap.add_argument("--dossier-dir", default=None,
@@ -397,6 +430,10 @@ def main(argv: list[str] | None = None) -> int:
         print(dossier.attach(
             run, every, args.db_path,
             out_dir=Path(args.dossier_dir) if args.dossier_dir else None))
+    if sets and not args.no_forecast:
+        print(leg_forecast.attach(
+            run, [x for legs in sets.values() for x in legs],
+            side_of=subject_sides(run), db_path=args.db_path))
     for sport, all_legs in sorted(sets.items()):
         chunks = parts(all_legs, args.split)
         for i, legs in enumerate(chunks, 1):

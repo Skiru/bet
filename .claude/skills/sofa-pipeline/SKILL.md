@@ -107,6 +107,12 @@ stage stops the stages after it (`SKIPPED`).
   Wilson bound of its own lines, else `NO_LINE_EVIDENCE`.
 - **The price is only the betting condition** and may only lower a confidence.
   Disagreement with the price is never evidence either way.
+- **Core rule (operator, 2026-12-04): statistics first.** The work is the
+  strongest statistical forecast of the market's own count / total / trend.
+  Lead every read, check and report with the forecast in the market's units
+  (expected count vs the line, the sample's trend) and how well it is
+  measured; price, tax and ROI come second and are never the reason to drop a
+  statistical finding. Removal rules and the hard rules below are unchanged.
 - `forecast_p` ("model") is the rating's uncalibrated number, `sample_hit_rate`
   / k/n ("próbka") the raw sample: both shown, never gates.
 - **A leg prints** when confidence >= 0.70 (0.60 for a leg carrying

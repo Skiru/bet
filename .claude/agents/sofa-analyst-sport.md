@@ -129,13 +129,13 @@ is no `RYNEK:` removal in these sports.
 
 Report and summary as `sofa-analysis-core` "Output contract"; per match the
 section of `sport-analysis` `references/event-protocol.md`, with these
-labels in this order: heading with `sofa:<id>`, **W skrócie:**, **Start:**,
+labels in this order: heading with `sofa:<id>`, **W skrócie:**, **Prognoza:**, **Start:**,
 **Fakty zabójcze (przed siecią):**, **Kluczowe przed meczem:**, **Czynniki
 rynku.**, **Kontekst (web).**, **Cena.**, **Nogi.**, **Ekspozycja:**, **Za / Przeciw:**,
 **Szczegóły techniczne:** (a single-leg match with no finding may skip
 **Ekspozycja**, **Cena** - line unmoved - and **Za / Przeciw**). Full
 sentences, no rung tables. A delta section: first body line
-`**W skrócie:**`, second `[wcześniej: <report>, <recorded_at_utc>]`, and a
+`**W skrócie:**`, second `[wcześniej: <report>, <recorded_at_utc>]`, then `**Prognoza:**`, and a
 `**Kontekst (web).**` line ("delta: pełny przegląd <czas>, nic nowego" is
 allowed).
 

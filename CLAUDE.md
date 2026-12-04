@@ -68,6 +68,15 @@ the bet and may only lower a confidence.** Yardstick (operator): the statistics
 must tell a good 1.20 from a bad 1.20, in every sport alike, and nothing that
 could win is cut by name.
 
+**Core rule (operator, 2026-12-04): the repo exists for the strongest
+statistical forecast of every market in every sport** - counts, totals,
+trends. An improvement is judged by how well it forecasts the statistic
+against the outcome, out of sample (expected count vs actual, calibration,
+log loss, discrimination within a price band; per sport and family). Price,
+tax and ROI come second, never the headline nor the reason to drop a
+statistical improvement. The hard rules stand (the price gates a print, no
+parlay price, no stake sizing).
+
 This section is the rules in short. **Before changing, measuring or
 explaining one of them, read its section in
 `.claude/skills/sofa-pipeline/references/coupon-rules.md`** (grep the switch or

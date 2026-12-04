@@ -518,7 +518,11 @@ and a miss recorded before a rule's switch never blocks that rule.
   line, threshold computed, the row's k/n quoted, no h2h / form / rating
   after the mark; merge_reads refuses the whole report otherwise, E2E
   2026-10-29); a veto is sourced alike (`WETO BEZ FAKTU`); every section opens
-  with `**W skrócie:**`, a football count-market read carries the
+  with `**W skrócie:**`, then (reports of days from 2026-12-05,
+  `report_check.FORECAST_LINE_DATE`, hook only) `**Prognoza:**` - the reading
+  of the legs' code-computed `forecast` (`bet.sofa.leg_forecast`, written by
+  `read_set.py` / `build_slip.py`, display only; a trend against is a
+  `read_flag` at most), a football count-market read carries the
   "Styl gry i zestawienie" table. The hook checks the verifier's
   `_weryfikacja` reports too (same removal rules). The concession signal
   measured 10-29 was not robust (model-state.md (d)) - the MARKET removals

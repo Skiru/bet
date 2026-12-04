@@ -54,6 +54,13 @@ DATED = re.compile(
 DEFECT_MARK = re.compile(r"DEFEKT")
 KILL_MARK = re.compile(r"fakty\s+zab[oó]jcze", re.I)
 SUMMARY_MARK = re.compile(r"\*\*W skr[oó]cie", re.I)
+# The forecast line (operator 2026-12-04, "statistics first"): a read
+# section, a delta too, cites its legs' code-computed `forecast` block
+# (bet.sofa.leg_forecast) right after W skrócie - binds the reports of days
+# from the day after the read sets first carried the block; a process rule,
+# never a gate (the hook returns it, merge never refuses on it).
+FORECAST_MARK = re.compile(r"\*\*Prognoza", re.I)
+FORECAST_LINE_DATE = "2026-12-05"
 STYLE_MARK = re.compile(r"styl gry i zestawienie", re.I)
 TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$", re.M)
 # The readable section (operator 2026-10-29: the reports were unreadable and
@@ -383,7 +390,26 @@ def findings(
         )
     out += _summaries(text, reads, readable,
                       summary_only=sport not in (None, "football"))
+    if day is None or day >= FORECAST_LINE_DATE:
+        out += forecast_findings(text, reads)
     return out + _verdicts(reads, sourced, readable, sport, retire_ok)
+
+
+def forecast_findings(text: str, reads: list[dict[str, Any]]) -> list[str]:
+    """Every read match's section (a delta too) carries `**Prognoza:**` -
+    the reading of its legs' `forecast` block, or "brak prognozy"."""
+    read_ids = {r.get("sofascore_event_id") for r in reads}
+    missing = sorted({
+        s["event_id"] for s in analyses.split_sections(text)
+        if s["event_id"] in read_ids and not FORECAST_MARK.search(s["markdown"])})
+    if not missing:
+        return []
+    return [
+        "PROGNOZA: mecze " + ", ".join(str(e) for e in missing)
+        + " - sekcja (także delta) bez linii „**Prognoza:**” zaraz po W skrócie: "
+        "1-2 zdania z pola `forecast` nogi (centrum vs linia, k/n próbki, trend "
+        "ZA / PRZECIW / PŁASKO), liczby przepisane z bloku, nie liczone od nowa; "
+        "bez bloku: „**Prognoza:** brak prognozy”"]
 
 
 def _unheaded(text: str, reads: list[dict[str, Any]]) -> list[str]:

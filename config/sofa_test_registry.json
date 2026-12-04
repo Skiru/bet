@@ -1094,6 +1094,37 @@
           "quote": "Rynki statystyczne przy kursie 1.5+ i efekt ligi"
         }
       ]
+    },
+    {
+      "id": "T-FORECAST-TREND-FORWARD",
+      "registered_on": "2026-12-04",
+      "status": "PROPOSED",
+      "hypothesis": "Printed singles whose code-computed forecast trend (bet.sofa.leg_forecast `trend.vs_leg`) is PRZECIW - the last 5 games of the sample moved away from the leg against the last 10 - realise further below their confidence than legs whose trend is ZA or PŁASKO at the same confidence.",
+      "rule": "bet.sofa.leg_forecast schema 1 (frozen 2026-12-04): football / tennis - each side's sample as SHEET priced it (corrected_sample where SHEET carries it), last 5 vs last 10 per side pooled; hockey / basketball / volleyball - each side's last 10 cached games graded by shadow.actual_value for the leg's market, period and side; label ZA / PRZECIW beyond TREND_SE = 1 standard error of the short window's mean (stdev of the long window / sqrt(n short)), else PŁASKO. Display only: the leg's read section quotes it, a trend PRZECIW is at most a read_flag, the coupon unchanged.",
+      "population": "Printed singles of 11_coupon.json from 2026-12-05 whose read-set entry (runs/sofa/<d>/read_set*/read_set_*.json or a scratch read set of the same day) carries forecast.trend.vs_leg, graded WIN / LOSS in the day's grade (refunds out); football, tennis, hockey reported apart, never pooled.",
+      "data_window": {
+        "from": "2026-12-05",
+        "to": null
+      },
+      "required_n": {
+        "legs_min": 150,
+        "basis": "150 PRZECIW legs per sport judged (football first); PRZECIW is rare at 1 SE - the scratch E2E read set of 2026-12-04 gave football 1 of 17 labelled legs, tennis 1 of 3 (examples), hockey 2 of 45, volleyball 0 of 34, so 150 per sport may take months; read sets exist only where reads were requested (reads on request since 11-02), so a scratch read set per built day (read_set.py --out-dir, no analysts) is the proposed collector."
+      },
+      "evaluation": "Not written yet (PROPOSED): a read-only measurement over the window's read sets and graded legs - (hit - confidence) of PRZECIW minus ZA + PŁASKO, paired by match bootstrap (1000 draws, 95% interval), per sport, confidence buckets 0.70-0.80 / 0.80-0.90 / 0.90+ beside.",
+      "stop_criterion": "Judged once per sport at 150 PRZECIW legs: PASSED when the PRZECIW minus others interval lies below 0 - then a proposal to the operator to measure the trend as a SHEET / curve feature on history (never a cut by name); otherwise NOT_PASSED and the label stays a display line. Nothing on the coupon changes either way.",
+      "caveat": "The 1-SE threshold and the 5 / 10 windows are unfitted display constants (UNFITTED_CONSTANTS TREND_SE on every block). A sample of 10 per side makes last 10 almost the whole sample: the label measures the newest half against the whole, not against a season.",
+      "evidence": [
+        {
+          "source": "src/bet/sofa/leg_forecast.py",
+          "line": 1,
+          "quote": "The statistical forecast of a read leg, in its market's units (2026-12-04)."
+        },
+        {
+          "source": "tests/sofa/test_leg_forecast.py",
+          "line": 1,
+          "quote": "The read leg's statistical forecast (bet.sofa.leg_forecast, 2026-12-04)."
+        }
+      ]
     }
   ]
 }

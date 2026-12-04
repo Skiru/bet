@@ -39,6 +39,7 @@ match, a quiet one less.
 ```markdown
 ### <Zawodnik A> – <Zawodnik B> — <turniej>, <runda> · sofa:<sofascore_event_id>
 **W skrócie:** <2-3 zdania prostym językiem: kto faworytem i czemu, jak mecz się prawdopodobnie ułoży (dwa sety / trzy, tie-breaki), co decyduje o nogach>
+**Prognoza:** <z pola `forecast` nóg, liczby przepisane: „gemy: centrum 21.96 przy linii 22.5 (ZA), próbka 13/20, trend ostatnie 5 / 10: 25.3 / 22.7 (PRZECIW)” - 1-2 zdania; trend PRZECIW = adnotacja, nie usunięcie; bez bloku „brak prognozy”>
 **Start:** 2026-09-21 11:00Z (Superbet 11:00Z) · tożsamość potwierdzona · nierozpoczęty o 07:40Z
 **Fakty zabójcze (przed siecią):** <wycofanie, uraz, format inny niż linia - 1 linia>
 **Kluczowe przed meczem:** <prostym językiem, np. „format: do dwóch wygranych setów, nawierzchnia: twarda, otwarta” [WEB: domena, publ. <data>, fetched <czas>]>
@@ -60,7 +61,7 @@ line.
 
 A re-read (`prior_analysis`) - the delta section: the same heading; first
 body line `**W skrócie:**`, second `[wcześniej: <report>,
-<recorded_at_utc>]`; then only what changed, and always a
+<recorded_at_utc>]`, then `**Prognoza:**` (the legs' `forecast` now); then only what changed, and always a
 `**Kontekst (web).**` line ("delta: pełny przegląd <czas>, nic nowego" is
 allowed).
 

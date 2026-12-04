@@ -346,6 +346,35 @@ Właściciel: skill `sofa-analysis-core` i pliki `sofa-analyst-*`. W skrócie:
   tylko filtr zakładu;
 - punkt decyzyjny przed jakimkolwiek wyszukiwaniem: mecz, który się zaczął,
   wypada przed researchem;
+- **prognoza statystyczna nogi liczona przez kod** (operator 2026-12-04,
+  „najpierw statystyka”; `bet.sofa.leg_forecast`, pole nogi `forecast`,
+  pisane przez `read_set.py` i `build_slip.py`, offline - `--no-dossier` jej
+  nie wyłącza, `--no-forecast` tak): piłka / tenis - centrum SHEET wobec
+  linii (`centre`, `centre_minus_line`, `centre_vs_leg` ZA / PRZECIW),
+  `p_central`, próbka dokładnie tak, jak wycenił ją SHEET i czytają bramki
+  CONFIDENCE (`values_from`: po korekcie rywala `corrected_sample` albo
+  surowa; `hits` k/n = `sample_hit_rate` nogi, przy korekcie też
+  `hits_raw`), każda strona osobno (wartości od najnowszej, średnia, `season`
+  - obserwacje próbki z bieżącego sezonu, tenis: rok, `venue` dom / wyjazd),
+  `tonight_venues` (gospodarz u siebie + gość na wyjeździe), trend (`last5` /
+  `last10`, `vs_leg` ZA / PRZECIW / PŁASKO: różnica większa niż jeden błąd
+  standardowy średniej krótkiego okna, stała niedopasowana `TREND_SE` w
+  `unfitted_constants`), człon sędziego (`referee`, kartki / faule) i notatki
+  SHEET o centrum (`UNFITTED_CONSTANTS` w całości); hokej / koszykówka /
+  siatkówka - p modelu i próbka SPORT_CONFIDENCE (`sample`), dla rynków
+  liczbowych forma z 10 ostatnich meczów każdej drużyny z cache liczona tak,
+  jak liczy SHADOW_SETTLE (`shadow.actual_value`: rynek, okres, strona):
+  `expected` (suma / drużyna: średnia formy, nie model wyceny),
+  `expected_margin_t1` (handicap), `form_hits`, `form_median`, trend; linia zawodnika -
+  średnia modelu gracza (`player_model.jsonl`); CS2 i rynki bez jednostek -
+  `kind: probability`. Sekcja meczu po **W skrócie** ma linię
+  **Prognoza:** (1-2 zdania z liczbami przepisanymi z bloku; bez bloku
+  „brak prognozy”; hook `PROGNOZA` dla raportów dni od 2026-12-05, merge nie
+  odrzuca). Tylko podgląd: nigdy bramka, nigdy cache, nie czyta jej
+  CONFIDENCE ani COUPON; trend PRZECIW to adnotacja (`read_flag`), nigdy
+  usunięcie - usuwa nadal tylko `DEFEKT:` (`READ_REMOVALS_ANNOTATE`).
+  Weryfikator sprawdza, że blok jest i że liczby linii **Prognoza:** się z
+  nim zgadzają (rozbieżność = notatka);
 - najpierw **dossier meczu** (`runs/sofa/<d>/dossier/<sport>_<id>.json`,
   `bet.sofa.dossier`, offline, pisane przez `read_set.py` i `build_slip.py`,
   ścieżka w polu nogi `dossier`): forma z okresami / mapami, odpoczynek i
@@ -413,7 +442,11 @@ na tych samych zasadach zdjęcia co analitycy (`NO_BET` za `DEFEKT: …`,
 `WATCH` za datowany `[WEB:]`, `DEFEKT` albo od 2026-10-29 `RYNEK:`; luka
 model-próbka nie jest powodem - piłkarskie `MODEL_ABOVE_OWN_SAMPLE` zdejmuje
 się samo). Noga zablokowana to zapis wydruku,
-nie defekt. Żadnej rekomendacji stawki.
+nie defekt. Żadnej rekomendacji stawki. Od 2026-12-04 sprawdza też prognozę
+(`forecast`, jego `read_set.py --no-dossier` ją liczy): przy każdej nodze
+przeczytanej przez analityka blok istnieje, a liczby linii **Prognoza:**
+(centrum / oczekiwanie, linia, k/n, trend) są z bloku - rozbieżność to
+notatka `PROGNOZA ROZBIEŻNA`, nigdy usunięcie.
 
 ## 5. Kontrakt rozliczającego
 

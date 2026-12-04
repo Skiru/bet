@@ -103,6 +103,7 @@ from bet.sofa import (  # noqa: E402
     analyses,
     dossier,
     h2h,
+    leg_forecast,
     prematch_lineups,
     priced_rows,
     priced_view,
@@ -116,7 +117,7 @@ from bet.sofa.superbet_names import board_sides, names  # noqa: E402
 from bet.sofa.timeutil import now as utc_now  # noqa: E402
 from bet.sofa.veto import load_reads, load_vetoes  # noqa: E402
 from scripts.sofa.merge_reads import SLIP_READS, SLIP_VETOES  # noqa: E402
-from scripts.sofa.read_set import FIELDS, PRIOR_FIELDS  # noqa: E402
+from scripts.sofa.read_set import FIELDS, PRIOR_FIELDS, subject_sides  # noqa: E402
 
 LOCAL = ZoneInfo("Europe/Warsaw")
 
@@ -459,6 +460,9 @@ def write_read_set(out_dir: Path, result: sb.Result, run: Path | None = None,
         if fetch_lineups:
             print(prematch_lineups.fetch_for_legs(run, every))
         print(dossier.attach(run, every, db_path))
+        # each leg's statistical forecast (bet.sofa.leg_forecast), display only
+        print(leg_forecast.attach(run, every, side_of=subject_sides(run),
+                                  db_path=db_path))
     for sport, legs in by_sport.items():
         (out_dir / f"read_set_slip_{sport}.json").write_text(
             json.dumps(legs, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"

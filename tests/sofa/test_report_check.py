@@ -38,6 +38,7 @@ DEEP = (
 GOOD_BODY = (
     "Dossier przeczytane.\n\n### Dewa - Persijap · sofa:1\n"
     "**W skrócie:** Dewa faworytem u siebie, będzie przy piłce.\n"
+    "**Prognoza:** rożne 9.6 przy linii 7.5 (ZA), próbka 15/18, trend PŁASKO.\n"
     "**Fakty zabójcze (przed siecią):** deszcz, rezerwowy skład\n"
     "**Styl gry i zestawienie.** Dewa gra skrzydłami, 24 dośrodkowania na mecz.\n\n"
     "| noga | pewność | 1/kurs | mecze Dewy | mecze Persijapu | liga | ocena |\n"

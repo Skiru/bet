@@ -150,6 +150,7 @@ prints:
 | `TAG WEB BEZ DATY` | a `[WEB: …]` tag without `publ. <data>` | nie (hook) |
 | `FAKTY ZABÓJCZE` | a full section without its kill facts (a delta inherits them) | nie (hook) |
 | `W SKRÓCIE` | a read section, a delta included, without `**W skrócie:**` | nie (hook) |
+| `PROGNOZA` | a read section, a delta included, without `**Prognoza:**` (the legs' `forecast` block, or "brak prognozy"); reports of days from 2026-12-05 | nie (hook) |
 | `ZESTAWIENIE` | a full football section with a count-market read lacks the **Styl gry i zestawienie** paragraph and its table | nie (hook) |
 | `PRZECIW BEZ ODCZYTU` | a table row `ZESTAWIENIE PRZECIW` with no read of that match carrying a `line` | nie (hook) |
 | `KEEP ZBIORCZY` | a KEEP with `market: null` - one read per family | nie (hook); **tak** for reports of days from 2026-12-02 |
