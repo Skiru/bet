@@ -292,6 +292,43 @@ naszymi ocenami tych samych meczów.
 **Wpływ na kupon dziś: żaden.** Kandydat na pomiar (wymaga replay CONFIDENCE i zgody operatora na
 przełącznik): pewność rodzin statystycznych z wagą rodziny zamiast stałego przesunięcia od ceny.
 
+## 9. Etap 0: czy pewność gubi informację w każdym sporcie i rynku (2026-12-04)
+
+Operator: „ZACZYNAJ!” (etap 0 planu naprawy). Skrypt `skrypty/e0.py`. Wiersze z pewnością
+(08_confidence / 08_refusals, także `_sports`), run dates 10-31..12-03, z wynikiem i ceną bez marży:
+piłka i tenis z `sofa_settled_row`, hokej / koszykówka / siatkówka z `runs/sofa/shadow/<sport>/<d>/settled.json`,
+CS2 z `runs/sofa/cs2/<d>/settled.json`. Połączone: piłka 1 076 240, tenis 168 612, koszykówka 242 419 (72%
+wierszy sportu), hokej 85 440 (69%), CS2 16 829 (76%), siatkówka 14 715 (32% — słaby wynik łączenia).
+Miara jak w 8e: zysk log-loss na 1000 wierszy ponad samą cenę. „Prawdziwa informacja” = surowe p
+ponad 3× szum w obu połowach okresu (10-31..11-16 i 11-17..12-03) i więcej niż pewność.
+
+| sport | rodzina | wiersze | mecze | surowe p | pewność | zostaje | wiersze z pewnością ≥ 0,70 |
+|---|---|---|---|---|---|---|---|
+| piłka | faule | 4 767 | 455 | 3,52 | 0,41 | 12% | 0 |
+| piłka | najwięcej kartek | 3 557 | 1 186 | 2,71 | 0,02 | 1% | 0 |
+| piłka | strzały | 28 108 | 754 | 2,29 | 0,41 | 18% | 2 398 |
+| piłka | rożne | 100 476 | 2 898 | 0,32 | 0,03 | 8% | 20 642 |
+| koszykówka | przechwyty zawodnika | 2 551 | 177 | 4,66 | 1,20 | 26% | 0 |
+| koszykówka | suma kwarty | 10 351 | 1 587 | 2,13 | 0,37 | 17% | 10 |
+| koszykówka | suma meczu | 37 434 | 1 873 | 1,23 | 0,00 | 0% | 8 |
+| koszykówka | suma drużyny | 21 842 | 1 749 | 0,94 | 0,00 | 0% | 0 |
+| koszykówka | faule zawodnika | 4 753 | 222 | 7,87 | 6,55 | 83% | 0 |
+
+- **Hokej (11 rodzin), tenis (16), siatkówka (6), CS2 (7): surowe p nie wnosi trwale nic ponad cenę** —
+  nie ma czego odzyskiwać.
+- W części rodzin pewność niesie **więcej** niż surowe p (propsy NBA: rzuty wolne, zbiórki; CS2 gracze;
+  piłka: obie drużyny powyżej goli w 2. połowie, najwięcej strzałów celnych) — krzywa i dowody linii tam
+  pomagają; nie ruszać.
+- Tam, gdzie informacja ginie, nogi prawie nigdy nie dochodzą do pewności 0,70 (kurs ~1,6–2,2). Na
+  głównym kuponie odzyskanie informacji zmieniłoby coś tylko w strzałach i rożnych; w faulach,
+  najwięcej kartek i sumach koszykówki — tylko w osobnym wyborze (sekcja, test T-STAT-BLEND-FORWARD).
+- Zastrzeżenia: miara w próbie (jeden parametr); linie jednego meczu są powiązane, więc szum przy
+  rodzinach z małą liczbą meczów (przechwyty 177, faule zawodnika 222) jest większy, niż zakłada próg.
+
+**Wniosek dla planu naprawy:** nie przebudowywać pewności w całym pipeline. Zakres to 4 rodziny piłki i
+4 koszykówki. Wpływ na główny kupon: strzały i rożne (pomiar odtworzeniem CONFIDENCE); reszta tylko
+przez osobny wybór.
+
 ## Czego nie sprawdzono
 
 - Ruch ceny do zamknięcia dla typów reguły: zamknięcie jest zapisywane tylko dla nóg-kandydatów
@@ -312,5 +349,5 @@ przełącznik): pewność rodzin statystycznych z wagą rodziny zamiast stałego
   `a1_roi.py` (sekcja 1), `a2_league.py` + `a3.py` (sekcja 2, trwałość),
   `a4_wf.py` (sekcja 2, na pieniądzach), `a5_combo.py` (sekcje 3–4), `b1.py` (7a),
   `b2_clv.py` (7a, zamknięcie), `b3_blend.py` (7b), `b4_blend_rule.py` + `b5_robust.py` (7c),
-  `c1.py` / `c2.py` / `c3_conf.py` (sekcja 8);
+  `c1.py` / `c2.py` / `c3_conf.py` (sekcja 8), `e0.py` (sekcja 9);
   uruchamiane z katalogu roboczego (`STAT_SCR`); `a1_wynik.txt` pełna tabela.

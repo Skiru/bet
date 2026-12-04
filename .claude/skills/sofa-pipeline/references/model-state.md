@@ -1374,7 +1374,13 @@ in stat families (fouls 0.41 vs 3.52 per 1000 rows, shots 0.41 vs 2.29, corners 
 ~90%); conservative at >= 0.70 (hit - conf +1..+4 pp) - a ranking loss, not a safety defect; candidate
 measurement: per-family weight instead of the fixed price-gap offset (replay + go). Grading vs Superbet
 never verified except cards; goal kicks / throw-ins favour UNDER by 4-7.5 pp (possible counting difference);
-the rule without them holds (+12.1% hold-out). Nothing changed; `docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/README.md`.
+the rule without them holds (+12.1% hold-out). Phase 0 across all sports (README section 9, run dates
+10-31..12-03, log-loss gain per 1000 rows over the price, raw p vs confidence): information is lost only in
+football fouls 3.52 -> 0.41, most cards 2.71 -> 0.02, shots 2.29 -> 0.41, corners 0.32 -> 0.03 and
+basketball steals 4.66 -> 1.20, quarter total 2.13 -> 0.37, total 1.23 -> 0.00, team total 0.94 -> 0.00;
+hockey, tennis, volleyball, CS2: raw p carries nothing beyond the price in any family. Most of these legs
+never reach 0.70 (only shots 2,398 and corners 20,642 rows), so a confidence fix touches the coupon only
+there. Nothing changed; `docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/README.md`.
 
 ## (e) Open questions, not modelled yet, before the next refit
 
