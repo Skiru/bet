@@ -413,7 +413,9 @@ def without_awarded(history: list[FootballResult]) -> list[FootballResult]:
 # 2026-10-04.5: a "Coverage canceled" finish is no completed match.
 # 2026-10-29.1: a result carries `awarded` (Sofascore isAwarded).
 # 2026-10-30.1: a result carries `knockout` (comparability.is_knockout).
-HISTORY_PARSER_VERSION = "2026-10-30.1"
+# 2026-12-04.1: a partial feed's fouls total of 1-5 is no count
+# (PARTIAL_FEED_MIN_TOTAL; the placeholder 1-0 of 10-12..11-08).
+HISTORY_PARSER_VERSION = "2026-12-04.1"
 
 
 # --- Regional groups (2026-10-02) -------------------------------------------

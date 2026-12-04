@@ -508,7 +508,54 @@ PLACEHOLDER_COMPANIONS = frozenset(
 #    corners). Expected genuine
 #    losses: ~70 matches. Total 2 is also high there (1.68% vs 0.57%) but
 #    that is about two thirds placeholder at most, so it is not refused.
-PARTIAL_FEED_MIN_TOTAL: dict[str, float] = {"cornerKicks": 1.0}
+#
+#    fouls (2026-12-04, data/stat_2026-12-04/fouls_feed/): from the week of
+#    2026-10-12 the partial feeds sent a placeholder fouls pair - 1-0 / 0-1
+#    on 692 of the 2,146 partial payloads of 10-15..12-03, a total of 1-5 on
+#    59-67% of them in the weeks of 10-19..11-02, 9% in mid-November, 2%
+#    from 11-23 (84 competitions, the 21 of trends_football.md 8.3 among
+#    them; under 1.8% a week before 10-12) - beside
+#    corners and cards as usual (median corners 9 either way). The same
+#    payloads half-count other keys (shots on target median 0, throw-ins
+#    20); the full feed is untouched (fouls 24.7 a match, under 15 4.3-4.7%
+#    in every month from August). A negative binomial on both teams' fouls rates in
+#    their other matches (dispersion fitted on the full feed, 1/r 0.0115)
+#    expects 0.8 partial-feed totals of 1-5 in the 22,392 cached partial
+#    payloads; 953 are there (+473 nil-nil, clause a). Bounded instead by
+#    the full feed's own tail (24 totals of 1-5 in 82,749 - itself mostly
+#    placeholder by the model), the expected genuine losses are ~6.5: >99%
+#    are placeholders. Total 5 alone: 40 seen, 0.6 (model) / 3.0 (full-feed
+#    bound) genuine. Totals 6-8 are not refused (184 seen, 15-50 genuine).
+#    A competition rule is not needed: the placeholder is the match's own
+#    pair. Partial payloads carry no halves (0.26%), so the per-half fouls
+#    were never fed by them.
+#
+#    throwIns / goalKicks (2026-12-04, data/stat_2026-12-04/partial_feed_rest/
+#    m1.py, m2.py; the same model, dispersion from the full feed): a partial
+#    feed's throw-in total of 16 or less, a goal-kick total of 4 or less.
+#    Their zeros were already refused (ZERO_MEANS_UNTRACKED: a throw-in side
+#    at 0, a goal-kick 0-0); these are the half-counted totals beside them.
+#    throwIns (full feed 43.6 a match, 1/r 0.0210): of 10,587 partial pairs
+#    without a zero, 871 total 2-16 where the model expects 3.0 genuine and
+#    the full feed's own tail 7.8 (99.1-99.7% placeholder); total 16 alone 62
+#    seen, 1.4 / 3.4 genuine. Totals 17-20 are not refused (272 seen, 23-47
+#    genuine: the half-counted payloads reach ~20, past any clean cut).
+#    goalKicks (full feed 16.7, 1/r 0.0053): of 10,082 partial pairs
+#    without a 0-0, 1,113 total 1-4 where 5.3 / 3.9 are genuine (99.5%+);
+#    total 4 alone 131 seen, 4.0 / 2.4 genuine; total 5 (158 seen, 9.5-11.6
+#    genuine, 93-94%) is not refused. shotsOnGoal has no floor: a partial
+#    total of 1 is 404 seen against 72 (model) / 54 (full-feed bound)
+#    genuine, 80-87% placeholder, below the cut (beside a fouls placeholder
+#    it is 79 against 2.8, a lead not a rule). totalShotsOnGoal is almost
+#    never in a partial feed (133 payloads). Every key here is a count with
+#    no 0-0 / companion clause of its own beyond ZERO_PAIR_GUARDED, so a key
+#    only in this table (throwIns, goalKicks) gets clause c and nothing else.
+PARTIAL_FEED_MIN_TOTAL: dict[str, float] = {
+    "cornerKicks": 1.0,
+    "fouls": 5.0,
+    "throwIns": 16.0,
+    "goalKicks": 4.0,
+}
 IMPLIED_BY_ZERO: dict[str, frozenset[str]] = {
     # No shot at all means none of its parts.
     "totalShotsOnGoal": frozenset({"shotsOnGoal", "shotsOffGoal"}),
@@ -521,23 +568,28 @@ def zero_pair_not_recorded(
     """Why this full-match pair is the provider not counting, or None.
 
     A 0-0 (clauses a and b), or a partial feed's total at or under
-    PARTIAL_FEED_MIN_TOTAL (clause c: a single corner).
+    PARTIAL_FEED_MIN_TOTAL (clause c: a single corner; five fouls; 16
+    throw-ins; four goal kicks).
 
     ``all_stats`` is the payload's ALL period. Returns a short note naming
     the evidence (the clause and the companion), so a gap can say why.
     """
-    if key not in ZERO_PAIR_GUARDED or not all_stats:
+    floor = PARTIAL_FEED_MIN_TOTAL.get(key)
+    if (key not in ZERO_PAIR_GUARDED and floor is None) or not all_stats:
         return None
     pair = all_stats.get(key)
     if pair is None:
         return None
     full_feed = FULL_FEED_MARKER in all_stats
-    floor = PARTIAL_FEED_MIN_TOTAL.get(key)
     if not full_feed and floor is not None and 0 < pair[0] + pair[1] <= floor:
         return (
             f"{key} {pair[0]:g}-{pair[1]:g} in a partial feed (no {FULL_FEED_MARKER}):"
             f" a total of {floor:g} or less is not a count"
         )
+    if key not in ZERO_PAIR_GUARDED:
+        # Clause c only (throwIns, goalKicks): their zeros are
+        # ZERO_MEANS_UNTRACKED's, checked before this in every caller.
+        return None
     if pair[0] != 0 or pair[1] != 0:
         return None
     if full_feed and key not in NEED_FULL_FEED:

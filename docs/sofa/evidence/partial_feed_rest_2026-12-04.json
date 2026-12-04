@@ -1,0 +1,836 @@
+{
+ "_doc": "Verbatim Sofascore /statistics payloads (sofa_event_stats.statistics_json, read 2026-12-04) of five partial-feed football matches (no `passes`), for tests/sofa/test_partial_feed_rest.py: the floors metrics.PARTIAL_FEED_MIN_TOTAL throwIns 16 / goalKicks 4 at and around their cut. Measurement: data/stat_2026-12-04/partial_feed_rest/ (m1.py, m2.py).",
+ "events": [
+  {
+   "sofascore_event_id": 16384830,
+   "unique_tournament_id": 224,
+   "date": "2026-11-07",
+   "note": "throw-ins 10-2 (total 12) and goal kicks 1-1 (total 2), refused, beside corners 3-7 and fouls 11-22 (kept)",
+   "statistics": {
+    "statistics": [
+     {
+      "period": "ALL",
+      "groups": [
+       {
+        "groupName": "Match overview",
+        "statisticsItems": [
+         {
+          "name": "Ball possession",
+          "home": "60%",
+          "away": "40%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 60,
+          "awayValue": 40,
+          "renderType": 2,
+          "key": "ballPossession"
+         },
+         {
+          "name": "Corner kicks",
+          "home": "3",
+          "away": "7",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 7,
+          "renderType": 1,
+          "key": "cornerKicks"
+         },
+         {
+          "name": "Fouls",
+          "home": "11",
+          "away": "22",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 11,
+          "awayValue": 22,
+          "renderType": 1,
+          "key": "fouls"
+         },
+         {
+          "name": "Free kicks",
+          "home": "21",
+          "away": "14",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 21,
+          "awayValue": 14,
+          "renderType": 1,
+          "key": "freeKicks"
+         },
+         {
+          "name": "Yellow cards",
+          "home": "1",
+          "away": "1",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "yellowCards"
+         },
+         {
+          "name": "Red cards",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "redCards"
+         }
+        ]
+       },
+       {
+        "groupName": "Shots",
+        "statisticsItems": [
+         {
+          "name": "Shots on target",
+          "home": "3",
+          "away": "3",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "shotsOnGoal"
+         },
+         {
+          "name": "Shots off target",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "shotsOffGoal"
+         }
+        ]
+       },
+       {
+        "groupName": "Attack",
+        "statisticsItems": [
+         {
+          "name": "Offsides",
+          "home": "1",
+          "away": "1",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "offsides"
+         }
+        ]
+       },
+       {
+        "groupName": "Passes",
+        "statisticsItems": [
+         {
+          "name": "Throw-ins",
+          "home": "10",
+          "away": "2",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 10,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "throwIns"
+         }
+        ]
+       },
+       {
+        "groupName": "Goalkeeping",
+        "statisticsItems": [
+         {
+          "name": "Goal kicks",
+          "home": "1",
+          "away": "1",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "goalKicks"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "sofascore_event_id": 17512006,
+   "unique_tournament_id": 10297,
+   "date": "2026-11-23",
+   "note": "goal kicks 3-1 (total 4, refused) beside throw-ins 17-13 (kept)",
+   "statistics": {
+    "statistics": [
+     {
+      "period": "ALL",
+      "groups": [
+       {
+        "groupName": "Match overview",
+        "statisticsItems": [
+         {
+          "name": "Ball possession",
+          "home": "69%",
+          "away": "31%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 69,
+          "awayValue": 31,
+          "renderType": 2,
+          "key": "ballPossession"
+         },
+         {
+          "name": "Corner kicks",
+          "home": "12",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 12,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "cornerKicks"
+         },
+         {
+          "name": "Fouls",
+          "home": "8",
+          "away": "5",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 8,
+          "awayValue": 5,
+          "renderType": 1,
+          "key": "fouls"
+         },
+         {
+          "name": "Free kicks",
+          "home": "10",
+          "away": "10",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 10,
+          "awayValue": 10,
+          "renderType": 1,
+          "key": "freeKicks"
+         },
+         {
+          "name": "Yellow cards",
+          "home": "2",
+          "away": "3",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "yellowCards"
+         },
+         {
+          "name": "Red cards",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "redCards"
+         }
+        ]
+       },
+       {
+        "groupName": "Shots",
+        "statisticsItems": [
+         {
+          "name": "Shots on target",
+          "home": "4",
+          "away": "4",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "shotsOnGoal"
+         },
+         {
+          "name": "Shots off target",
+          "home": "1",
+          "away": "4",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "shotsOffGoal"
+         }
+        ]
+       },
+       {
+        "groupName": "Attack",
+        "statisticsItems": [
+         {
+          "name": "Offsides",
+          "home": "1",
+          "away": "1",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "offsides"
+         }
+        ]
+       },
+       {
+        "groupName": "Passes",
+        "statisticsItems": [
+         {
+          "name": "Throw-ins",
+          "home": "17",
+          "away": "13",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 17,
+          "awayValue": 13,
+          "renderType": 1,
+          "key": "throwIns"
+         }
+        ]
+       },
+       {
+        "groupName": "Goalkeeping",
+        "statisticsItems": [
+         {
+          "name": "Goal kicks",
+          "home": "3",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "goalKicks"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "sofascore_event_id": 17358992,
+   "unique_tournament_id": 19011,
+   "date": "2026-10-25",
+   "note": "throw-ins 8-8 (total 16, refused) beside goal kicks 4-6 (kept)",
+   "statistics": {
+    "statistics": [
+     {
+      "period": "ALL",
+      "groups": [
+       {
+        "groupName": "Match overview",
+        "statisticsItems": [
+         {
+          "name": "Corner kicks",
+          "home": "4",
+          "away": "8",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 8,
+          "renderType": 1,
+          "key": "cornerKicks"
+         },
+         {
+          "name": "Free kicks",
+          "home": "21",
+          "away": "16",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 21,
+          "awayValue": 16,
+          "renderType": 1,
+          "key": "freeKicks"
+         },
+         {
+          "name": "Yellow cards",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "yellowCards"
+         },
+         {
+          "name": "Red cards",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "redCards"
+         }
+        ]
+       },
+       {
+        "groupName": "Attack",
+        "statisticsItems": [
+         {
+          "name": "Offsides",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "offsides"
+         }
+        ]
+       },
+       {
+        "groupName": "Passes",
+        "statisticsItems": [
+         {
+          "name": "Throw-ins",
+          "home": "8",
+          "away": "8",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 8,
+          "awayValue": 8,
+          "renderType": 1,
+          "key": "throwIns"
+         }
+        ]
+       },
+       {
+        "groupName": "Goalkeeping",
+        "statisticsItems": [
+         {
+          "name": "Goal kicks",
+          "home": "4",
+          "away": "6",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 6,
+          "renderType": 1,
+          "key": "goalKicks"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "sofascore_event_id": 17372922,
+   "unique_tournament_id": 965,
+   "date": "2026-10-23",
+   "note": "throw-ins 10-7 (total 17, kept)",
+   "statistics": {
+    "statistics": [
+     {
+      "period": "ALL",
+      "groups": [
+       {
+        "groupName": "Match overview",
+        "statisticsItems": [
+         {
+          "name": "Ball possession",
+          "home": "60%",
+          "away": "40%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 60,
+          "awayValue": 40,
+          "renderType": 2,
+          "key": "ballPossession"
+         },
+         {
+          "name": "Corner kicks",
+          "home": "4",
+          "away": "7",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 7,
+          "renderType": 1,
+          "key": "cornerKicks"
+         },
+         {
+          "name": "Fouls",
+          "home": "17",
+          "away": "8",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 17,
+          "awayValue": 8,
+          "renderType": 1,
+          "key": "fouls"
+         },
+         {
+          "name": "Free kicks",
+          "home": "7",
+          "away": "18",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 7,
+          "awayValue": 18,
+          "renderType": 1,
+          "key": "freeKicks"
+         },
+         {
+          "name": "Yellow cards",
+          "home": "2",
+          "away": "3",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "yellowCards"
+         },
+         {
+          "name": "Red cards",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "redCards"
+         }
+        ]
+       },
+       {
+        "groupName": "Shots",
+        "statisticsItems": [
+         {
+          "name": "Shots on target",
+          "home": "4",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "shotsOnGoal"
+         },
+         {
+          "name": "Hit woodwork",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "hitWoodwork"
+         },
+         {
+          "name": "Shots off target",
+          "home": "4",
+          "away": "3",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "shotsOffGoal"
+         },
+         {
+          "name": "Blocked shots",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "blockedScoringAttempt"
+         }
+        ]
+       },
+       {
+        "groupName": "Attack",
+        "statisticsItems": [
+         {
+          "name": "Offsides",
+          "home": "1",
+          "away": "0",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "offsides"
+         }
+        ]
+       },
+       {
+        "groupName": "Passes",
+        "statisticsItems": [
+         {
+          "name": "Throw-ins",
+          "home": "10",
+          "away": "7",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 10,
+          "awayValue": 7,
+          "renderType": 1,
+          "key": "throwIns"
+         }
+        ]
+       },
+       {
+        "groupName": "Goalkeeping",
+        "statisticsItems": [
+         {
+          "name": "Goal kicks",
+          "home": "8",
+          "away": "8",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 8,
+          "awayValue": 8,
+          "renderType": 1,
+          "key": "goalKicks"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "sofascore_event_id": 17599138,
+   "unique_tournament_id": 965,
+   "date": "2026-11-22",
+   "note": "goal kicks 3-2 (total 5, kept)",
+   "statistics": {
+    "statistics": [
+     {
+      "period": "ALL",
+      "groups": [
+       {
+        "groupName": "Match overview",
+        "statisticsItems": [
+         {
+          "name": "Ball possession",
+          "home": "60%",
+          "away": "40%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 60,
+          "awayValue": 40,
+          "renderType": 2,
+          "key": "ballPossession"
+         },
+         {
+          "name": "Corner kicks",
+          "home": "3",
+          "away": "3",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "cornerKicks"
+         },
+         {
+          "name": "Fouls",
+          "home": "6",
+          "away": "10",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 6,
+          "awayValue": 10,
+          "renderType": 1,
+          "key": "fouls"
+         },
+         {
+          "name": "Free kicks",
+          "home": "10",
+          "away": "6",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 10,
+          "awayValue": 6,
+          "renderType": 1,
+          "key": "freeKicks"
+         },
+         {
+          "name": "Yellow cards",
+          "home": "1",
+          "away": "1",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "yellowCards"
+         },
+         {
+          "name": "Red cards",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "redCards"
+         }
+        ]
+       },
+       {
+        "groupName": "Shots",
+        "statisticsItems": [
+         {
+          "name": "Shots on target",
+          "home": "6",
+          "away": "2",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 6,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "shotsOnGoal"
+         },
+         {
+          "name": "Shots off target",
+          "home": "13",
+          "away": "4",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 13,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "shotsOffGoal"
+         }
+        ]
+       },
+       {
+        "groupName": "Attack",
+        "statisticsItems": [
+         {
+          "name": "Offsides",
+          "home": "0",
+          "away": "1",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "offsides"
+         }
+        ]
+       },
+       {
+        "groupName": "Passes",
+        "statisticsItems": [
+         {
+          "name": "Throw-ins",
+          "home": "24",
+          "away": "19",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 24,
+          "awayValue": 19,
+          "renderType": 1,
+          "key": "throwIns"
+         }
+        ]
+       },
+       {
+        "groupName": "Goalkeeping",
+        "statisticsItems": [
+         {
+          "name": "Goal kicks",
+          "home": "3",
+          "away": "2",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "goalKicks"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

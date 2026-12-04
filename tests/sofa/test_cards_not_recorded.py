@@ -298,7 +298,7 @@ def test_single_corner_rule(
     if full:
         all_stats["passes"] = (300.0, 250.0)
     assert bool(zero_pair_not_recorded("cornerKicks", all_stats)) is refused
-    assert PARTIAL_FEED_MIN_TOTAL == {"cornerKicks": 1.0}
+    assert PARTIAL_FEED_MIN_TOTAL["cornerKicks"] == 1.0
 
 
 def test_single_corner_halves_inherit() -> None:
