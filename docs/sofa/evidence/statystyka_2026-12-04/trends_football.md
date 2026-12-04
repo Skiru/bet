@@ -138,3 +138,61 @@ SHEET już trzyma książkę: `football_book = _book(False)` (`run_sheet.py:3976
 | offsides_for | 6 / - / 60 / 0,8 | -14,6 [-20,4; -9,1] | -13,3 | -1,4 [-2,2; -0,6] | +0,73 -> +0,72 | +0,6 [-5,5; +7,4] |
 
 Odpadają (CI w czystym oknie obejmuje zero lub gorzej): sumy rzutów rożnych (całość / 1. / 2. połowa), cards_points_total, shots_on_target_*, offsides_total, corners_for; gorsze w czystym oknie: shots_total +33,4 [+10,2; +57,4] (i luka -1,06 pp), shots_1h_total +29,2, shots_1h_for +5,9. W 4 z 5 rodzin zysk daje samo K / W przy EQ10 (okno nic nie dodaje); tylko cards_points_for ma zysk okna. K = 60 to brzeg siatki (corners_2h_for, offsides_for). Pomiar przez replay, nie przez `bet.sofa.sample_window` - równoważność implementacji nie sprawdzona.
+
+## 10. Faule po poprawce feedu
+
+Skrypty i wyniki: `data/stat_2026-12-04/fouls_remeasure/` (`verify_feed.py` + `refused.json`, `collect_fouls.py` = niezmieniony `collect_rows.py` z oknem 40 tylko dla fauli, `compare_rows.py`, `remeasure.py` -> `results.json` / `recipe.json`, ten sam skrypt na starych wierszach -> `results_prefix.json`, `extra_se.py`, `code_check.py` / `code_check.log`, `code_check_window.py`, `STATE.md`). Schemat, siatka i reguła wyboru jak w sekcji 9 (`final_recipe.py`); zainstalowana krzywa `calibration_path_for("2026-12-04")` = `sofa_confidence_calibration.next.2026-11-09.json`. Baza tylko `mode=ro`, bez sieci, nic nie włączone.
+
+**Werdykt: przechodzi tylko fouls_1h_total** (X40h10, prior statyczny, K 8, W 0,3; `recipe.json`). fouls_total, fouls_for, fouls_1h_for - nie. **Prior bieżący po poprawce jest gorszy od statycznego we wszystkich czterech rodzinach** - przewaga z 8.2 / 8.3 była artefaktem defektu. **Zawyżenie i nadmierna obietnica fouls_total / fouls_for znikają dzięki samej poprawce feedu**, nie dzięki przepisowi.
+
+### 10.1 Czy poprawka działa w powtórce
+
+* Pickle `data/cache/football_history.pkl` jest sparsowany parserem `2026-12-04.1` (odcisk = bieżący odcisk bazy), więc powtórka czyta reguły `metrics.extract_metric` -> `zero_pair_not_recorded` (klauzula c, `PARTIAL_FEED_MIN_TOTAL["fouls"] = 5`; dla połówek sprawdzana para ALL).
+* W `sofa_event_stats` jest 24 616 niepełnych payloadów z faulami; odrzuconych dla fauli 1 681: **1 014 z sumą 1-5 (nowa reguła)** i 667 z 0-0 (odrzucane już wcześniej). W historii (mecze zakończone, bez towarzyskich): 953 nowo odrzucone (780 w czystym oknie 10-17..12-03, 25 w HOLD-OUT przed 10-17, 113 na DEV, 35 przed 2025-06) + 473 z 0-0.
+* **Żaden odrzucony payload nie ma `fouls_for` / `fouls_1h_for` w `values`.** Okna powtórki i `RatingBook.update` (`football_rating.py:1097-1110`) czytają tylko `r.values`, więc odrzucone pary nie wchodzą do próbek, stawek ligi ani ratingów; **jako cel nie został żaden** (0 w każdej z czterech rodzin, `compare_rows.json`).
+* Stare -> nowe wiersze fouls_total: 69 030 -> 68 298 meczów, 763 ubyło (649 w czystym oknie; 672 to odrzucone payloady, reszta to utrata minimum 5 obserwacji strony lub zmiany bazy między pickle'ami - nierozdzielone; 31 nowych meczów to statystyki dopisane do bazy w międzyczasie). fouls_total <= 5 w czystym oknie: 627 -> 4. Stawka ligi z książki w czystym oknie wyżej o +0,37 (fouls_total) / +0,19 (fouls_for). Cele fouls_1h_* bez zmian (niepełny feed nie ma połówek); zmieniły się tylko okna przez rating / korektę przeciwnika.
+* **Resztka defektu:** w 21 rozgrywkach z 8.3 średnia po poprawce to 25,2-26,4 na mecz we VII-XI, ale w listopadzie 13,7% meczów ma < 15 fauli (reszta rozgrywek 4,8-5,4%; 131 meczów, 114 z niepełnego feedu: sumy 6-14 nie są odrzucane). Na pomiar wpływa to słabo (czyste okno z nimi i bez nich różni się o <= 1,9 x1e-4 w log score w każdym ramieniu i o 0,04 w obciążeniu fouls_total).
+
+### 10.2 Wynik (x1e-4 nat na wiersz, ujemne = lepiej; 95% CI bootstrap po meczach)
+
+| rodzina | LIVE (K / W) | wybór DEV | czyste vs LIVE | HOLD-OUT vs LIVE | prior bieżący, K / W LIVE: czyste / HOLD-OUT | luka >= 0,70 czyste, LIVE -> wybór (pp) | obciążenie czyste, LIVE -> wybór | bramka |
+|---|---|---|---|---|---|---|---|---|
+| fouls_total | 2 / 0,5 | X40h10, statyczny, 8 / 0,4 | -17,2 [-37,2; +4,4] | -26,7 [-38,6; -15,9] | +4,1 [-0,3; +8,3] / **+4,8 [+2,7; +6,9]** | +0,83 [+0,33; +1,40] -> +0,66 | +0,127 [-0,008; +0,253] -> +0,043 | nie (CI czystego przez zero) |
+| fouls_for | 15 / 0,65 | EQ40, statyczny, 60 / 0,6 | +6,7 [-1,9; +16,0] | +3,2 [-1,9; +8,1] | **+9,2 [+0,7; +18,0]** / **+12,7 [+8,4; +16,7]** | +0,29 [-0,08; +0,61] -> +0,23 | +0,083 [+0,016; +0,144] -> +0,071 | nie |
+| **fouls_1h_total** | 15 / 0,5 | **X40h10, statyczny, 8 / 0,3** | **-27,0 [-44,1; -10,5]** | **-13,3 [-24,6; -2,8]** | +12,0 [-2,8; +26,4] / **+21,0 [+13,7; +28,7]** | -0,21 [-0,92; +0,39] -> -0,18 | -0,030 -> -0,049 (oba CI przez zero) | **tak** |
+| fouls_1h_for | 15 / 0,7 | X10h3, statyczny, 25 / 0,7 | -0,6 [-6,7; +5,2] | -2,2 [-5,6; +1,1] | **+8,8 [+2,2; +14,8]** / **+11,7 [+8,7; +14,8]** | -0,59 [-1,06; -0,14] -> -0,57 | -0,009 -> -0,010 | nie |
+
+Mecze: fouls_total / fouls_for 25 066 HOLD-OUT, 7 881 czyste (7 672 bez 21 rozgrywek); fouls_1h_* 10 101 / 3 543. Bramka (wszystkie warunki): wybór DEV != LIVE, górna granica CI w czystym oknie < 0, HOLD-OUT tego samego znaku, |luka >= 0,70| nie gorsza o > 1 pp, żadne okno gorsze z CI powyżej zera.
+
+* **fouls_total:** długie okno (X40h10) jest teraz lepsze na HOLD-OUT (-26,7) - "faule: NIE" z sekcji 2 (+57,4) wynikało z defektu. W czystym oknie zysk jest tego samego znaku, ale CI obejmuje zero (-17,2 [-37,2; +4,4]; bez 21 rozgrywek -16,2 [-36,1; +5,4]). Najlepszy wariant z priorem bieżącym (X40h10, K 3, W 0,3) nie wygrał DEV (31 254,5 vs 31 241,1 x1e-4; prior statyczny przecieka do DEV), a w czystym oknie też dotyka zera (-22,5 [-43,7; +0,3]). Błąd kwadratowy (bez dyspersji, `extra_se.json`): HOLD-OUT -0,209 [-0,285; -0,136], czyste -0,145 [-0,281; +0,004]. Wniosek: kandydat do testu naprzód / ponownego pomiaru, gdy czyste okno urośnie; nie na listę dziś.
+* **fouls_for:** brak zysku w żadnym oknie; prior bieżący gorszy.
+* **fouls_1h_total:** spełnia wszystkie warunki; bez 21 rozgrywek -26,9 [-44,1; -9,3] (to sprawdzenie, którego brakowało w 8.4). Błąd kwadratowy: czyste -0,060 [-0,100; -0,020], HOLD-OUT -0,029 [-0,056; -0,005]. Okno 40 to brzeg siatki. Brier na liniach Superbetu (HOLD-OUT, 666 linii / 325 meczów) -9,1 [-34,2; +19,2], n.s. Wybór DEV i wynik są takie same jak przed poprawką (-27,2 w czystym oknie): połówek defekt nie dotyczył.
+* **fouls_1h_for:** zysk w granicach szumu.
+
+### 10.3 Przed / po poprawce (ten sam skrypt na starych wierszach, `results_prefix.json`; odtwarza 8.2 / 8.3 co do cyfry)
+
+| | fouls_total przed -> po | fouls_for przed -> po |
+|---|---|---|
+| obciążenie LIVE, czyste okno | +1,333 -> **+0,127** | +0,670 -> **+0,083** |
+| obciążenie LIVE, czyste bez 21 rozgrywek | +0,697 -> +0,083 | +0,358 -> +0,061 |
+| obciążenie LIVE, HOLD-OUT | +0,360 -> -0,048 | +0,203 -> +0,004 |
+| luka >= 0,70, czyste (pp) | -1,36 -> **+0,83** | -2,12 -> **+0,29** |
+| luka >= 0,70, czyste bez 21 (pp) | -0,43 -> +0,90 | -1,08 -> +0,34 |
+| prior bieżący (K / W LIVE) vs LIVE, czyste | -52,1 -> +4,1 | -126,2 -> +9,2 |
+| prior bieżący vs LIVE, czyste bez 21 | -20,3 -> +4,6 | -40,3 -> +10,9 |
+| wybór DEV vs LIVE, czyste | +103,2 -> -17,2 | +59,2 -> +6,7 |
+
+**Nadmierną obietnicę krzywej przy >= 0,70 zamknęła sama poprawka feedu**: zawyżony środek i placeholdery 1-5 jako cele dawały -1,36 / -2,12 pp; po poprawce krzywa przy >= 0,70 lekko zaniża (fouls_total +0,83 [+0,33; +1,40] pp). Przepis tego nie zmienia (|Δ| <= 0,17 pp). fouls_1h_for ma małą nadmierną obietnicę niezwiązaną z defektem (-0,59 [-1,06; -0,14] czyste, -0,73 HOLD-OUT); przepis jej nie zamyka. **8.4 (prior bieżący dla fauli) nieaktualne**: po poprawce prior bieżący jest gorszy na HOLD-OUT z CI powyżej zera we wszystkich czterech rodzinach.
+
+### 10.4 Czy kod liczy to, co powtórka
+
+* **Prior "running"** (`sample_window.WindowCell.prior == "running"` -> `run_sheet.centre_prior` -> `run_sheet.running_prior`): wywołany na książce zbudowanej tak jak w SHEET (`football_rating.replay` z flagami `epochs` dnia i `cup_book_args`, cięcie o 00:00Z dnia). Dla pierwszego meczu dnia w każdej rozgrywce wynik równy priorowi powtórki co do precyzji float32 (2026-11-25: 28 meczów fouls_total / fouls_for, 14 fouls_1h_*, maks. |Δ| 9,5e-7). Wzór ten sam: suma stawek dla `_total`, średnia dla `_for`, `league_rates` nie-strict, ta sama globalna rezerwa. **Różnica tylko w czasie:** SHEET zamraża książkę o 00:00Z dnia budowy, powtórka aktualizuje ją po każdym meczu, więc późniejsze mecze tego samego dnia różnią się (średnio |Δ| 0,22, maks. 1,68 dla fouls_total; największe tam, gdzie młoda liga przekracza `MIN_LEAGUE_MATCHES` w ciągu dnia i przechodzi z globalnej stawki na własną). 2026-10-20: |Δ| do 0,02 także dla pierwszych meczów, bo `AWARDED_EXCLUDED` był wtedy wyłączony (książka SHEET liczyła walkowery, powtórka zawsze je wyklucza; potwierdzone po 1 walkowerze w 11535 / 11539). Przechodzący przepis używa priora statycznego, więc to go nie dotyczy.
+* **Średnia okna:** `sample_window.pooled_mean` = `analyze.wmean` (maks. |Δ| średniej i n_eff 6e-14 na 400 wierszach fouls_for i fouls_1h_total, warianty EQ10 / X10h3 / X40h10 / EQ40) przy tych samych obserwacjach i tym samym oznaczeniu wspólnego meczu. **Różnice wejścia dla sumy** (dotyczą fouls_1h_total): (a) SHEET łączy trzy pule (`correct_total`: side_a, side_b, h2h), a mecz h2h spoza obu okien wchodzi z własną rangą; powtórka nie ma h2h; (b) wspólny mecz: powtórka usuwa go po stronie gości, gdy jest w 40 ostatnich meczach gospodarzy, `pooled_mean` - gdy jest w najnowszych n; przy n = 40 to samo; (c) korekta przeciwnika: SHEET dzisiejszą książką (`SampleCorrector`), powtórka książką z chwili obserwacji; (d) okno SHEET budują reguły SAMPLES (rezerwy, cięcie konfliktów, bramka tożsamości per rodzina), powtórka - historia bez walkowerów.
+* **Dyspersja fouls_1h_*:** brak wpisu w `sofa_count_dispersion.json`; SHEET bierze rozrzut z próbki (`sheet_predictive_sd` z dispersion None), powtórka alpha momentów z DEV, która spada do podłogi 1e-4 (praktycznie Poisson). Zysk środka potwierdza błąd kwadratowy (bez założenia o dyspersji); luka kalibracji fouls_1h_* jest liczona z p Poissona, nie z p SHEET - przybliżenie.
+
+### 10.5 Czego nie sprawdzono
+
+* Przebiegu SHEET / CONFIDENCE z fouls_1h_total w `sofa_football_sample_window.json` (E2E) ani testu naprzód. Dopisanie rodziny zmienia to, co drukuje, więc to decyzja operatora (data przełącznika). SAMPLES chodzi już 40 meczów na stronę (`wide_n` = 40 przez cards_points_for), więc okno się nie wydłuża, dochodzą tylko metryki fouls_1h_total / fouls_1h_for.
+* Puli h2h, łańcucha priora statycznego SHEET (`sample_prior` / `resolve_prior`, liga drużyn, pula kobiet) wobec `get_prior` powtórki, mnożników łańcucha środka (sędzia, closeness, stan gry, count stretch, faza sezonu, schedule term), książki z tabelą formy dla W.
+* Refitu krzywych, dyspersji fouls_total / fouls_for i `sofa_league_baselines.json` na historii po poprawce (czy ich dopasowanie widziało placeholdery z 10-12..10-16 - niesprawdzone).
+* Sum 6-14 z niepełnego feedu w 21 rozgrywkach (resztka z 10.1) i nachylenia fauli na liniach Superbetu (0,45, sekcja 6) po poprawce; fouls_2h_*.

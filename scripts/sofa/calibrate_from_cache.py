@@ -64,6 +64,15 @@ targets;
 `--tennis-set-ratings` adds the per-set games and sets_total rows, priced
 off the tennis rating's neighbours (tennis_rating.SET_RATING_PRICED_MARKETS).
 
+Not carried yet: epochs.TENNIS_GAMES_DECIDER_FORMAT (statistics-first
+2026-12-04, bet.sofa.tennis_games_decider - SHEET recounts each deciding set
+of the tennis games_total sample, tier prior and neighbours, and the
+games_won_for neighbours, by the as-of chance of a match tiebreak). This
+replay prices those rows as played; while the switch is on it says so on
+stderr and prepare_refit warns (UNREPLAYED_AUDIT_SWITCHES). The next refit
+of those curves should learn the rule first (docs/sofa/evidence/
+statystyka_2026-12-04/tennis_games.md, implementation sketch).
+
 Football player markets (F54, since 2026-10-03) are replayed beside the team
 markets, from the cached `/lineups` - see `build_player_rows`. Their rows
 carry the same marking (run_date 'cache-calibration', p_bar = p_central,
@@ -79,6 +88,7 @@ import json
 import math
 import sqlite3
 import statistics
+import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -3547,6 +3557,12 @@ def main() -> int:
                          f"not in {sorted(JOINT_BASES)}")
     rating: RatingReplay | None = None
     if args.tennis_rating == "include" and args.players != "only":
+        if epochs.tennis_games_decider_format(
+                datetime.now(UTC).strftime("%Y-%m-%d")):
+            print("WARNING: epochs.TENNIS_GAMES_DECIDER_FORMAT is on and this "
+                  "replay does not carry it - the tennis games_total / "
+                  "games_won_for rows are priced with every deciding set as "
+                  "played (bet.sofa.tennis_games_decider)", file=sys.stderr)
         rating = RatingReplay.from_db(db_path, args.tennis_scoped_table,
                                       score_winner=args.tennis_score_winner)
         if rating is None:

@@ -325,6 +325,9 @@ def test_the_settle_time_number_reads_the_games_own_competition(
     assert on[pm.NBA_BACK_TO_BACK_KEY] is True and on["model_p"] != off["model_p"]
     # the listing says NBA, the game's own payload another league: no form
     assert settle(EUROLEAGUE, ON) == off
+    # tipped off before the switch's clock, settled after it (a resettle
+    # sweep on the game's own day): priced without the form, settled so
+    assert settle(NBA, KICKOFF + timedelta(hours=1)) == off
 
 
 def test_the_sport_leg_carries_the_marker_of_its_pregame_row(tmp_path: Path) -> None:

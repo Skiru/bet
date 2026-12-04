@@ -2053,6 +2053,12 @@ UNREPLAYED_AUDIT_SWITCHES: tuple[tuple[str, Callable[..., bool], str], ...] = (
      "starts for other teams"),
     ("PLAYER_SLUG_NAME (P5)", epochs.player_slug_name,
      "the football player curves: no player is found by his slug"),
+    # statistics-first 2026-12-04 (tennis_games): calibrate_from_cache prices
+    # the tennis games rows on the old sample / tier prior / neighbours
+    ("TENNIS_GAMES_DECIDER_FORMAT", epochs.tennis_games_decider_format,
+     "the tennis games_total / games_won_for curves: every deciding set "
+     "counted as played (a match tiebreak = 1 game), SHEET recounts it by "
+     "the as-of match-tiebreak chance (bet.sofa.tennis_games_decider)"),
 )
 
 # Switches the cache replay (calibrate_from_cache) does not carry yet, but
@@ -2147,7 +2153,9 @@ def replay_switch_gaps(
         if _on_through_next_day(is_on, at) and not flags.get(key):
             warnings.append(
                 f"{name} is on and the replay lacks "
-                f"--{key.replace('_', '-')}: {what}")
+                f"--{key.replace('_', '-')} (a reserved key of "
+                f"fitted_from.replay_rules.flags - bet.sofa.centre_replay "
+                f"carries it, no curve fitter does yet): {what}")
     if _on_through_next_day(epochs.awarded_excluded, at):
         for key, cfg, by in AWARDED_FITTED_CONFIGS:
             if not flags.get(key) or not (config_dir / cfg).exists():

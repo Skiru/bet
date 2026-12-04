@@ -370,8 +370,8 @@ def main() -> int:
         per_family_identity=identity_gate_per_family(args.date),
         # epochs.FOOTBALL_SAMPLE_WINDOW (off: None, no window asked or
         # written - byte-identical)
-        sample_window=(sw.load() if football_sample_window(args.date)
-                       else None),
+        sample_window=(sw.load(date=args.date)
+                       if football_sample_window(args.date) else None),
     )
 
     for fixture, samples in zip(fixtures, sampled, strict=True):

@@ -1542,10 +1542,13 @@ def build_model(history: Sequence[FootballResult], sport: ShadowSport,
             model.team_women[r.away_id] = r.women
     if nba_shape and sport.key == "basketball" and k:
         # after the spread is fitted: the spread stays the pooled shares'
+        # below the minimum the installed model stays whole - no shares, no
+        # noise, no leg marker - as in the measurement (wf_dist.nba_variant
+        # returns None there)
         own = nba_shares(before, k)
         if own is not None:
             model.comp_shares[BB_NBA_SHAPE_COMPETITION] = own
-        model.comp_noise[BB_NBA_SHAPE_COMPETITION] = BB_NBA_SHAPE_NOISE
+            model.comp_noise[BB_NBA_SHAPE_COMPETITION] = BB_NBA_SHAPE_NOISE
     return model
 
 

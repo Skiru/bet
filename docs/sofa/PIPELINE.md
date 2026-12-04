@@ -1377,7 +1377,7 @@ NB centrum przy wyniku, nie linie Superbetu):
   `calibrate_from_cache.py --cards-closeness-off` (`prepare_refit.py
   rebuild-cache-rows --cards-closeness-off`; `install` odmawia bez flagi).
   `docs/sofa/evidence/kartki_bez_closeness_2026-11-09.md`.
-- `epochs.FOOTBALL_SAMPLE_WINDOW_FROM_UTC` (**2026-12-04 15:00Z**, operator przesunął w zbudowany dzień: „włączyć już dzisiaj”; 12-04 mieszany, księga „12-04 mieszany”, potem „od 12-05”): środek pięciu rodzin piłki (corners_1h_for, corners_2h_for, cards_points_for, shots_for, offsides_for) liczy się z własnego przepisu `config/sofa_football_sample_window.json` (`bet.sofa.sample_window`): okno N meczów, półokres wag świeżości, K ściągania do statycznego priora SHEET i waga ratingu W. SAMPLES zapisuje dłuższe okno (`window_metrics`), a bramki CONFIDENCE dalej czytają najnowsze 10. Znacznik `sample_window_rule`; `rebuild_plan` przelicza SAMPLES / SHEET otwartych meczów bez niego (krok 1d). Refit tego nie odtwarza (`prepare_refit.py` ostrzega). Pomiar (czyste okno 10-17..12-03, log score na 1000 wierszy, wszystkie przedziały poniżej zera): `docs/sofa/evidence/statystyka_2026-12-04/trends_football.md` sekcja 9.
+- `epochs.FOOTBALL_SAMPLE_WINDOW_FROM_UTC` (**2026-12-04 15:00Z**, operator przesunął w zbudowany dzień: „włączyć już dzisiaj”; 12-04 mieszany, księga „12-04 mieszany”, potem „od 12-05”): środek pięciu rodzin piłki (corners_1h_for, corners_2h_for, cards_points_for, shots_for, offsides_for) liczy się z własnego przepisu `config/sofa_football_sample_window.json` (`bet.sofa.sample_window`): okno N meczów, półokres wag świeżości, K ściągania do statycznego priora SHEET i waga ratingu W. Od **2026-12-05 00:00Z** dochodzi `fouls_1h_total` (N 40, półokres 10, K 8, W 0,3) z własnym `from_utc` - rodzina dopisana później działa dopiero od swojego dnia i zegara budowy, nigdy w zbudowanym dniu (`WindowCell.in_force`); pomiar po poprawce feedu fauli: czyste okno −27,0 [−44,1; −10,5], hold-out −13,3 [−24,6; −2,8] (`trends_football.md` sekcja 10). Pozostałe rodziny fauli przepisu nie dostały; sama poprawka feedu usunęła zawyżenie fauli (mecz +1,33 → +0,13 na mecz) i obietnicę ponad wynik przy ≥ 0,70. SAMPLES zapisuje dłuższe okno (`window_metrics`), a bramki CONFIDENCE dalej czytają najnowsze 10. Znacznik `sample_window_rule`; `rebuild_plan` przelicza SAMPLES / SHEET otwartych meczów, w których wiersz rodziny go nie ma (krok 1d; decyzja po wierszu - nieoznaczony wiersz rodziny z długim oknem przy próbce bez okna wymusza ponowne SAMPLES, nawet gdy inny wiersz meczu ma znacznik). Refit tego nie odtwarza (`prepare_refit.py` ostrzega). Pomiar (czyste okno 10-17..12-03, log score na 1000 wierszy, wszystkie przedziały poniżej zera): `docs/sofa/evidence/statystyka_2026-12-04/trends_football.md` sekcja 9.
 - `epochs.FOOTBALL_FORM_TABLE_FROM_UTC` (**2026-11-07 00:00Z**, per rodzina; koordynator 2026-11-06, operator przesunął z 11-09): krok ratingu goli x1,25 i tabela sezonu (w 0,341) przesuwająca centra `goals_for` / `goals_1h_for` (`football_rating.enable_form_table`). Przez `FootballForecast.supremacy` sięga też wyrównania meczu, GAME_STATE i rozciągnięć. SHEET liczy więc dwie książki ratingu (bez tabeli i z nią) i wycenia każdy mecz piłki dwa razy (`merge_form_table_rows`). Wiersz rodziny z `epochs.FOOTBALL_FORM_TABLE_FAMILIES` (35 `market|DIR`) bierze wiersz z przebiegu z tabelą, każdy inny z przebiegu bez niej. Pole wiersza `form_table_p` („table” / „no_table”), znacznik `form_table_rule` = `form_table_v2_per_family` (`rebuild_plan` przelicza SHEET bez niego). Kartki, `goals_for`, `goals_1h_for` i `most_*` zostają bez tabeli: log-loss lepszy, dryf gorszy, czyli niedopasowanie krzywej do p. Krzywe: `config/sofa_confidence_calibration.next.2026-11-07.json`. Replay: `calibrate_from_cache.py --form-table-per-family` (`prepare_refit.py` wymaga go przy włączonym przełączniku). Pomiar i bramka: `docs/sofa/evidence/refit_replay_2026-11-05.md` sekcja 12.
 - Bety B1 dopasowano ponownie na żywym centrum (z B2 i wagą B14),
   zainstalowane 2026-10-13 20:57Z (df5323ea): `corners_for` 0,129 -> 0,0986,
@@ -1473,6 +1473,33 @@ operatora). Znacznik wiersza `tennis_decider_rule` na każdym wierszu tenisa
 Bez refitu: krzywe punktowe dopasowane bez reguły
 (`fit_tennis_point_curves.py --decider-by-round` ją odtwarza). Pomiar:
 `docs/sofa/evidence/statystyka_2026-12-04/tennis_itf.md`.
+
+**Format decydującego seta w sumie gemów i gemach gracza (przełącznik
+`epochs.TENNIS_GAMES_DECIDER_FORMAT_FROM_UTC`, od **2026-12-05 00:00Z** razem z
+A0, którego flagę kwalifikacji czyta; przebieg „statystyka najpierw" 2026-12-04).** SHEET
+liczył decydujący set tak, jak go zagrano: super tie-break jako 1 gem, pełny
+trzeci set jako jego 7-13 gemów - niezależnie od formatu wycenianego meczu.
+Próba meczu drabinki ITF mieszała trzysetówki kwalifikacji z drabinkowymi,
+statyczny prior tieru i sąsiedzi ratingu też, więc środek drabinki ITF M
+wychodził o -0,82 gema za nisko, a kwalifikacji o +1,08 za wysoko. Pod
+przełącznikiem (`bet.sofa.tennis_games_decider`) każdy decydujący set jest
+mieszanką z q = szansą as of, że set decydujący TEGO meczu to super tie-break
+(reguła AM z `tennis_itf.md`: q = (MTB klucza + 2 q puli) / (n klucza + 2),
+klucz (turniej, kwalifikacje), pula (tier, płeć, kwalifikacje), trzysetówki
+historii ratingu sprzed dnia): w próbie `games_total` (średnia i rozrzut
+środka; pola `sample_*` wiersza i trafienia zostają jak zagrano), w priorze
+tieru (udziały formatów jego własnej populacji, `PRIOR_POPULATION`) i w
+sąsiadach ratingu dla `games_total` i `games_won_for` (pozostałe rynki bez
+zmian). Znacznik `tennis_games_decider_rule` na każdym wierszu tenisa
+`games_total` / `games_won_for`; rebuild_plan przelicza otwarte mecze tenisa
+bez niego (SHEET `--event-ids`, bez SAMPLES). Na historii (walk-forward, test
+06-01..12-04): log score sumy gemów -0,0249 [-0,0260; -0,0236] (47 699
+meczów), gemy gracza -0,0316 [-0,0332; -0,0301], żaden tier gorszy z
+przedziałem nad zerem; na liniach Superbetu ~0. Twarda wersja (flaga A0
+zamiast q) odpadła dla `games_won_for` - nie jest zakodowana. Bez refitu;
+`calibrate_from_cache` jeszcze nie odtwarza reguły (ostrzega, `prepare_refit`
+też). Test w przód `T-TENNIS-GAMES-DECIDER-FORWARD` (PROPOSED). Pomiar:
+`docs/sofa/evidence/statystyka_2026-12-04/tennis_games.md`.
 
 **Handicap gemów w secie z modelu punktowego (od 2026-11-06 17:30Z według
 zegara budowy - operator przesunął z 11-07 00:00Z do zbudowanego dnia,

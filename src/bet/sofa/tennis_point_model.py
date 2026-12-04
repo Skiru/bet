@@ -69,6 +69,10 @@ import numpy.typing as npt
 
 from bet.sofa.listing_index import iter_indexed_events
 from bet.sofa.tennis_rating import best_of, parse_event
+
+# is_qualifying lives in tennis_rating since TENNIS_GAMES_DECIDER_FORMAT (the
+# rating history carries the round too); re-exported here unchanged.
+from bet.sofa.tennis_rating import is_qualifying as is_qualifying
 from bet.sofa.tennis_score import match_tiebreak_sets
 
 FloatArray = npt.NDArray[np.float64]
@@ -123,17 +127,6 @@ class PointMatch:
     @property
     def gender(self) -> str:
         return "F" if self.female else "M"
-
-
-def is_qualifying(round_name: object, tournament_name: object) -> bool:
-    """A qualifying-round match: Sofascore's ``roundInfo.name`` is
-    "Qualifications" or the tournament's name holds "qualif" (the rule
-    measured in docs/sofa/evidence/statystyka_2026-12-04/tennis_itf.md - an
-    ITF week's qualifying plays a 10-point match tiebreak as the decider,
-    its main draw a full third set)."""
-    if round_name == "Qualifications":
-        return True
-    return isinstance(tournament_name, str) and "qualif" in tournament_name.lower()
 
 
 def _frac(value: object) -> tuple[int, int] | None:

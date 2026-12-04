@@ -870,8 +870,12 @@ def _settle_time_model(
     kinds = player_listing_kinds(game_day)
     both_sides = OPPONENT_KIND in kinds
     # statistics-first run 2026-12-04: the NBA form, by the game's day and the
-    # clock now; the game's own competition decides the scope
-    form_on = sport.key == "basketball" and epochs.nba_player_form(game_day)
+    # clock now; the game's own competition decides the scope. A game that
+    # tipped off before the switch's clock stays off even when settled after
+    # it (a resettle sweep): its pre-game rows were priced without the form.
+    form_from = epochs.NBA_PLAYER_FORM_FROM_UTC
+    form_on = (sport.key == "basketball" and epochs.nba_player_form(game_day)
+               and form_from is not None and kickoff >= form_from)
     extra: dict[str, Any] = {}
     if any_team:
         extra["any_team"] = True

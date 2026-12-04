@@ -1,5 +1,5 @@
 {
- "_doc": "Football sample window per family (epochs.FOOTBALL_SAMPLE_WINDOW_FROM_UTC; INERT while it is None). For a family listed here SHEET's sample part of the centre is the half-life-weighted mean of each side's newest n observations (weight 0.5^(rank / half_life), rank 0 = the newest, half_life null = equal weights; n below the sample's ten = its newest n, above it = the sample grown by the older matches SAMPLES writes; a match total pools both sides, a shared match once at the home side's rank), shrunk toward SHEET's own prior with s = n_eff / (n_eff + k) (n_eff = Kish), then blended with the rating at w (null: the installed sofa_rating_weight.json / W_FOOTBALL_RATING). prior: \"static\" = SHEET's own lookup (sofa_league_baselines.json, run_sheet.sample_prior); \"running\" = the rating book's league rate SHEET holds (sum of both sides' rates for a total, their mean for a side), falling back to static. Everything after it in the centre chain, the gates and the display read the newest-10 sample as before. A family absent here is priced exactly as without the switch. Read by bet.sofa.sample_window.",
+ "_doc": "Football sample window per family (epochs.FOOTBALL_SAMPLE_WINDOW_FROM_UTC; INERT while it is None). For a family listed here SHEET's sample part of the centre is the half-life-weighted mean of each side's newest n observations (weight 0.5^(rank / half_life), rank 0 = the newest, half_life null = equal weights; n below the sample's ten = its newest n, above it = the sample grown by the older matches SAMPLES writes; a match total pools both sides, a shared match once at the home side's rank), shrunk toward SHEET's own prior with s = n_eff / (n_eff + k) (n_eff = Kish), then blended with the rating at w (null: the installed sofa_rating_weight.json / W_FOOTBALL_RATING). prior: \"static\" = SHEET's own lookup (sofa_league_baselines.json, run_sheet.sample_prior); \"running\" = the rating book's league rate SHEET holds (sum of both sides' rates for a total, their mean for a side), falling back to static. Everything after it in the centre chain, the gates and the display read the newest-10 sample as before. A family absent here is priced exactly as without the switch. Read by bet.sofa.sample_window. from_utc (optional, per family): a recipe added after the switch went live is in force only from that UTC day and build clock (sample_window.WindowCell.in_force); every other family follows the switch.",
  "fitted_from": {
   "dev": "2025-06-01..2026-05-31 (static prior leaks into DEV: fitted to 10-16)",
   "hold_out": "2026-06-01..2026-12-03",
@@ -507,6 +507,62 @@
       -0.6
      ]
     }
+   },
+   "fouls_1h_total": {
+    "source": "fouls_remeasure 2026-12-04 (after the partial-feed fouls floor, commit 238eee92; HISTORY_PARSER_VERSION 2026-12-04.1): data/stat_2026-12-04/fouls_remeasure/results.json, recipe.json, remeasure.py; trends_football.md section 10",
+    "static_prior_coverage": 1.0,
+    "live": {
+     "k": 15.0,
+     "w": 0.5
+    },
+    "dev_ll_x1e4": {
+     "live": 26172.5,
+     "best_static": 26163.4,
+     "best_running": 26179.5
+    },
+    "best_static": {
+     "variant": "X40h10",
+     "k": 8.0,
+     "w": 0.3
+    },
+    "best_running": {
+     "variant": "X40h10",
+     "k": 3.0,
+     "w": 0.3
+    },
+    "dev_choice": "static",
+    "alpha_source": "moment on dev 0.0001 (no installed fouls_1h dispersion: the calibration gap is approximate)",
+    "recipe": {
+     "n": 40,
+     "half_life": 10.0,
+     "k": 8.0,
+     "w": 0.3,
+     "prior": "static",
+     "variant": "X40h10"
+    },
+    "hold_out_ll_x1e4": [
+     -13.3,
+     -24.6,
+     -2.8
+    ],
+    "hold_out_matches": 10101,
+    "clean_ll_x1e4": [
+     -27.0,
+     -44.1,
+     -10.5
+    ],
+    "clean_matches": 3543,
+    "clean_no21_ll_x1e4": [
+     -26.9,
+     -44.1,
+     -9.3
+    ],
+    "clean_gap_ge70_pp": {
+     "live": -0.21,
+     "new": -0.18
+    },
+    "on_list": true,
+    "from_utc": "2026-12-05T00:00:00Z"
    }
   }
  },
@@ -550,6 +606,15 @@
    "w": 0.8,
    "prior": "static",
    "variant": "EQ6"
+  },
+  "fouls_1h_total": {
+   "n": 40,
+   "half_life": 10.0,
+   "k": 8.0,
+   "w": 0.3,
+   "prior": "static",
+   "variant": "X40h10",
+   "from_utc": "2026-12-05T00:00:00Z"
   }
  }
 }

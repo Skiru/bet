@@ -233,3 +233,77 @@ Skrypty i wyniki: `data/stat_2026-12-04/<strumień>/`; notatki: `docs/sofa/evide
   meczów; set 2 średnio |dp| 0,007, max 0,025 — szum MC), CH / UTR / handicapy setów identyczne. Bramki
   czyste (pytest 7 175). Zlecone wdrożenie miękkiego formatu w `games_total` / `games_won_for`
   (`TENNIS_GAMES_DECIDER_FORMAT`, czas ustawię po E2E).
+- **~16:30–18:00Z: domknięcie (druga sesja po limicie pierwszej o 15:52Z).** Commit `6588146c`
+  (okno, forma NBA, kształt NBA, A0; bramki: pytest 7 175, ruff, mypy 416, rejestr 52/0). Niezależny
+  przegląd kodu znalazł jeden poważny błąd i trzy drobne - poprawione z testami (niżej). Agent formatu
+  gemów w tenisie z pierwszej sesji nie zostawił kodu - wdrożony od nowa. Ponowny pomiar fauli po
+  poprawce feedu.
+
+## Zamknięcie (2026-12-04 ~18:00Z)
+
+### Co działa i od kiedy
+
+| zmiana | od | rodzaj | pomiar (poza próbą) |
+|---|---|---|---|
+| reguła „najpierw statystyka” (CLAUDE.md, skill `sofa-pipeline`) + blok `forecast` dla analityków (`leg_forecast.py`, weryfikator `PROGNOZA ROZBIEŻNA`) | 12-04 (commit `eeeab330`) | flow agentów, tylko wyświetlanie | — |
+| progi niepełnego feedu: faule 1–5, wrzuty ≤ 16, wybicia ≤ 4 (`metrics.py`) | od razu (poprawka poprawności, `238eee92`) | SAMPLES, historia ratingu, replay, SETTLE | precyzja > 99%; żadna rozliczona noga do poprawy |
+| okno próbki — 5 rodzin drużynowych piłki | 12-04 15:00Z (dzień mieszany) | SAMPLES / SHEET | czyste okno 10-17..12-03: −31,5 / −15,2 / −18,9 / −5,0 / −14,6 ×1e-4 nat, przedziały < 0 |
+| okno próbki — `fouls_1h_total` | 12-05 00:00Z (`from_utc` rodziny) | SHEET | −27,0 [−44,1; −10,5], hold-out −13,3 [−24,6; −2,8] |
+| forma zawodników NBA | 12-04 14:45Z (zegar migawki) | SHADOW / rozliczenie | linie Superbetu −3,02e-3 [−4,10; −1,94]; nic nowego nie drukuje |
+| kształt NBA (udziały kwart + szum ×1,1) | 12-04 16:30Z (dzień sportu 12-04 przy wieczornej przebudowie) | SPORT_CONFIDENCE | wszystkie rodziny NBA −2,34e-3 [−3,16; −1,52] |
+| tenis A0: format decydującego seta po (turniej, kwalifikacje) | 12-05 00:00Z | model punktowy | ITF M −0,170 [−0,185; −0,155] na mecz |
+| tenis: miękki format decydującego seta w `games_total` / `games_won_for` | 12-05 00:00Z | SHEET | −0,0249 [−0,0260; −0,0236] / −0,0316 [−0,0332; −0,0301] |
+
+E2E formatu gemów (kopie 12-02 / 12-03): wyłączony = HEAD bajt w bajt (15 456 / 16 042 wierszy); włączony
+zmienia tylko `games_total` / `games_won_for` (6 780 wierszy), zgodny z replayem pomiaru (korelacja przesunięć
+p 0,999 / 0,997, średnia różnica 0,0002 / 0,0003); CONFIDENCE: `games_total` 23 → 21 nóg, `games_won_for`
+194 → 191; przy 0,70 `games_won_for` 9 w górę / 5 w dół. Test naprzód T-TENNIS-GAMES-DECIDER-FORWARD
+zarejestrowany od 12-05; miara główna przeniesiona przed otwarciem okna z linii Superbetu (tam pomiar ~0) na
+log score samej liczby gemów (reguła rdzenia), linie zostają poboczne.
+
+### Poprawki po przeglądzie kodu
+
+1. **`rebuild_plan.sample_window_stale` decydował po meczu, nie po wierszu** (poważny): jeden oznaczony
+   wiersz rodziny z krótkim oknem (np. `shots_for`) uznawał mecz za gotowy, więc rodziny z długim oknem
+   (`cards_points_for` n 40, `corners_2h_for` n 30) mogły zostać na starym przepisie do startu - po
+   nieudanym miękkim SAMPLES, błędzie dostawcy przy starszych meczach albo SHEET ręcznie. Teraz decyzja po
+   wierszu; nieoznaczony wiersz przy próbce już z oknem nie wraca w każdej przebudowie (bez pętli). Dziś
+   żaden mecz nie był w tym stanie (sprawdzone na `05_sheet.json` 12-04). Test.
+2. **Kształt NBA poniżej 200 meczów NBA** dokładał sam szum ×1,1 i znacznik bez udziałów; pomiar wraca wtedy
+   do zainstalowanego modelu (`wf_dist.nba_variant` → None) - teraz tak samo. Test.
+3. **Forma NBA przy rozliczeniu** obejmowała mecz rozpoczęty przed 14:45Z, a rozliczany po (np. poranny
+   `resettle_sweep` dnia gry 12-04), choć przed meczem liczono go bez formy - teraz wymaga startu ≥ zegara
+   przełącznika. Test.
+4. Ostrzeżenie `prepare_refit` odsyłało do nieistniejącej flagi `--football-sample-window` - opisane jako
+   zarezerwowany klucz replayu, który ma tylko `centre_replay`.
+
+Zostawione świadomie: odcisk `sheet_config` liczy plik okna każdego dnia (przebudowa starszego dnia pokazuje
+`CONFIG_CHANGED`, SHEET zostaje - konwencja repo); przedsezon NBA w październiku (zakres „NBA” przed meczem z
+listingu drużyn) - wpisane do model-state.md (e).
+
+### Faule po poprawce feedu (`trends_football.md` sekcja 10)
+
+Sama poprawka feedu usunęła zawyżenie i obietnicę ponad wynik: obciążenie fouls_total +1,33 → +0,13 na mecz,
+fouls_for +0,67 → +0,08; luka przy ≥ 0,70 −1,36 → +0,83 pp i −2,12 → +0,29 pp. Bieżąca średnia ligi była
+artefaktem usterki (teraz gorsza we wszystkich czterech rodzinach). Przepis przechodzi tylko dla
+`fouls_1h_total`; fouls_total (czyste okno −17,2 [−37,2; +4,4]) - kandydat, gdy czyste okno urośnie.
+
+### Bramki (drzewo końcowe)
+
+pytest `tests/sofa` 7 197 passed / 3 skipped; ruff czysty; mypy --strict 417 plików bez uwag;
+`check_test_registry` 53 testy, 0 uwag. Przebudowa 12-04 na sucho po zmianach: zero kroków okna
+(`window_resample` / `window_reprice` 0), zero przeliczeń gemów tenisa; SPORT_CONFIDENCE w planie.
+
+### Decyzje i czynności operatora
+
+- **Wieczorna przebudowa 12-04** (`rebuild_day.py --date 2026-12-04`, ~20–21Z) podejmie kształt NBA dla
+  meczów NBA dnia sportu 12-04 (ATL–PHI 00:00Z, DAL–SAS 02:30Z); noga Mavericks – Spurs „Mecz: 2” (wydrukowana
+  08:08Z) jest zablokowana.
+- **Refit krzywych** kluczy, które dziś zmieniły środek (rodziny okna, tenis `games_total` / `games_won_for`,
+  model NBA) - replaye ich jeszcze nie niosą (`prepare_refit` / `fit_sport_confidence` ostrzegają); potrzebna
+  zgoda operatora.
+- **Rozliczenia Superbetu** na wrzutach / wybiciach w pucharach UEFA (`grading.md` sekcja 5).
+- **Dogrywka:** Superbet rozlicza statystyki z 90 minut, my mecz z dogrywką zostawiamy `EVENT_NOT_FINISHED`
+  (~1,2% meczów) - reguła rozliczenia do decyzji operatora.
+- Poranne dopasowania (`config/sofa_superbet_line_evidence.json`, `config/sofa_settleability.2026-11-25..12-04.json`)
+  nie weszły do commitów tego przebiegu - osobny commit „daily fits”, jak dotąd.

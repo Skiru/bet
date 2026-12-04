@@ -149,11 +149,14 @@ def test_on_reads_the_nbas_own_shares_and_noise_only_for_the_nba() -> None:
     assert on.game_noise(NBA, 1, 14, cut, False) == 1.1
 
 
-def test_below_the_minimum_the_pooled_shares_stay_the_noise_moves() -> None:
+def test_below_the_minimum_the_installed_model_stays_whole() -> None:
+    """The measurement's arm falls back to the installed model below 200 NBA
+    games (wf_dist.nba_variant -> None): no shares, no noise, so no leg
+    marker either."""
     history = _history(nba_games=150)
     on = sm.build_model(history, BB, _cut(history), nba_shape=True)
     assert NBA not in on.comp_shares
-    assert on.comp_noise == {NBA: 1.1}
+    assert on.comp_noise == {}
     assert sm.nba_shares(history, 4) is None
 
 

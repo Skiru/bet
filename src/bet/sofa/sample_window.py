@@ -26,6 +26,12 @@ row's ``sample_*`` fields keep reading the newest-10 sample; the prior, the
 dispersion and every term after the sample centre are SHEET's own. The cache
 replay the curves are fitted on (calibrate_from_cache) prices the newest-10
 centre: prepare_refit warns on install while the switch is on.
+
+A family added after the switch went live carries its own ``from_utc``: it
+is in force only from that day and build clock (read like epochs' switches,
+``SampleWindow.as_of``), so a recipe measured later never moves into a day
+already built. fouls_1h_total joined from 2026-12-05 00:00Z (fouls_remeasure,
+trends_football.md section 10, after the partial-feed fouls floor).
 """
 
 from __future__ import annotations
@@ -34,9 +40,11 @@ import json
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from bet.sofa import timeutil
 from bet.sofa.config import config_path
 from bet.sofa.contracts import MetricSample, Observation
 
@@ -53,7 +61,8 @@ class WindowCell:
     (``half_life`` None: equal weights), shrink K ``k`` toward the ``prior`` ("static":
     SHEET's own lookup, sofa_league_baselines.json; "running": the rating
     book's league rate, falling back to the static one), rating weight ``w``
-    (None: the installed W)."""
+    (None: the installed W). ``from_utc``: the family's own start, for a
+    recipe added after the switch went live (None: the switch's own)."""
 
     family: str
     n: int
@@ -61,6 +70,14 @@ class WindowCell:
     k: float
     w: float | None
     prior: str = "static"
+    from_utc: datetime | None = None
+
+    def in_force(self, date: str, at: datetime) -> bool:
+        """On the day being built (``date``, YYYY-MM-DD) at the build clock
+        ``at``: always without ``from_utc``, else from its day and clock -
+        epochs._audit_1023_on's reading."""
+        return self.from_utc is None or (
+            date >= self.from_utc.strftime("%Y-%m-%d") and at >= self.from_utc)
 
     def weight(self, rank: int) -> float:
         return 1.0 if self.half_life is None else 0.5 ** (rank / self.half_life)
@@ -73,6 +90,13 @@ class SampleWindow:
 
     def cell(self, market: str) -> WindowCell | None:
         return self.cells.get(market)
+
+    def as_of(self, date: str, at: datetime | None = None) -> SampleWindow:
+        """The families in force for the day being built and the build clock
+        (``at`` None: now) - WindowCell.in_force."""
+        clock = at if at is not None else timeutil.now()
+        return SampleWindow({f: c for f, c in self.cells.items()
+                             if c.in_force(date, clock)}, self.path)
 
     @property
     def families(self) -> frozenset[str]:
@@ -130,20 +154,32 @@ def parse(data: Mapping[str, Any], path: str | None = None) -> SampleWindow:
         w_raw = raw.get("w")
         w = None if w_raw is None else float(w_raw)
         prior = str(raw.get("prior", "static"))
+        f_raw = raw.get("from_utc")
+        from_utc = (None if f_raw is None else
+                    datetime.fromisoformat(str(f_raw).replace("Z", "+00:00")))
+        if from_utc is not None and from_utc.tzinfo is None:
+            raise ValueError(f"{path or CONFIG_FILE}: {fam} from_utc "
+                             f"{f_raw!r} has no time zone")
         if (n < 1 or (half_life is not None and half_life <= 0) or k < 0
                 or (w is not None and not 0 <= w <= 1) or prior not in PRIORS):
             raise ValueError(f"{path or CONFIG_FILE}: {fam} out of range "
                              f"(n={n}, half_life={half_life}, k={k}, w={w}, "
                              f"prior={prior!r})")
-        cells[str(fam)] = WindowCell(str(fam), n, half_life, k, w, prior)
+        cells[str(fam)] = WindowCell(str(fam), n, half_life, k, w, prior,
+                                     from_utc)
     return SampleWindow(cells, path)
 
 
-def load(directory: Path | None = None) -> SampleWindow:
-    """The installed window (read only while the switch is on)."""
+def load(directory: Path | None = None, *, date: str | None = None,
+         at: datetime | None = None) -> SampleWindow:
+    """The installed window (read only while the switch is on); with
+    ``date`` only the families in force for that day at the build clock
+    ``at`` (None: now) - SampleWindow.as_of. Every pipeline caller passes
+    the day it builds."""
     path = (directory / CONFIG_FILE if directory is not None
             else config_path(CONFIG_FILE))
-    return parse(json.loads(path.read_text(encoding="utf-8")), str(path))
+    window = parse(json.loads(path.read_text(encoding="utf-8")), str(path))
+    return window if date is None else window.as_of(date, at)
 
 
 def _newest_first(obs: Iterable[Observation]) -> list[Observation]:

@@ -80,6 +80,7 @@ from typing import Any
 
 from bet.sofa.comparability import is_friendly_event
 from bet.sofa.config import config_path
+from bet.sofa.epochs import TENNIS_GAMES_DECIDER_MARKETS
 from bet.sofa.listing_index import iter_indexed_events
 from bet.sofa.tennis_score import match_tiebreak_sets, set_games
 
@@ -166,6 +167,14 @@ SET_HANDICAP_MARKETS: Mapping[str, int] = {
 }
 # The note a row priced so carries (derived.price_derived_rungs).
 SET_HANDICAP_NOTE = "SET_HANDICAP_NEIGHBOURS"
+# epochs.TENNIS_GAMES_DECIDER_FORMAT (bet.sofa.tennis_games_decider): the
+# markets whose neighbours ``MatchForecast.read`` counts with the deciding set
+# in the target match's format (a mixture by the as-of chance of a 10-point
+# match tiebreak), and the full deciding-set scores a match-tiebreak
+# neighbour is spread over (the as-of score shares of its tier and gender).
+DECIDER_FORMAT_MARKETS = TENNIS_GAMES_DECIDER_MARKETS
+FULL_DECIDER_SCORES: tuple[tuple[int, int], ...] = (
+    (6, 0), (6, 1), (6, 2), (6, 3), (6, 4), (7, 5), (7, 6))
 # A per-subject market: the probability is read from the subject's side.
 _SUBJECT_MARKETS = frozenset(
     {"games_won_for", "games_won_set1_for", "games_won_set2_for",
@@ -221,6 +230,23 @@ class TennisResult:
     # neighbour table is cut by it. Default False: a women's match is read
     # as one only from a listing that says so.
     female: bool = False
+    # Sofascore's unique tournament id and a qualifying round
+    # (is_qualifying): read only by bet.sofa.tennis_games_decider's book
+    # under epochs.TENNIS_GAMES_DECIDER_FORMAT (the rating ignores them).
+    tournament: int | None = None
+    qualifying: bool = False
+
+
+def is_qualifying(round_name: object, tournament_name: object) -> bool:
+    """A qualifying-round match: Sofascore's ``roundInfo.name`` is
+    "Qualifications" or the tournament's name holds "qualif" (the rule
+    measured in docs/sofa/evidence/statystyka_2026-12-04/tennis_itf.md - an
+    ITF week's qualifying plays a 10-point match tiebreak as the decider,
+    its main draw a full third set). Re-exported by tennis_point_model
+    (epochs.TENNIS_ITF_DECIDER's decider book)."""
+    if round_name == "Qualifications":
+        return True
+    return isinstance(tournament_name, str) and "qualif" in tournament_name.lower()
 
 
 def _singles_side(team: Mapping[str, Any], score_winner: bool) -> bool:
@@ -334,6 +360,9 @@ def parse_event(
     ts = event.get("startTimestamp")
     if not isinstance(ts, int):
         return None
+    unique = event["tournament"].get("uniqueTournament")
+    unique_id = unique.get("id") if isinstance(unique, Mapping) else None
+    round_info = event.get("roundInfo")
     return TennisResult(
         event_id=int(event["id"]),
         ts=ts,
@@ -350,6 +379,10 @@ def parse_event(
         # off: the home side's, as before.
         female=(home.get("gender") == "F"
                 or (score_winner and away.get("gender") == "F")),
+        tournament=unique_id if isinstance(unique_id, int) else None,
+        qualifying=is_qualifying(
+            round_info.get("name") if isinstance(round_info, Mapping) else None,
+            event["tournament"].get("name")),
     )
 
 
@@ -646,6 +679,22 @@ class MatchForecast:
     # reader prices SET_HANDICAP_MARKETS through read_set_handicap. False =
     # those rows keep the derived joint, as before.
     set_handicap: bool = False
+    # epochs.TENNIS_GAMES_DECIDER_FORMAT (bet.sofa.tennis_games_decider):
+    # the as-of chance that this match's deciding set is a 10-point match
+    # tiebreak and the weights of FULL_DECIDER_SCORES for a full one, read
+    # by ``read`` for DECIDER_FORMAT_MARKETS only (decider_values). None =
+    # off: every neighbour counts as it was played, as before.
+    decider_q: float | None = None
+    decider_full_weights: tuple[float, ...] = ()
+
+    def with_games_decider(
+        self, q: float, full_weights: Sequence[float],
+    ) -> MatchForecast:
+        """This forecast with the deciding-set format's chance (``q``) and
+        the full deciding-set score weights set
+        (epochs.TENNIS_GAMES_DECIDER_FORMAT)."""
+        return replace(self, decider_q=q,
+                       decider_full_weights=tuple(full_weights))
 
     def p_side_wins(self, side: str) -> float:
         return self.p_home if side == "side_a" else 1.0 - self.p_home
@@ -684,6 +733,16 @@ class MatchForecast:
             pool = tuple(o for o in pool if o.set3 is not None)
         if not pool:
             return None
+        if self.decider_q is not None and market in DECIDER_FORMAT_MARKETS:
+            # epochs.TENNIS_GAMES_DECIDER_FORMAT: each three-setter counted in
+            # the target's deciding-set format, a mixture by decider_q
+            hit = 0.0
+            for o in pool:
+                for v, w in decider_values(o, market, self.decider_q,
+                                           self.decider_full_weights):
+                    if (v > line) if direction == "OVER" else (v < line):
+                        hit += w
+            return hit / len(pool)
 
         def value(o: Outcome) -> float:
             if market == "games_total":
@@ -749,6 +808,37 @@ class MatchForecast:
     def p_side_wins_a_set(self, side: str) -> float:
         pool = self.neighbours_home if side == "side_a" else self.neighbours_away
         return sum(1 for o in pool if won_a_set(o)) / len(pool)
+
+
+def decider_values(
+    o: Outcome, market: str, q: float, full_weights: Sequence[float],
+) -> list[tuple[int, float]]:
+    """(value, weight) of one neighbour's games_total (``market``
+    "games_total") or the subject's games (``games_won_for``) with its
+    deciding set counted in the target match's format
+    (epochs.TENNIS_GAMES_DECIDER_FORMAT, docs/sofa/evidence/
+    statystyka_2026-12-04/tennis_games.md arm Rs): a straight-sets match as
+    played (weight 1); a match-tiebreak decider as played (1 game, weight
+    ``q``) and, with weight 1 - q, as a full set spread over
+    FULL_DECIDER_SCORES by ``full_weights`` (the subject takes the set's
+    larger count when he won the tiebreak); a full deciding set as played
+    (weight 1 - q) and as a match tiebreak (weight ``q``: the two sets plus
+    one game, the set's winner's)."""
+    total = market == "games_total"
+    value = o.games_for + o.games_against if total else o.games_for
+    if o.sets != 3:
+        return [(value, 1.0)]
+    base = (sum(o.set1) + sum(o.set2)) if total else (o.set1[0] + o.set2[0])
+    if o.match_tiebreak:
+        won = o.games_for - (o.set1[0] + o.set2[0]) == 1
+        out = [(value, q)]
+        out.extend(
+            (base + (sw + sl if total else (sw if won else sl)), (1.0 - q) * w)
+            for (sw, sl), w in zip(FULL_DECIDER_SCORES, full_weights,
+                                   strict=True))
+        return out
+    won = o.set3 is not None and o.set3[0] > o.set3[1]
+    return [(value, 1.0 - q), (base + (1 if total else int(won)), q)]
 
 
 def won_a_set(o: Outcome) -> bool:

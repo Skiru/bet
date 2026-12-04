@@ -24,7 +24,10 @@ that would refuse it, with a margin for the rebuild's own duration:
    SPORT_IDENTITY (bridge) after a fresh snapshot;
 1c. SAMPLES --event-ids (bridge) for the open football fixtures sampled
    before epochs.IDENTITY_GATE_PER_FAMILY with an INTERNAL_INCONSISTENT gap,
-   then SHEET --event-ids for them (unless the whole sheet re-runs);
+   then SHEET --event-ids for them (unless the whole sheet re-runs); SHEET
+   --event-ids alone (no SAMPLES) for the open tennis fixtures whose
+   games_total / games_won_for rows lack epochs.TENNIS_GAMES_DECIDER_FORMAT's
+   marker while it is on;
 2. SHEET only when CONFIDENCE would refuse the sheet (a stats-only build of a
    sheet not built under that rule: bet.sofa.epochs.sheet_epoch); COUPON
    (06_coupon.json, the priced selector audit_coupon checks - not the
@@ -198,6 +201,10 @@ class DayState:
     # sampled under the window (window_resample: SAMPLES --event-ids first)
     window_resample: tuple[int, ...] = ()
     window_reprice: tuple[int, ...] = ()
+    # epochs.TENNIS_GAMES_DECIDER_FORMAT: open tennis fixtures whose
+    # games_total / games_won_for rows lack its marker (SHEET --event-ids;
+    # the samples are not touched)
+    games_decider_reprice: tuple[int, ...] = ()
     # epochs.STAKES_GROUPS_FROM_UTC: football fixtures of a national group
     # competition (stakes_groups.NATIONAL) not started yet - their teams'
     # listings are refreshed before the coupon (bet.sofa.stakes_listings)
@@ -530,18 +537,28 @@ def sample_window_stale(
     window: swin.SampleWindow | None = None, sample_n: int | None = None,
 ) -> tuple[tuple[int, ...], tuple[int, ...]]:
     """epochs.FOOTBALL_SAMPLE_WINDOW switched on after the day was priced:
-    (re-sample, re-price) - the football fixtures not yet started with a
-    sheet row of a window family (``window``, default the installed config)
-    and no row carrying ``sample_window_rule`` are re-priced; of them, those
-    with such a row of a family whose window reaches past the sample
-    (``sample_n``, default SOFA_SAMPLE_N) and whose 03_samples.json entry
-    lacks the window's marker (FixtureSamples.sample_window) are sampled
-    again first. Nothing while the switch is off. A started fixture is never
-    touched: its legs are locked or gone."""
+    (re-sample, re-price) over the football fixtures not yet started with a
+    sheet row of a window family (``window``, default the installed config's
+    families in force for ``date`` at ``now``, sample_window.load)
+    that lacks ``sample_window_rule``. Re-sampled first: those with such a
+    row of a family whose window reaches past the sample (``sample_n``,
+    default SOFA_SAMPLE_N) and whose 03_samples.json entry lacks the
+    window's marker (FixtureSamples.sample_window). Re-priced: every
+    re-sampled fixture, and every one with no row carrying the rule at all
+    (never priced under the switch).
+
+    Decided per row, not per fixture: a SHEET under the switch without the
+    widened sample (a soft SAMPLES step that failed, a provider fault on the
+    older matches, SHEET by hand) stamps the short-window families and
+    leaves the wide ones on the old recipe, so one marked row does not make
+    the fixture done. A wide row left unmarked on a marked sample (its
+    window had no value) is not asked again - no loop on every rebuild.
+    Nothing while the switch is off. A started fixture is never touched:
+    its legs are locked or gone."""
     if not epochs.football_sample_window(date, now):
         return (), ()
     if window is None:
-        window = swin.load()
+        window = swin.load(date=date, at=now)
     if sample_n is None:
         sample_n = SofaConfig.from_env().sample_n
     families = window.families
@@ -552,9 +569,9 @@ def sample_window_stale(
         return (), ()
     fixtures = {f.get("sofascore_event_id"): f
                 for f in _load_json(fixtures_path) or []}
-    listed: set[int] = set()
-    needs_wide: set[int] = set()
-    marked: set[int] = set()
+    unmarked: set[int] = set()      # a window-family row without the rule
+    wide_unmarked: set[int] = set()  # ... of a family past the sample
+    marked: set[int] = set()        # any row priced under the switch
     for r in sheet:
         eid = r.get("sofascore_event_id")
         if not isinstance(eid, int):
@@ -562,25 +579,65 @@ def sample_window_stale(
         if r.get("sample_window_rule"):
             marked.add(eid)
         elif r.get("market") in families:
-            listed.add(eid)
+            unmarked.add(eid)
             if r.get("market") in wide:
-                needs_wide.add(eid)
+                wide_unmarked.add(eid)
     status = fs.load(run)
-    reprice = sorted(
-        eid for eid in listed - marked
+    candidates = sorted(
+        eid for eid in unmarked
         if (fx := fixtures.get(eid)) is not None
         and fx.get("sport") == "football"
         and starts_after(fx, None, status.get(eid), now))
-    if not reprice:
+    if not candidates:
         return (), ()
     samples_path = run / "03_samples.json"
     sampled = {e.get("sofascore_event_id")
                for e in (_load_json(samples_path) if samples_path.exists()
                          else None) or []
                if e.get("sample_window") == epochs.FOOTBALL_SAMPLE_WINDOW}
-    resample = [eid for eid in reprice
-                if eid in needs_wide and eid not in sampled]
+    resample = [eid for eid in candidates
+                if eid in wide_unmarked and eid not in sampled]
+    reprice = [eid for eid in candidates
+               if eid in resample or eid not in marked]
     return tuple(resample), tuple(reprice)
+
+
+def tennis_games_decider_stale(
+    runs_dir: str, date: str, now: datetime, sheet: list[dict[str, Any]],
+) -> tuple[int, ...]:
+    """epochs.TENNIS_GAMES_DECIDER_FORMAT switched on (by the day and the
+    clock) after the day was priced: the tennis fixtures not yet started
+    with a games_total / games_won_for row (tennis_games_decider.MARKETS)
+    not carrying TENNIS_GAMES_DECIDER_FORMAT_MARKER - re-priced by SHEET
+    --event-ids (the rule reads the samples as they are, no SAMPLES).
+    Nothing while the switch is off or the epoch is not stats-only (SHEET
+    builds the rule only there), for a sheet without such a row, or for a
+    started fixture (its legs are locked or gone)."""
+    if not (epochs.stats_only(date, now)
+            and epochs.tennis_games_decider_format(date, now)):
+        return ()
+    field_name, rule, sport = epochs.TENNIS_GAMES_DECIDER_FORMAT_MARKER
+    lacking = {
+        r.get("sofascore_event_id") for r in sheet
+        if r.get("sport") == sport
+        and r.get("market") in epochs.TENNIS_GAMES_DECIDER_MARKETS
+        and r.get(field_name) != rule}
+    lacking.discard(None)
+    if not lacking:
+        return ()
+    run = Path(runs_dir) / date
+    fixtures_path = run / "02_fixtures.json"
+    if not fixtures_path.exists():
+        return ()
+    fixtures = {f.get("sofascore_event_id"): f
+                for f in _load_json(fixtures_path) or []}
+    status = fs.load(run)
+    return tuple(sorted(
+        eid for eid in lacking
+        if isinstance(eid, int)
+        and (fx := fixtures.get(eid)) is not None
+        and fx.get("sport") == sport
+        and starts_after(fx, None, status.get(eid), now)))
 
 
 def after_fixture_check(runs_dir: str, date: str, now: datetime,
@@ -685,6 +742,8 @@ def observe(runs_dir: str, date: str, now: datetime,
               if epochs.sports_on_coupon(date, now) else {})
     window_resample, window_reprice = sample_window_stale(
         runs_dir, date, now, sheet_rows)
+    games_decider_reprice = tennis_games_decider_stale(
+        runs_dir, date, now, sheet_rows)
     c06 = run / "06_coupon.json"
     inputs = [p for p in (sheet_path, run / "vetoes.json", run / "reads.json")
               if p.exists()]
@@ -743,6 +802,7 @@ def observe(runs_dir: str, date: str, now: datetime,
         identity_unsampled=identity_unsampled(runs_dir, date, now),
         window_resample=window_resample,
         window_reprice=window_reprice,
+        games_decider_reprice=games_decider_reprice,
         stakes_national_open=(len(stakes_ls.open_national(fixtures, now))
                               if epochs.stakes_groups(date, now) else 0),
         **_late_work(runs_dir, date, now),
@@ -973,7 +1033,14 @@ def build_plan(state: DayState, run_id: str = "rebuild",
             "SAMPLES", (PY, "scripts/sofa/run_samples.py", "--date", d,
                         "--event-ids", ids_arg),
             "; ".join(why), soft=True))
-    reprice_ids = tuple(sorted(set(identity_ids) | set(window_reprice)))
+    # 1e. epochs.TENNIS_GAMES_DECIDER_FORMAT switched on after the day was
+    # priced: the open tennis fixtures' games rows re-priced (SHEET
+    # --event-ids below, unless the whole sheet re-runs; no SAMPLES)
+    games_decider_reprice = (
+        state.games_decider_reprice
+        if stats_only and epochs.tennis_games_decider_format(d, now) else ())
+    reprice_ids = tuple(sorted(set(identity_ids) | set(window_reprice)
+                               | set(games_decider_reprice)))
 
     # 2. SHEET only when CONFIDENCE would refuse it, or when the rating's
     # link rule of this build is not the one the sheet was rated under
@@ -1077,6 +1144,11 @@ def build_plan(state: DayState, run_id: str = "rebuild",
             why.append(f"{len(window_reprice)} open football fixtures with "
                        "window-family rows priced without the sample window "
                        "(epochs.football_sample_window)")
+        if games_decider_reprice:
+            why.append(f"{len(games_decider_reprice)} open tennis fixtures "
+                       "with games_total / games_won_for rows priced without "
+                       "the deciding-set format "
+                       "(epochs.tennis_games_decider_format)")
         plan.steps.append(Step(
             "SHEET", (PY, "scripts/sofa/run_sheet.py", "--date", d,
                       "--event-ids", ",".join(str(i) for i in reprice_ids)),
@@ -1169,6 +1241,7 @@ def state_summary(state: DayState) -> dict[str, Any]:
         "identity_unsampled": len(state.identity_unsampled),
         "window_resample": len(state.window_resample),
         "window_reprice": len(state.window_reprice),
+        "games_decider_reprice": len(state.games_decider_reprice),
         "sports": {
             k: {"events": s.events, "open": s.open_events,
                 "oldest_open_price": _z(s.oldest_open_price),

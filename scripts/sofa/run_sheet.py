@@ -23,6 +23,7 @@ from bet.sofa import referees as referee_terms
 from bet.sofa import sample_window as swin
 from bet.sofa import schedule_term as sterm
 from bet.sofa import tennis_aces_opponent as aces_opp
+from bet.sofa import tennis_games_decider as tgd
 from bet.sofa import tennis_point_sheet as tps
 from bet.sofa.artifact_guard import incomplete_reason
 from bet.sofa.atomic import write_atomic
@@ -217,7 +218,7 @@ from bet.sofa.shot_detail import load_fit as load_shot_detail_fit
 from bet.sofa.shot_detail import shrunk_mean as shot_detail_shrunk_mean
 from bet.sofa.stage import set_stage
 from bet.sofa.tennis_point_model import load_point_history
-from bet.sofa.tennis_prior import tier_prior
+from bet.sofa.tennis_prior import tier_key, tier_prior
 from bet.sofa.tennis_rating import (
     DEFAULT_CONFIG as DEFAULT_TENNIS_RATING,
 )
@@ -229,6 +230,7 @@ from bet.sofa.tennis_rating import (
     W_TENNIS_RATING,
     MatchForecast,
     TennisRatingModel,
+    TennisResult,
     blend_with_price,
     build_model,
     load_coefficients,
@@ -961,12 +963,25 @@ def rating_note(
     )
 
 
+def load_tennis_history(config: SofaConfig,
+                        run_date: str) -> list[TennisResult]:
+    """The rating's history for the day being built:
+    tennis_rating.load_history with epochs.TENNIS_RATING_SCORE_WINNER (audit
+    2026-10-23 P14) read by the day and the build clock; off: the
+    one-argument call, as before."""
+    if epochs.tennis_rating_score_winner(run_date):
+        return load_history(config.db_path, score_winner=True)
+    return load_history(config.db_path)
+
+
 def load_tennis_rating(
     config: SofaConfig, fixtures: list[Fixture], run_date: str,
-    scoped: bool = False,
+    scoped: bool = False, history: list[TennisResult] | None = None,
 ) -> TennisRatingModel | None:
     """The rating model for this day, or None when there is no tennis or no
-    fitted calibration. Ratings run over history strictly before the day."""
+    fitted calibration. Ratings run over history strictly before the day.
+    ``history``: load_tennis_history's list when the caller already read it
+    (epochs.TENNIS_GAMES_DECIDER_FORMAT shares it); None reads it here."""
     if not any(f.sport == "tennis" for f in fixtures):
         return None
     # the installed calibration, or a staged tennis_rating.next.<d>.json from
@@ -980,12 +995,8 @@ def load_tennis_rating(
         return None
     coefficients, meta = loaded
     cut = datetime.strptime(run_date, "%Y-%m-%d").replace(tzinfo=UTC)
-    # epochs.TENNIS_RATING_SCORE_WINNER (audit 2026-10-23 P14): the day being
-    # built and the build clock. Off: the one-argument call, as before.
-    if epochs.tennis_rating_score_winner(run_date):
-        history = load_history(config.db_path, score_winner=True)
-    else:
-        history = load_history(config.db_path)
+    if history is None:
+        history = load_tennis_history(config, run_date)
     if not scoped:
         return build_model(
             history, coefficients, int(cut.timestamp()), names=meta["features"],
@@ -1093,6 +1104,7 @@ def sample_centre(
     men_friendly_baseline: FriendlyBaseline | None = None,
     window: swin.WindowCell | None = None,
     prior_used: list[str] | None = None,
+    games_decider: tgd.FixtureDecider | None = None,
 ) -> tuple[float, list[str], list[str], tuple[float, str] | None]:
     """SHEET's centre of one marginal row (6.2), outside the tennis ladder
     path: the prior (tennis tier, the day's league / teams' leagues, women's
@@ -1115,13 +1127,18 @@ def sample_centre(
     family's own K toward the prior its recipe names (centre_prior) and
     blended with the rating at its own W (None: the installed one); the
     prior's source is appended to `prior_used` when given. None: as
-    before."""
+    before.
+
+    `games_decider` (epochs.TENNIS_GAMES_DECIDER_FORMAT, bet.sofa.
+    tennis_games_decider): a tennis games_total's tier prior recounted in
+    the fixture's deciding-set format (sample_prior). None: as before."""
     rated: tuple[float, str] | None = None
     prior, notes, unfitted_add, source = centre_prior(
         fixture=fixture, market=market, own_sides=own_sides,
         own_events=own_events, own_teams=own_teams, baselines=baselines,
         day_obs=day_obs, football=football, tennis_tiers=tennis_tiers,
-        men_friendly_baseline=men_friendly_baseline, window=window)
+        men_friendly_baseline=men_friendly_baseline, window=window,
+        games_decider=games_decider)
     if prior_used is not None:
         prior_used.append(source)
     if prior is not None:
@@ -1253,6 +1270,7 @@ def centre_prior(
     tennis_tiers: dict[str, Any] | None,
     men_friendly_baseline: FriendlyBaseline | None = None,
     window: swin.WindowCell | None = None,
+    games_decider: tgd.FixtureDecider | None = None,
 ) -> tuple[float | None, list[str], list[str], str]:
     """The one prior lookup of a sample centre: (prior, notes, unfitted
     constants added, source). A window recipe with prior "running"
@@ -1270,7 +1288,8 @@ def centre_prior(
         fixture=fixture, market=market, own_sides=own_sides,
         own_events=own_events, own_teams=own_teams, baselines=baselines,
         day_obs=day_obs, football=football, tennis_tiers=tennis_tiers,
-        men_friendly_baseline=men_friendly_baseline)
+        men_friendly_baseline=men_friendly_baseline,
+        games_decider=games_decider)
     return prior, notes, unfitted_add, (
         "static_fallback" if window is not None and window.prior == "running"
         else "static")
@@ -1288,13 +1307,17 @@ def sample_prior(
     football: FootballForecast | None,
     tennis_tiers: dict[str, Any] | None,
     men_friendly_baseline: FriendlyBaseline | None = None,
+    games_decider: tgd.FixtureDecider | None = None,
 ) -> tuple[float | None, list[str], list[str]]:
     """The shrink target of SHEET's sample centre (sample_centre): the
     tennis tier, the men's friendly mean, the day's league / teams' leagues,
     the women's pool or the global baseline - (prior or None, notes,
     unfitted constants added). The one prior lookup; every centre that
     shrinks a sample (the newest ten or epochs.FOOTBALL_SAMPLE_WINDOW's
-    window) reads it here."""
+    window) reads it here. `games_decider` (epochs.
+    TENNIS_GAMES_DECIDER_FORMAT): a tennis games_total tier prior moved to
+    the fixture's deciding-set format (tennis_games_decider.prior_shift);
+    None: as before."""
     notes: list[str] = []
     unfitted_add: list[str] = []
     # A tennis rung with no ladder - most of them - used to fall into
@@ -1316,6 +1339,15 @@ def sample_prior(
         and is_men_friendly_fixture(fixture.sport, fixture.competition_id)
         else None
     )
+    if (tier is not None and games_decider is not None
+            and market in tgd.SAMPLE_MARKETS):
+        moved = games_decider.prior(
+            tier[0], tier_key(fixture.category_name, fixture.ground_type))
+        if moved is not None:
+            tier = (moved, f"{tier[1]}; {tgd.NOTE}: moved {tier[0]:.4g} -> "
+                    f"{moved:.4g} by the population's deciding-set formats "
+                    f"at q {games_decider.q:.3f} "
+                    "(epochs.TENNIS_GAMES_DECIDER_FORMAT)")
     prior: float | None
     prior_note: str | None
     if tier is not None:
@@ -2593,6 +2625,19 @@ def stamp_marker(rows: list[SheetRow], marker: tuple[str, str, str],
             for r in rows]
 
 
+def stamp_games_decider(rows: list[SheetRow], on: bool) -> list[SheetRow]:
+    """epochs.TENNIS_GAMES_DECIDER_FORMAT_MARKER's rule name on every tennis
+    row of tennis_games_decider.MARKETS while `on` (an unrated
+    games_won_for row too: the sheet was priced under the rule); rows
+    unchanged when off."""
+    if not on:
+        return rows
+    field_name, rule, sport = epochs.TENNIS_GAMES_DECIDER_FORMAT_MARKER
+    return [r.model_copy(update={field_name: rule})
+            if r.sport == sport and r.market in tgd.MARKETS else r
+            for r in rows]
+
+
 def sheet_row_json(row: SheetRow) -> dict[str, Any]:
     out = row.model_dump(mode="json")
     if out.get("epoch") is None:
@@ -2630,6 +2675,7 @@ def sheet_row_json(row: SheetRow) -> dict[str, Any]:
                                       "referee_read", "player_props_v2_rule",
                                       "schedule_term",
                                       "p_central_no_schedule_term",
+                                      "tennis_games_decider_rule",
                                       "config_sha"):
         if out.get(key) is None:
             out.pop(key, None)
@@ -2837,6 +2883,7 @@ def process_fixture(
     schedule_terms: sterm.ScheduleTerms | None = None,
     base_sim_pricer: fss.SimPricer | None = None,
     sample_window: swin.SampleWindow | None = None,
+    games_decider: tgd.FixtureDecider | None = None,
 ) -> tuple[list[SheetRow], list[tuple[Any, GapReason, str]]]:
     """`stats_only` (bet.sofa.epochs, from 2026-10-05): the price no longer
     enters p_central - no ladder centre, no rating blended with the price, no
@@ -2866,7 +2913,15 @@ def process_fixture(
     from the window (window_sample_mean, sample_centre `window`) and carries
     `sample_window_rule`; its sample_* fields, corrected_sample, spread and
     hits stay the newest-10 sample's, and the rows it feeds (card halves,
-    the players' share) read its centre on the newest ten."""
+    the players' share) read its centre on the newest ten.
+
+    `games_decider` (epochs.TENNIS_GAMES_DECIDER_FORMAT; None = off, the
+    rows as they were): the tennis fixture's deciding-set format chance
+    (bet.sofa.tennis_games_decider) - a games_total row's centre and spread
+    read its sample with each decider recounted and its tier prior moved
+    (the row's sample_* fields and hits stay as played); the rating's
+    games_total / games_won_for neighbours carry it on ``rating``
+    (MatchForecast.with_games_decider)."""
     rows: list[SheetRow] = []
     skipped: list[tuple[Any, GapReason, str]] = []
     # the football centre terms after sample_centre (bet.sofa.centre_chain)
@@ -3292,6 +3347,27 @@ def process_fixture(
         else:
             variance = 0.0
             sample_sd = 0.0
+        # epochs.TENNIS_GAMES_DECIDER_FORMAT: the centre's sample part and
+        # spread from the sample with each decider recounted in this match's
+        # format; the row's sample_* fields and hits stay as played
+        centre_mean, centre_var = mean, variance
+        row_decider = (
+            games_decider
+            if games_decider is not None and fixture.sport == "tennis"
+            and rung.market in tgd.SAMPLE_MARKETS and not rung.subject
+            else None)
+        if row_decider is not None:
+            recount = row_decider.recount(obs)
+            centre_mean = statistics.mean(recount.values)
+            centre_var = (statistics.variance(recount.values) if n > 1
+                          else 0.0)
+            extra_notes.append(
+                f"{tgd.NOTE}: {recount.recounted} of {n} deciding sets "
+                f"recounted in this match's format, {row_decider.describe()}"
+                f"; sample mean {mean:.2f} -> {centre_mean:.2f}"
+                + (f", {recount.unknown} not in the history (as played)"
+                   if recount.unknown else "")
+                + " (epochs.TENNIS_GAMES_DECIDER_FORMAT)")
 
         hits = 0  # Not calculated yet, need logic for hits for OVER/UNDER.
 
@@ -3338,11 +3414,13 @@ def process_fixture(
                 "per_market_k_on": per_market_k_on,
                 "rating_weights": rating_weights,
                 "men_friendly_baseline": men_friendly_baseline,
+                "games_decider": row_decider,
             }
             prior_used: list[str] = []
             centre, centre_notes, centre_unfitted, rated = sample_centre(
                 n=window_mean.n_eff if window_mean is not None else n,
-                mean=window_mean.mean if window_mean is not None else mean,
+                mean=(window_mean.mean if window_mean is not None
+                      else centre_mean),
                 window=window_cell, prior_used=prior_used,
                 **centre_args,
             )
@@ -3490,7 +3568,8 @@ def process_fixture(
             if dispersion_table is not None else None
         )
         pred_sd = sheet_predictive_sd(
-            rung.market, fixture.sport, mean, variance, n, centre, dispersion
+            rung.market, fixture.sport, centre_mean, centre_var, n, centre,
+            dispersion
         )
 
         # The rating forecast replaces the sample's estimate wherever it has
@@ -4134,11 +4213,30 @@ def _main() -> int:
     # epochs.TENNIS_SCOPED_TABLE: the day being built and the build clock
     tennis_scoped = (stats_only_epoch(args.date)
                      and epochs.tennis_scoped_table_enabled(args.date))
+    # epochs.TENNIS_GAMES_DECIDER_FORMAT (None = off, byte for byte): the
+    # deciding-set format's as-of chance per fixture from the rating's own
+    # history (read once, shared with the rating), strictly before the day
+    games_decider_on = (stats_only_epoch(args.date)
+                        and epochs.tennis_games_decider_format(args.date)
+                        and any(f.sport == "tennis" for f in fixtures))
+    tennis_history = (load_tennis_history(config, args.date)
+                      if games_decider_on else None)
+    games_decider = (
+        tgd.build(tennis_history, int(
+            datetime.strptime(args.date, "%Y-%m-%d").replace(tzinfo=UTC)
+            .timestamp()))
+        if tennis_history is not None else None)
+    # off: the call exactly as before the switch (history read inside)
     tennis_model = (
-        load_tennis_rating(config, fixtures, args.date, scoped=tennis_scoped)
+        (load_tennis_rating(config, fixtures, args.date, scoped=tennis_scoped)
+         if tennis_history is None else
+         load_tennis_rating(config, fixtures, args.date, scoped=tennis_scoped,
+                            history=tennis_history))
         if os.environ.get("SOFA_TENNIS_RATING", "1") != "0"
         else None
     )
+    del tennis_history
+    games_decider_fixtures = 0
     rated_fixtures = 0
     # the link rule of the day being built (epochs.link_shared_league)
     link_shared = epochs.link_shared_league(args.date)
@@ -4355,9 +4453,10 @@ def _main() -> int:
     # centre, the side events with their game state (off: card_halves_v1)
     card_half_terms_on = (card_half_rates is not None
                           and epochs.football_card_halves_terms(args.date))
-    # epochs.FOOTBALL_SAMPLE_WINDOW (None = off, byte for byte)
-    sample_window = (swin.load() if epochs.football_sample_window(args.date)
-                     else None)
+    # epochs.FOOTBALL_SAMPLE_WINDOW (None = off, byte for byte); the families
+    # in force for the day and the clock (a family's own from_utc)
+    sample_window = (swin.load(date=args.date)
+                     if epochs.football_sample_window(args.date) else None)
     # epochs.TENNIS_SET_MARKETS: the tennis set winner and exact sets score
     set_markets_on = stats_only and epochs.tennis_set_markets(args.date)
     # Audit 2026-10-13 C1 / B14 (None = byte for byte; a missing / malformed
@@ -4435,6 +4534,23 @@ def _main() -> int:
             if forecast is not None and set_handicap_on:
                 forecast = forecast.with_set_handicap(True)
             rated_fixtures += forecast is not None
+            # epochs.TENNIS_GAMES_DECIDER_FORMAT: a best-of-three tennis
+            # fixture's deciding-set format chance, for its games_total
+            # sample / prior and the rating's games neighbours
+            fixture_decider = (
+                games_decider.for_fixture(
+                    home_id=fixture.home_entity_id,
+                    away_id=fixture.away_entity_id,
+                    category_name=fixture.category_name,
+                    competition_id=fixture.competition_id,
+                    round_name=fixture.round_name,
+                    competition_name=fixture.competition_name)
+                if games_decider is not None and fixture.sport == "tennis"
+                and fixture.default_period_count in (None, 3) else None)
+            games_decider_fixtures += fixture_decider is not None
+            if forecast is not None and fixture_decider is not None:
+                forecast = forecast.with_games_decider(
+                    fixture_decider.q, fixture_decider.full_weights)
             def _priced(
                 book: RatingBook | None, corrector: SampleCorrector | None,
             ) -> tuple[list[SheetRow], list[tuple[Any, GapReason, str]]]:
@@ -4523,6 +4639,7 @@ def _main() -> int:
                     schedule_terms=schedule_terms_cfg,
                     base_sim_pricer=base_sim_pricer,
                     sample_window=sample_window,
+                    games_decider=fixture_decider,
                 )
 
             rows, skipped = _priced(football_book, sample_corrector)
@@ -4615,6 +4732,10 @@ def _main() -> int:
              football_book_table is not None),
         ):
             all_rows = stamp_marker(all_rows, marker, on)
+        # epochs.TENNIS_GAMES_DECIDER_FORMAT: every tennis games_total /
+        # games_won_for row (rebuild_plan.tennis_games_decider_stale reads
+        # the same rows); absent while off
+        all_rows = stamp_games_decider(all_rows, games_decider is not None)
         if football_book_table is not None:
             # which p each football row read (merge_form_table_rows)
             all_rows = [
@@ -4743,6 +4864,14 @@ def _main() -> int:
                     1 for f in point_pricer.forecasts.values()
                     if f.decider_tiebreak)}
                if itf_decider_on and point_pricer is not None else {}),
+            # epochs.TENNIS_GAMES_DECIDER_FORMAT: absent while off (the
+            # summary as before)
+            **({"tennis_games_decider_rule": epochs.TENNIS_GAMES_DECIDER_FORMAT,
+                "tennis_games_decider_fixtures": games_decider_fixtures,
+                "tennis_games_decider_rows": sum(
+                    1 for r in all_rows
+                    if r.tennis_games_decider_rule is not None)}
+               if games_decider is not None else {}),
             # epochs.FOOTBALL_SIM: absent while off (the summary as before)
             **({"football_sim_rule": epochs.FOOTBALL_SIM,
                 "football_sim_rows": sum(

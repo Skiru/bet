@@ -191,6 +191,18 @@ and a miss recorded before a rule's switch never blocks that rule.
   model's p (`data/line_evidence/tennis_point_model_p.json.gz` backfill), the
   sport pools unchanged. `games_total` / `games_won_for` keep today's
   estimator. Hold-out replay of the wired chain 10-20..11-04: see model-state.md.
+- **Tennis deciding-set format, from 2026-12-05 00:00Z** (statistics-first run 2026-12-04; ledger
+  "od 12-05"). `TENNIS_ITF_DECIDER` (`tennis_decider_by_round_v1`, marker `tennis_decider_rule`): the
+  point model's `DeciderBook` keys a match's decider format on (tournament, qualifying) with a
+  (tier, gender, qualifying) pool - ITF qualifying plays a 10-point match tiebreak, the main draw a
+  full set. `TENNIS_GAMES_DECIDER_FORMAT` (`games_decider_soft_v1`, `bet.sofa.tennis_games_decider`,
+  marker `tennis_games_decider_rule` on every tennis `games_total` / `games_won_for` row): each
+  deciding set of the games_total sample, its tier prior and the rating neighbours (games_won_for:
+  the neighbours) is recounted as a mixture by q = the as-of chance this match's decider is a match
+  tiebreak (rule AM: (key_mtb + 2 q_pool) / (key_n + 2)); `rebuild_plan` re-runs SHEET (no
+  SAMPLES) for open tennis fixtures lacking the marker (step 1e). Neither is replayed by a curve
+  refit yet (`fit_tennis_point_curves.py --decider-by-round`; `prepare_refit` /
+  `calibrate_from_cache` warn). Measurement: model-state.md (a) "Statistics-first day".
 - **Tennis per-set handicap from the point model, 2026-11-06 17:30Z**
   (`TENNIS_HANDICAP_POINT_MODEL_FROM_UTC`, by the build clock; moved by the
   operator from 11-07 00:00Z, 11-06 mixed; operator 11-06: "install what
@@ -260,11 +272,15 @@ and a miss recorded before a rule's switch never blocks that rule.
   12-04 mixed, ledger "12-04 mieszany", then "od 12-05"; `football_sample_window_v1`;
   `bet.sofa.sample_window`, `config/sofa_football_sample_window.json`): SHEET's
   centre of corners_1h_for, corners_2h_for, cards_points_for, shots_for and
-  offsides_for reads its own recipe - window N, half-life, shrink K toward
+  offsides_for - and from 2026-12-05 00:00Z fouls_1h_total (a family's own
+  `from_utc`, `sample_window.WindowCell.in_force`: a recipe added later never
+  enters a built day) - reads its own recipe - window N, half-life, shrink K toward
   SHEET's static prior, rating weight W - from the longer window SAMPLES stores
   (`window_metrics`); every other family and CONFIDENCE's gates keep the newest
   10. Rows carry `sample_window_rule`; `rebuild_plan` re-runs SAMPLES / SHEET
-  for open fixtures without it (step 1d). Not replayed by a refit
+  for open fixtures with a family row without it (step 1d; decided per row:
+  an unmarked wide-window row re-samples the fixture even when another row
+  is marked). Not replayed by a refit
   (`prepare_refit.py` warns). Measurement: model-state.md (a) "Statistics-first
   day".
 - **Sample integrity** (`IDENTITY_GATE_PER_FAMILY`, from 10-21 10:50Z): a

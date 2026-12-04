@@ -4358,7 +4358,8 @@ def nba_player_form(date: str, build_at: datetime | None = None) -> bool:
 # 132) plays 0.2525 / 0.2500 / 0.2557 / 0.2418 - Q3 +1.31, Q4 -1.63 points
 # of bias - and its residuals are wider than the model's (SD ratio
 # 1.05-1.16). Under this switch an NBA game reads the NBA's own shares (the
-# NBA games of the last 365 days before the cut, home and away apart) and
+# NBA games of the last 365 days before the cut, home and away apart; below
+# 200 such games the installed model stays whole) and
 # simulates with the freshness factor x 1.1 (score_model.BB_NBA_SHAPE_*,
 # build_model(nba_shape=True), ScoreModel.game_noise); the spread and every
 # other league are unchanged. Measured on the walk-forward history
@@ -4389,3 +4390,60 @@ BB_NBA_SHAPE_FROM_UTC: datetime | None = datetime(
 def bb_nba_shape(date: str, build_at: datetime | None = None) -> bool:
     """BB_NBA_SHAPE_FROM_UTC on the day being built and the build clock."""
     return _audit_1023_on(BB_NBA_SHAPE_FROM_UTC, date, build_at)
+
+
+# Statistics-first run 2026-12-04 (tennis_games, arms A2Rs / Rs): SHEET's
+# tennis games_total / games_won_for counted a deciding set as it was played
+# - a 10-point match tiebreak (ITF qualifying, some UTR / ITF draws) as ONE
+# game, a full third set as its 7-13 games - whatever the format of the match
+# being priced: an ITF men's main-draw centre came out -0.82 [-0.94, -0.71]
+# games low (sample 0.94 match tiebreaks per sample, the static tier prior
+# mixing qualifying in), an ITF men's qualifying centre +1.08 [+1.00, +1.15]
+# high. Under this switch (bet.sofa.tennis_games_decider) each deciding set is
+# recounted as a mixture by q = the as-of chance that THIS match's decider is
+# a match tiebreak - rule AM of tennis_itf.md, q = (key_mtb + 2 q_pool) /
+# (key_n + 2), key (unique tournament, qualifying), pool (tier, gender,
+# qualifying), the rating history's three-setters strictly before the day:
+# in the games_total sample (centre mean / spread; the row's sample_* fields
+# and hits stay as played), in its static tier prior (the prior's own
+# population's format shares, tennis_games_decider.PRIOR_POPULATION) and in
+# the rating's neighbours for games_total and games_won_for
+# (tennis_rating.decider_values; every other market reads them as before).
+# Measured walk-forward as of each match's UTC day (history 2026-01-01..
+# 12-04, dev to 05-31, test from 06-01, match bootstrap,
+# docs/sofa/evidence/statystyka_2026-12-04/tennis_games.md): log score of the
+# games total per match -0.0249 [-0.0260, -0.0236] (test, n 47,699; ITF men
+# -0.0519, ITF women -0.0215, UTR -0.0079, CH +0.0005 [-0.0001, +0.0010],
+# TOUR -0.0000); a player's games -0.0316 [-0.0332, -0.0301] (44,889); no
+# tier worse with its interval above zero; legs at confidence >= 0.60
+# through the installed curve and line evidence: games_total hit -
+# confidence +2.25 -> +2.53 pp, games_won_for +2.83 -> +2.82 pp. The hard
+# variant (A0's flag instead of q) FAILED for games_won_for (ITF women
+# +0.063 [+0.047, +0.081]) - only the soft q is coded. On Superbet's settled
+# lines the gain is ~0 (games_total -0.0004 [-0.0018, +0.0010]). Every
+# tennis games_total / games_won_for row of a sheet priced under it carries
+# TENNIS_GAMES_DECIDER_FORMAT_MARKER (rebuild_plan re-prices the open
+# fixtures of a built day lacking it: SHEET --event-ids, no SAMPLES). The
+# curves were fitted on the replay of the old estimator (calibrate_from_cache
+# does not carry it yet: prepare_refit warns, UNREPLAYED_AUDIT_SWITCHES) - no
+# refit needed to pass the gate. By the day being built and the build clock;
+# from 2026-12-05 00:00Z (the next day's start, with TENNIS_ITF_DECIDER whose
+# qualifying flag it reads; E2E 12-02 / 12-03 off = HEAD byte for byte, on =
+# the measurement's replay, p shift correlation 0.999 / 0.997 - data/
+# stat_2026-12-04/tennis_games_impl/e2e/compare.md); ledger group "od 12-05".
+TENNIS_GAMES_DECIDER_FORMAT = "games_decider_soft_v1"
+TENNIS_GAMES_DECIDER_FORMAT_FROM_UTC: datetime | None = datetime(
+    2026, 12, 5, 0, 0, tzinfo=UTC)
+TENNIS_GAMES_DECIDER_FORMAT_MARKER = (
+    "tennis_games_decider_rule", TENNIS_GAMES_DECIDER_FORMAT, "tennis")
+# The markets it moves (the marker goes on every tennis row of them; the
+# sample and the prior are recounted for games_total only).
+TENNIS_GAMES_DECIDER_MARKETS: frozenset[str] = frozenset(
+    {"games_total", "games_won_for"})
+
+
+def tennis_games_decider_format(date: str,
+                                build_at: datetime | None = None) -> bool:
+    """TENNIS_GAMES_DECIDER_FORMAT_FROM_UTC on the day being built and the
+    build clock."""
+    return _audit_1023_on(TENNIS_GAMES_DECIDER_FORMAT_FROM_UTC, date, build_at)

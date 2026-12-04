@@ -103,19 +103,31 @@ def rows_of(samples: FixtureSamples,
 # --- the config and the estimator -------------------------------------------
 
 
+FIVE = {"corners_1h_for", "corners_2h_for", "cards_points_for", "shots_for",
+        "offsides_for"}
+
+
 def test_the_installed_config_lists_the_measured_families_only() -> None:
+    # fouls_1h_total joined from 12-05 00:00Z (fouls_remeasure, after the
+    # partial-feed fouls floor); the other fouls families failed the gate
     window = swin.load()
-    assert window.families == {"corners_1h_for", "corners_2h_for",
-                               "cards_points_for", "shots_for", "offsides_for"}
-    assert not window.families & {"fouls_total", "fouls_for", "corners_total",
-                                  "corners_for", "shots_on_target_for"}
+    assert window.families == FIVE | {"fouls_1h_total"}
+    assert not window.families & {"fouls_total", "fouls_for", "fouls_1h_for",
+                                  "corners_total", "corners_for",
+                                  "shots_on_target_for"}
     assert all(c.prior == "static" for c in window.cells.values())
-    # only two windows reach past the sample's ten: SAMPLES widens those only
-    assert window.wide_families(10) == {"cards_points_for", "corners_2h_for"}
+    assert {f for f, c in window.cells.items() if c.from_utc is not None} == {
+        "fouls_1h_total"}
+    # the windows reaching past the sample's ten: SAMPLES widens those only
+    assert window.wide_families(10) == {"cards_points_for", "corners_2h_for",
+                                        "fouls_1h_total"}
     assert window.wide_n(10) == 40
     assert window.sample_metrics(
         {"cards_points_for", "corners_1h_for", "offsides_for", "fouls_for"}, 10
     ) == {"cards_points_for"}
+    # a match total widens its _for metric too
+    assert window.sample_metrics({"fouls_1h_total", "fouls_1h_for"}, 10) == {
+        "fouls_1h_total", "fouls_1h_for"}
     assert window.cell("offsides_for") == swin.WindowCell(
         "offsides_for", 6, None, 60.0, 0.8, "static")
     toy = swin.parse({"families": {"corners_total": {
@@ -124,6 +136,31 @@ def test_the_installed_config_lists_the_measured_families_only() -> None:
         "corners_total", "corners_for"}
     with pytest.raises(ValueError):
         swin.parse({"families": {"x": {"n": 0, "half_life": 1, "k": 1}}})
+
+
+def test_a_family_added_later_is_in_force_from_its_own_day_and_clock() -> None:
+    """A recipe measured after the switch went live never moves into a day
+    already built: fouls_1h_total is absent from the 12-04 day at any clock
+    and present on 12-05 from 00:00Z - epochs._audit_1023_on's reading."""
+    window = swin.load()
+    start = datetime(2026, 12, 5, 0, 0, tzinfo=UTC)
+    assert window.cells["fouls_1h_total"].from_utc == start
+    late_12_04 = datetime(2026, 12, 5, 4, 59, tzinfo=UTC)  # the sport day's tail
+    assert window.as_of("2026-12-04", late_12_04).families == FIVE
+    assert window.as_of("2026-12-05", start - timedelta(seconds=1)).families == FIVE
+    assert window.as_of("2026-12-05", start).families == FIVE | {"fouls_1h_total"}
+    assert swin.load(date="2026-12-04", at=late_12_04).families == FIVE
+    assert swin.load(date="2026-12-06", at=start + timedelta(days=1)
+                     ).families == FIVE | {"fouls_1h_total"}
+    # the rebuild of the built day plans nothing for the later family
+    toy = swin.parse({"families": {
+        "shots_for": {"n": 10, "half_life": 3, "k": 40},
+        "fouls_1h_total": {"n": 40, "half_life": 10, "k": 8,
+                           "from_utc": "2026-12-05T00:00:00Z"}}})
+    assert toy.as_of("2026-12-04", late_12_04).families == {"shots_for"}
+    with pytest.raises(ValueError):
+        swin.parse({"families": {"x": {"n": 10, "k": 1,
+                                       "from_utc": "2026-12-05T00:00:00"}}})
 
 
 def test_the_switch_reads_the_day_and_the_clock(
@@ -402,6 +439,37 @@ def test_only_open_football_fixtures_priced_without_the_window(
                                   SWITCH - timedelta(minutes=1), sheet) == ((), ())
     state = rp.observe(str(tmp_path), DATE, NOW, timedelta(minutes=45))
     assert (state.window_resample, state.window_reprice) == ((1,), (1, 4, 7))
+
+
+def test_a_marked_short_family_does_not_hide_an_unsampled_wide_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """SHEET ran under the switch without the widened sample (soft SAMPLES
+    failed, a provider fault on the older matches, SHEET by hand): the short
+    window (shots_for, n 10) carries the rule, the wide one
+    (cards_points_for, n 40) is still on the old recipe. The fixture is
+    sampled and priced again. A wide row left unmarked on a sample that IS
+    widened (its window had no value) is not asked again on every rebuild."""
+    run = tmp_path / DATE
+    run.mkdir(parents=True)
+    later = _z(NOW + timedelta(hours=3))
+    (run / "02_fixtures.json").write_text(json.dumps([
+        {"sofascore_event_id": i, "sport": "football", "kickoff_utc": later}
+        for i in (8, 9)]))
+    (run / "03_samples.json").write_text(json.dumps([
+        {"sofascore_event_id": 8},
+        {"sofascore_event_id": 9, "sample_window": epochs.FOOTBALL_SAMPLE_WINDOW}]))
+    rule = {"rule": epochs.FOOTBALL_SAMPLE_WINDOW}
+    sheet = [row for i in (8, 9) for row in (
+        {"sofascore_event_id": i, "market": "shots_for", "sample_window_rule": rule},
+        {"sofascore_event_id": i, "market": "cards_points_for"})]
+    monkeypatch.setattr(epochs, "FOOTBALL_SAMPLE_WINDOW_FROM_UTC", SWITCH)
+    assert rp.sample_window_stale(str(tmp_path), DATE, NOW, sheet,
+                                  sample_n=10) == ((8,), (8,))
+    # every family row stamped: nothing left to do
+    done = [dict(r, sample_window_rule=rule) for r in sheet]
+    assert rp.sample_window_stale(str(tmp_path), DATE, NOW, done,
+                                  sample_n=10) == ((), ())
 
 
 def _plan(state_kw: dict[str, Any]) -> rp.Plan:

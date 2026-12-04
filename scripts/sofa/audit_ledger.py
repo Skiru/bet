@@ -340,10 +340,13 @@ READ_ANNOTATE_EPOCH_FROM_DATE = "2026-12-02"
 # The statistics-first run of 2026-12-04 (docs/sofa/history/
 # PLAN_STATYSTYKA_2026-12-04.md; operator "włączyć już dzisiaj"): the football
 # centre recipe for five team families (epochs.FOOTBALL_SAMPLE_WINDOW_FROM_UTC,
-# config/sofa_football_sample_window.json) and the NBA period shape
+# config/sofa_football_sample_window.json; fouls_1h_total joins from 12-05,
+# inside the new epoch) and the NBA period shape
 # (epochs.BB_NBA_SHAPE_FROM_UTC) moved into the built day at an exact time -
 # legs printed before stay locked, so 12-04 is mixed, its own group; from
-# 12-05 a new epoch. (NBA player form, 12-04 14:45Z, prints no leg.)
+# 12-05 a new epoch, which also opens TENNIS_ITF_DECIDER and
+# TENNIS_GAMES_DECIDER_FORMAT (12-05 00:00Z). (NBA player form, 12-04
+# 14:45Z, prints no leg.)
 STATS_FIRST_1204_MIXED_DATE = "2026-12-04"
 STATS_FIRST_EPOCH_FROM_DATE = "2026-12-05"
 

@@ -445,6 +445,11 @@ class SheetRow(BaseModel):
     # qualifying round (tennis_point_model.DeciderBook.by_round); absent when
     # off.
     tennis_decider_rule: str | None = None
+    # bet.sofa.epochs.TENNIS_GAMES_DECIDER_FORMAT: the rule's name on every
+    # tennis games_total / games_won_for row of a sheet priced with each
+    # deciding set counted in the fixture's format (bet.sofa.
+    # tennis_games_decider); absent when off.
+    tennis_games_decider_rule: str | None = None
     # bet.sofa.epochs.FOOTBALL_SIM: the rule's name on every football row of
     # a sheet whose path-market rows (HT/FT, half results, ...) are priced by
     # the minute-by-minute simulator (bet.sofa.football_sim_sheet); absent
