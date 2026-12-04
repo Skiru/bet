@@ -94,3 +94,142 @@ Skrypty i wyniki: `data/stat_2026-12-04/<strumień>/`; notatki: `docs/sofa/evide
   ostatnich meczów w oknie 10 nigdy nie pomaga. UEFA: brak obciążenia naszej prognozy.
   Faule: od września poziom ligowy spadł (estymator +0,35 faula za wysoko) — następny pomiar:
   próbka względem bieżącej średniej ligi.
+- **W5 zawodnicy NBA — przechodzi bramkę, wdrażane (`nba_impl`, od 14:30Z).** 319 meczów sezonu
+  2026-27, 60 530 rozliczonych linii Superbetu. Średnia prognozy bez obciążenia; p za pewne na
+  liniach Superbetu (0,735 obiecane vs 0,573 w 0,7–0,8), bo linia niesie wiadomości o składzie.
+  Zmiana tylko dla NBA: tempo zdobywania z wagą ostatnich meczów (połowa wagi po 20), minuty z
+  połową wagi po 3 meczach (było 5), mnożnik przy meczu dzień po dniu (OVER trafia +5,05 pp
+  [+2,7; +7,5] ponad model). Łącznie log loss na liniach Superbetu −3,02 [−4,10; −1,94] ×1e-3,
+  historia −7,03 [−8,69; −5,07] ×1e-3; żadna z 19 statystyk gorsza. Odrzucone: osobna
+  kalibracja NBA, krzywa historii dla zawodników. Na kupon dziś nie wpływa (żaden klucz nie
+  dochodzi do 0,70) — poprawa samej prognozy.
+- **Faule — kandydat do sprawdzenia.** Przyciągnięcie centrum fauli do średniej ligi (b = 0,85)
+  −28,8 [−37,4; −19,1] na hold-out; diagnostyka kalibracji w logu wygląda na liczoną dla starego
+  centrum — przeliczana, zanim cokolwiek się włączy.
+- **Commit `eeeab330`:** reguła rdzenia, blok `forecast`, kontrakty agentów, plan.
+- **Korekta W2 (~14:45Z).** Pomiar okna ściągał centrum do adaptacyjnej średniej ligi z
+  RatingBook, a SHEET ściąga do statycznego `config/sofa_league_baselines.json` (dopasowany 10-17
+  na danych do 10-16, `run_sheet.py:466`). Przeliczone ze statycznym celem, na czystym oknie
+  10-17..12-03: przechodzą tylko punkty kartek drużyny (−18,9 [−25,9; −11,2]), rożne 1. połowa
+  (−30,8 [−61,5; −0,2]) i faule 1. połowa (−27,2 [−45,6; −11,2], rozproszenie niezainstalowane).
+  Rożne mecz: okno pomaga (−11,5 vs EQ10t), ale K 40 ciągnie do starego celu i zysk znika.
+  **Faule:** od 10-17 zawyżamy faule w meczu o +1,31 na mecz, krzywa obiecuje za dużo
+  (−1,36 pp mecz, −2,12 pp drużyna przy ≥ 0,70) — przestarzała średnia ligi.
+  **Decyzja:** okno nie idzie na żywo samo. Mierzona bieżąca średnia ligi jako cel ściągania
+  (wszystkie rodziny); okno włączane razem z nią, z K / W dobranymi pod ten cel, jeśli przejdzie.
+- **Usterka danych: faule (~14:25Z).** Od połowy października w 21 rozgrywkach Sofascore podaje
+  niepełne faule (27,5 → 11,6 na mecz; 9386 do 1,0) przy niezmienionych rożnych, strzałach,
+  kartkach. To w dużej części „spadek poziomu fauli”: bez tych rozgrywek zawyżenie fouls_total
+  +1,31 → +0,70, luka ≥ 0,70 −1,36 → −0,43 pp. **Poprawka poprawności** (`fouls_feed`): reguła
+  „niepełny feed” dla fauli w ścieżce `metrics.zero_pair_not_recorded` (jak rożne, clause c),
+  z pomiarem precyzji i testem; potem ponowny pomiar fauli.
+- **Bieżąca średnia ligi zamiast statycznej:** sama pomaga tylko faulom; z oknem pomaga rożnym
+  (mecz −26,9, 1. połowa −45,9 na czystym oknie). Ostateczny przepis na rodzinę (okno + cel
+  statyczny / bieżący, wybór na dev, ocena na czystym oknie z przedziałami) → jeden przełącznik
+  „przepis centrum” (`window_impl`).
+- **Ostateczny przepis centrum (~14:45Z) — 5 rodzin drużynowych, cel statyczny**, czyste okno
+  10-17..12-03 vs obecny: rożne drużyny 1. połowa −31,5 [−51,0; −12,5], 2. połowa −15,2
+  [−27,4; −2,5], punkty kartek drużyny −18,9 [−26,2; −11,2], strzały drużyny −5,0 [−9,6; −0,2],
+  spalone drużyny −14,6 [−20,4; −9,1]; luka ≥ 0,70 zmienia się o ≤ 0,13 pp. Zysk to głównie
+  dostrojone K / W (siła ściągania i waga ratingu); samo okno pomaga istotnie w kartkach drużyny
+  (−10,1 [−15,3; −4,3]) i spalonych (−1,4). Bieżąca średnia ligi nie wygrała w żadnej rodzinie
+  (dev uprzywilejowuje plik statyczny — przeciek do 10-16). Wszystkie sumy meczu, faule, strzały
+  celne, rożne drużyny (mecz) — bez zmian.
+- **NBA forma zawodników — WŁĄCZONE 2026-12-04 14:45Z** (`epochs.NBA_PLAYER_FORM_FROM_UTC`,
+  `config/sofa_nba_player_form.json`, znacznik `nba_player_form_rule` / `nba_back_to_back`).
+  E2E: bez przełącznika = replay pomiaru (2e-16), z przełącznikiem = kandydat (≤ 3,4e-5,
+  zaokrąglenie czynników); hokej i Euroliga bajt w bajt. Pierwsze prognozy z formą: migawka
+  SHADOW po 14:45Z dla meczów dnia gry 12-05 (ATL–PHI 00:00Z, DAL–SAS 02:30Z). Dzień gry 12-05
+  mieszany dla testu T-NBA-PLAYER-FORM-FORWARD (PROPOSED); żadna noga NBA nie drukuje — bez
+  grupy w ledgerze. Testy: 11 passed (pełny zestaw u wykonawcy 7 122 passed).
+- **Faule, poprawka poprawności — GOTOWA (~14:55Z), działa od razu.** Placeholder dostawcy w
+  niepełnym feedzie (bez `passes`), na poziomie meczu: sumy fauli 1–5 to 1,8% zapisów przed 10-12,
+  59–67% w tygodniach 10-19..11-02, 2% od 11-23. `PARTIAL_FEED_MIN_TOTAL["fouls"] = 5`
+  (`metrics.py`, ta sama ścieżka co rożne: SAMPLES, historia ratingu, replay, SETTLE): model NB
+  przewiduje 0,8 prawdziwych sum 1–5 na 22 392 zapisach, jest 953 — precyzja > 99%. Żadna
+  rozliczona noga fauli do poprawy; dziś nic nie drukuje inaczej. `HISTORY_PARSER_VERSION`
+  2026-12-04.1 (następny SHEET przeparsuje historię, ~10 min). Testy 50 passed.
+- **Ten sam placeholder: strzały celne (suma 1: 63 vs ~2,9 oczekiwanych), wrzuty (1–10: 45%
+  zapisów niepełnego feedu), wybicia (1–3)** — pomiar i progi w toku (`partial_feed_rest`),
+  najpierw dzisiejsze 27 nóg strzałów celnych.
+- **Wrzuty / wybicia — poprawka poprawności GOTOWA, commit `238eee92` (z faulami).** Progi
+  niepełnego feedu: wrzuty ≤ 16 (871 odrzuconych vs 3,0 prawdziwych, precyzja 99,7%), wybicia ≤ 4
+  (1 113 vs 5,3, 99,5%). Strzały celne bez progu (najlepsze cięcie 80–87% placeholderów —
+  za mało). Dziś: żadna noga ani próbka nie dotknięta; rozliczone wiersze od 08-01 — żadnych
+  do poprawy. Testy 72 passed (pełny zestaw u wykonawcy 7 146 passed).
+- **W4 modele sportów — zrobione (~15:15Z).** Strefa druku na żywych wierszach 10-31..12-03
+  (trafienie − pewność): koszykówka NBA −8,0 [−14,8; −0,7] pp, inne ligi +7,7; hokej +2,7;
+  siatkówka mężczyźni +2,3, kobiety +2,1 (stara luka −16 pp zniknęła); tenis +0,2; CS2 +1,8.
+  **Przechodzi: NBA własne udziały kwart + szum ×1,1** (`BB_NBA_SHAPE`, wdrażane
+  `nba_shape_impl`): wszystkie rodziny NBA −2,34e-3 [−3,16; −1,52] (1 567 meczów), późne okno
+  −2,27e-3 [−3,84; −0,41]; przez zainstalowaną krzywą zwycięzca NBA ≥ 0,70 −4,6 → +0,7 pp.
+  Odrzucone: tempo BB_PACE / BB_PACE_LEVEL (gorsze także przy 80% statystyk — backfill
+  koszykówki niepotrzebny), alpha hokeja / siatkówki, K ratingu tenisa (TOUR mężczyźni gorsi),
+  alpha 0,08 dla innych lig koszykówki (NBA gorsze; kandydat do rejestracji z krokiem per
+  rozgrywka). CS2 K 48 / 24 warunkowy (zysk tylko z późnego okna) — nie włączany.
+  **Statystycznie:** suma drużyny w koszykówce (nachylenie 0,36) to selekcja względem linii,
+  nie kształt rozkładu; gemy tenisa: model punktowy +0,67 [+0,44; +0,90] gema za dużo, całe w ITF —
+  kandydat do pomiaru.
+- **Przepis centrum (5 rodzin drużynowych) — kod gotowy (`window_impl`), PRZEŁĄCZNIK 15:00Z.**
+  `epochs.FOOTBALL_SAMPLE_WINDOW_FROM_UTC` = 2026-12-04 15:00Z, `config/sofa_football_sample_window.json`
+  (dodany do odcisku `sheet_config` — wiersze sprzed zmiany dostają notatkę CONFIG_CHANGED),
+  `bet.sofa.sample_window`, znacznik `sample_window_rule`; rebuild_plan 1d: SAMPLES `--event-ids`
+  (kartki drużyny n 40, rożne 2. połowa n 30 — ~383 zapytania) i SHEET `--event-ids` dla otwartych
+  meczów; bramki CONFIDENCE i blok `forecast` czytają dalej najnowsze 10. E2E na kopii 4 meczów:
+  182 wiersze rodzin ze znacznikiem, 0 zmian w pozostałych; 3 przecieki (udział zawodnika, połowy
+  kartek, łączone) wykryte i naprawione z testami. Znana różnica: `resolve_prior` dla rozgrywek
+  spoza pliku średnich bierze średnią dnia (pomiar: średnią globalną). Ledger: „12-04 mieszany”,
+  od 12-05 „od 12-05” (`audit_ledger`, test `test_stats_first_epoch.py`).
+- **Tenis ITF — przyczyna znaleziona, przechodzi bramkę (~15:15Z).** Model punktowy
+  (`DeciderBook`, `tennis_point_model.py`) ustala format decydującego seta po turnieju; w ITF to
+  jeden tygodniowy event, więc miesza kwalifikacje (98% super-tiebreak) z turniejem głównym (99%
+  pełny 3. set) — flaga trafna w 24% / 41% trzysetówek kwalifikacji. Poprawka A0: klucz
+  (turniej, kwalifikacje) z rezerwą (poziom, płeć, kwalifikacje): ITF mężczyźni log score
+  −0,170 [−0,185; −0,155] na mecz, obciążenie +0,71 → +0,17 gema; kobiety −0,090 [−0,107; −0,075];
+  CH / TOUR / UTR bez zmian; 35 117 meczów, 06-01..12-04. Dziś prawie bez wpływu na kupon (rynki
+  setowe nie czytają decydującego seta; suma gemów idzie z obecnego estymatora). Wdrożenie po
+  przebudowie. Następny krok (duży): suma gemów z modelu punktowego z A0 + własne krzywe (refit).
+- **~15:25Z: dokumenty i rejestr.** `model-state.md`: sekcja (a) „Statistics-first day” (okno 15:00Z,
+  forma NBA 14:45Z, progi częściowego feedu, blok prognozy), grupy księgi „12-04 mieszany” / „od 12-05”,
+  (d) odrzucone pomiary dnia i poprawka etapu 0 (łączenie gubiło wiersze sportów bez linii; poza próbą
+  istotne tylko spalone i faule zawodnika NBA, przy p >= 0,70 nic). CLAUDE.md, `coupon-rules.md`,
+  `PIPELINE.md`, `CONFIG.md` uzupełnione. T-SAMPLE-WINDOW-FORWARD i T-NBA-PLAYER-FORM-FORWARD:
+  REGISTERED (okno od 12-05). Tenis: A0 na żywo daje dziś tylko szum MC na secie 1 / 2 — wartość
+  leży w `games_total` (drukuje od 0,60; środek ITF zaniżony o −0,86 [−1,34; −0,37]); zlecony pomiar
+  read-only formatu decydującego seta w próbce (`tennis_games`), kod A0 po przebudowie.
+- **15:35Z: przebudowa 12-04 z oknem — zweryfikowana.** `rebuild_day.py` exit 1 (PARTIAL tylko
+  LATE_RESOLVE / OFFER / SPORT_IDENTITY, jak zwykle); SAMPLES 27 meczów, SHEET 38 meczów (26 430
+  wierszy zastąpionych), CONFIDENCE / SPORT_CONFIDENCE / ASSEMBLY / PDF OK, AUDIT_VARIANTS 0 uwag.
+  72 nogi zablokowane przed przebudową: 0 zniknęło, 0 zmienionych kursów / pewności. Każdy wiersz
+  pięciu rodzin w nierozpoczętym meczu ma `sample_window_rule`; 140 wierszy bez niego to w całości mecze
+  rozpoczęte przed przebudową. Pojedyncze rodzin okna: corners_1h_for 20 → 15, offsides_for 0 → 1,
+  reszta bez zmian. `day_status`: wszystko OK poza `clv` (10 z 948 nóg bez zamknięcia — bez związku);
+  iCloud = render lokalny. Notatka CONFIG_CHANGED oczekiwana (plik okna doszedł do `sheet_config`).
+  Następne: E2E kształtu NBA (agent), kod A0 tenisa (przełącznik 12-05 00:00Z — dziś na żywych
+  kluczach tylko szum MC, wartość w sumach gemów z modelu punktowego), pomiar formatu w próbce
+  `games_total`.
+- **Tenis `games_total` — format decydującego seta w próbce: przechodzi bramkę (~15:50Z,
+  `tennis_games.md`).** Przyczyna potwierdzona częściowo: w próbce ITF M turnieju głównego ~17%
+  decydujących setów to super tie-break (kwalifikacje 60%); środek SHEET zaniżony w ITF M głównym
+  −0,82 [−0,93; −0,71] (n 9 885), zawyżony w kwalifikacjach +1,08 [+1,00; +1,15] (n 6 260); prior
+  poziomu też miesza formaty. Reszta (~−0,3, także CH −0,35 i TOUR −0,45) — źródło niezmierzone.
+  Wariant miękki (decydujący set liczony jako mieszanka wg q = szansa super tie-breaka as-of, w próbce,
+  priorze i sąsiadach ratingu): `games_total` log score −0,0249 [−0,0260; −0,0236] na mecz (n 47 699),
+  `games_won_for` −0,0316 [−0,0332; −0,0301]; żaden poziom gorszy; kalibracja >= 0,60 przez krzywą
+  w granicy 1 pp. Na liniach Superbetu ~0 (−0,0004 [−0,0018; +0,0010] / −0,0011 [−0,0022; −0,0000]) —
+  zysk głównie w kwalifikacjach, których Superbet prawie nie wystawia. Twarde A0 dla `games_won_for`
+  odpada (ITF K +0,063). Wdrożenie po kodzie A0 (te same pliki): przełącznik
+  `TENNIS_GAMES_DECIDER_FORMAT`, znacznik `tennis_games_decider_rule`, SHEET bez SAMPLES.
+- **~16:00Z: kształt NBA włączony od 16:30Z (`BB_NBA_SHAPE_FROM_UTC`).** Kod zgodny z ramieniem
+  replayu `bb_nbak` co do liczby (326 meczów NBA + 1 141 innych); E2E na zegarze przebudowy (15:26Z):
+  ramię „wyłączone” = żywe nogi, 2 mecze NBA dnia sportu 12-04, średnio |dp| 0,008, max 0,095. Jedna
+  noga przekroczyłaby 0,70 w dół (Mavericks – Spurs „Mecz: 2” @1,34, 0,733 → 0,691) — wydrukowana
+  08:08Z, zablokowana, zostaje. Zadziała przy najbliższej przebudowie po 16:30Z (wieczornej) i od 12-05.
+  Bramki agenta: pytest 7175 / 3 pominięte, ruff, mypy, rejestr — czyste (przed przestawieniem
+  przełącznika; testy poprawione na stan „włączony”). T-BB-NBA-SHAPE-FORWARD: REGISTERED od 12-05.
+- **~16:15Z: A0 tenisa w kodzie, przełącznik `TENNIS_ITF_DECIDER` od 12-05 00:00Z.** Flaga
+  kwalifikacji = źródło pomiaru na 283 668 meczach (0 różnic); wyłączony = obecny kod na 3 900 / 4 164
+  wierszach 12-02 / 12-03; włączony zmienia tylko turniej główny ITF z odwróconym formatem (20 / 6
+  meczów; set 2 średnio |dp| 0,007, max 0,025 — szum MC), CH / UTR / handicapy setów identyczne. Bramki
+  czyste (pytest 7 175). Zlecone wdrożenie miękkiego formatu w `games_total` / `games_won_for`
+  (`TENNIS_GAMES_DECIDER_FORMAT`, czas ustawię po E2E).

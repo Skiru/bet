@@ -17,7 +17,12 @@ match by match after it is read) and a SHEET-like centre is rebuilt per row:
     SHEET;
   * the side's expected goal difference (``FootballForecast.supremacy``);
   * the venue multiplier (``FootballForecast.venue_multiplier``) from the
-    venues the sample was earned at.
+    venues the sample was earned at;
+  * with ``sample_window`` (epochs.FOOTBALL_SAMPLE_WINDOW, the replay's
+    ``--football-sample-window``): a listed family's sample is the
+    half-life-weighted mean of each side's newest ``n`` values with the Kish
+    effective n into the family's own K (bet.sofa.sample_window), and the
+    row carries the family's W (``CentreRow.w``; None: the installed one).
 
 SHEET's prior is the fitted league baseline from config, not the book's
 running rate, and SHEET's sample comes from SAMPLES, not from the history's
@@ -40,6 +45,7 @@ import numpy as np
 from bet.sofa import football_rating as fr
 from bet.sofa.cup_strength import CupStrength
 from bet.sofa.cup_strength import apply as apply_cup_strength
+from bet.sofa.sample_window import SampleWindow, WindowCell
 
 SAMPLE_N = 10
 MIN_VALUES = 5
@@ -58,6 +64,9 @@ class CentreRow:
     rating: float | None  # the rating's expected value, None if not rated
     supremacy: float | None  # the side's expected goal difference (None: total)
     venue_mult: float | None  # league venue multiplier (None: total / unknown)
+    # epochs.FOOTBALL_SAMPLE_WINDOW: the family's rating weight (None: the
+    # installed one, or no window)
+    w: float | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +75,32 @@ class _Obs:
     own: float
     opp: float
     venue: str
+
+
+def _newest(obs: Iterable[_Obs], n: int) -> list[_Obs]:
+    """The newest ``n`` of a side's deque (newest last)."""
+    return list(obs)[-n:]
+
+
+def window_sample(
+    sides: list[list[float | None]], cell: WindowCell, prior: float,
+) -> float:
+    """The window's shrunk sample (bet.sofa.sample_window.pooled_mean's
+    estimator on the replay's values): ``sides`` newest first, a value None
+    where the match was already read from an earlier side (it keeps its
+    rank), weight 0.5^(rank / half_life), s = n_eff / (n_eff + k)."""
+    sw = sw2 = sx = 0.0
+    for side in sides:
+        for rank, v in enumerate(side[: cell.n]):
+            if v is None:
+                continue
+            w = cell.weight(rank)
+            sw += w
+            sw2 += w * w
+            sx += w * v
+    n_eff = sw * sw / sw2
+    s = n_eff / (n_eff + cell.k)
+    return s * sx / sw + (1 - s) * prior
 
 
 def walk(
@@ -78,11 +113,14 @@ def walk(
     min_values: int = MIN_VALUES,
     shared_league_link: bool = True,
     cup_strength: CupStrength | None = None,
+    sample_window: SampleWindow | None = None,
 ) -> Iterator[CentreRow]:
     """Yield one CentreRow per (match, market, side) in [start_ts, end_ts).
     ``cup_strength``: the book learns the league strength in international
     club cups (epochs.FOOTBALL_CUP_STRENGTH, live SHEET's book); None: the
-    book as before."""
+    book as before. ``sample_window`` (epochs.FOOTBALL_SAMPLE_WINDOW): a
+    listed family's sample from its window (window_sample); None: every
+    market's newest ``sample_n``, as before."""
     wanted = sorted(set(markets))
     by_metric: dict[str, list[str]] = defaultdict(list)
     for m in wanted:
@@ -93,8 +131,13 @@ def walk(
     k_by_market = k_by_market or {}
     book = apply_cup_strength(
         fr.RatingBook(shared_league_link=shared_league_link), cup_strength)
+    cells: dict[str, WindowCell] = {
+        m: c for m in wanted
+        if sample_window is not None
+        and (c := sample_window.cell(m)) is not None}
+    keep_n = max([sample_n, *(c.n for c in cells.values())])
     last: dict[tuple[int, str], deque[_Obs]] = defaultdict(
-        lambda: deque(maxlen=sample_n))
+        lambda: deque(maxlen=keep_n))
     scope = frozenset(fr.UNRATED_MARKETS)
     for r in history:
         if r.ts >= end_ts:
@@ -115,10 +158,47 @@ def walk(
                     continue
                 for m in ms:
                     k = float(k_by_market.get(m, SPORT_K))
+                    cell = cells.get(m)
+                    if cell is not None:
+                        if m.endswith("_total"):
+                            a = _newest(lh, cell.n)[::-1]
+                            seen = {o.event_id for o in a}
+                            b = _newest(la, cell.n)[::-1]
+                            sample = window_sample(
+                                [[o.own + o.opp for o in a],
+                                 [None if o.event_id in seen
+                                  else o.own + o.opp for o in b]],
+                                cell, rates[0] + rates[1])
+                            rated = fc.centre(m, None)
+                            yield CentreRow(
+                                r.event_id, r.ts, r.competition_id, m, "",
+                                vh + va, sample,
+                                rated[0] if rated else None, None, None,
+                                cell.w)
+                            continue
+                        for side, own_dq, y in (("side_a", lh, vh),
+                                                ("side_b", la, va)):
+                            if side not in sup:
+                                sup[side] = fc.supremacy(side)
+                            mine = _newest(own_dq, cell.n)[::-1]
+                            sample = window_sample(
+                                [[o.own for o in mine]], cell,
+                                (rates[0] + rates[1]) / 2)
+                            rated = fc.centre(m, side)
+                            yield CentreRow(
+                                r.event_id, r.ts, r.competition_id, m, side, y,
+                                sample, rated[0] if rated else None, sup[side],
+                                fc.venue_multiplier(
+                                    m, side,
+                                    (o.venue for o in _newest(own_dq,
+                                                              sample_n))),
+                                cell.w)
+                        continue
+                    lh_n, la_n = _newest(lh, sample_n), _newest(la, sample_n)
                     if m.endswith("_total"):
                         rated = fc.centre(m, None)
-                        pool = {o.event_id: o.own + o.opp for o in lh}
-                        pool.update({o.event_id: o.own + o.opp for o in la})
+                        pool = {o.event_id: o.own + o.opp for o in lh_n}
+                        pool.update({o.event_id: o.own + o.opp for o in la_n})
                         vals = list(pool.values())
                         w = len(vals) / (len(vals) + k)
                         sample = w * sum(vals) / len(vals) + (1 - w) * (
@@ -127,7 +207,8 @@ def walk(
                             r.event_id, r.ts, r.competition_id, m, "", vh + va,
                             sample, rated[0] if rated else None, None, None)
                         continue
-                    for side, own, y in (("side_a", lh, vh), ("side_b", la, va)):
+                    for side, own, y in (("side_a", lh_n, vh),
+                                         ("side_b", la_n, va)):
                         if side not in sup:
                             sup[side] = fc.supremacy(side)
                         vals = [o.own for o in own]

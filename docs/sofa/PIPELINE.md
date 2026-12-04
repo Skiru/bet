@@ -1257,6 +1257,15 @@ goli, bootstrap po meczach, bez ratingu w środku; kod: `bet.sofa.men_friendly`)
 - `epochs.CS2_MAP_IDENTITY_FROM_UTC` (B11, CS2: kolejność i pula map): 24 995
   map / 11 217 serii, A vs baza +0,00021 [-0,00022; +0,00064] - bez efektu
   (`docs/sofa/evidence/cs2_map_identity_2026-10-13.md`).
+- `epochs.BB_NBA_SHAPE_FROM_UTC` (**2026-12-04 16:30Z**, operator przesunął w zbudowany dzień:
+  „włączyć już dzisiaj”; 12-04 mieszany, księga „12-04 mieszany”, potem „od 12-05”): model wyników
+  koszykówki symuluje mecz NBA (rozgrywki 132) z własnymi udziałami kwart NBA (ostatnie 365 dni,
+  gospodarz i gość osobno) i szumem świeżości x1,1; rozrzut i inne ligi bez zmian. Nogi NBA modelu
+  wyników mają znacznik `bb_nba_shape_rule`; czyta go SPORT_CONFIDENCE w `run_pipeline.py` /
+  `rebuild_day.py` (pętla SHADOW nie ma tego kroku). Refit sportu go nie odtwarza (ostrzega).
+  Pomiar (historia bez cen 2025-11-01..2026-12-04): wszystkie rodziny NBA log loss na linię
+  −2,34e-3 [−3,16; −1,52] (1 567 meczów), test od 06-01 −2,27e-3 [−3,84; −0,41] (326); przez
+  krzywą tylko obniża pewność NBA. `docs/sofa/evidence/statystyka_2026-12-04/sports_models.md` §2.
 - `epochs.BB_OVERTIME_FROM_UTC` (A3, koszykówka: dogrywka w replayu): 1X2
   regulaminu -0,00354 [-0,00719; -0,00015], sumy i zwycięzca bez poprawy; jako
   wariant krzywej +0,00113 [-0,00123; +0,00353]
@@ -1368,6 +1377,7 @@ NB centrum przy wyniku, nie linie Superbetu):
   `calibrate_from_cache.py --cards-closeness-off` (`prepare_refit.py
   rebuild-cache-rows --cards-closeness-off`; `install` odmawia bez flagi).
   `docs/sofa/evidence/kartki_bez_closeness_2026-11-09.md`.
+- `epochs.FOOTBALL_SAMPLE_WINDOW_FROM_UTC` (**2026-12-04 15:00Z**, operator przesunął w zbudowany dzień: „włączyć już dzisiaj”; 12-04 mieszany, księga „12-04 mieszany”, potem „od 12-05”): środek pięciu rodzin piłki (corners_1h_for, corners_2h_for, cards_points_for, shots_for, offsides_for) liczy się z własnego przepisu `config/sofa_football_sample_window.json` (`bet.sofa.sample_window`): okno N meczów, półokres wag świeżości, K ściągania do statycznego priora SHEET i waga ratingu W. SAMPLES zapisuje dłuższe okno (`window_metrics`), a bramki CONFIDENCE dalej czytają najnowsze 10. Znacznik `sample_window_rule`; `rebuild_plan` przelicza SAMPLES / SHEET otwartych meczów bez niego (krok 1d). Refit tego nie odtwarza (`prepare_refit.py` ostrzega). Pomiar (czyste okno 10-17..12-03, log score na 1000 wierszy, wszystkie przedziały poniżej zera): `docs/sofa/evidence/statystyka_2026-12-04/trends_football.md` sekcja 9.
 - `epochs.FOOTBALL_FORM_TABLE_FROM_UTC` (**2026-11-07 00:00Z**, per rodzina; koordynator 2026-11-06, operator przesunął z 11-09): krok ratingu goli x1,25 i tabela sezonu (w 0,341) przesuwająca centra `goals_for` / `goals_1h_for` (`football_rating.enable_form_table`). Przez `FootballForecast.supremacy` sięga też wyrównania meczu, GAME_STATE i rozciągnięć. SHEET liczy więc dwie książki ratingu (bez tabeli i z nią) i wycenia każdy mecz piłki dwa razy (`merge_form_table_rows`). Wiersz rodziny z `epochs.FOOTBALL_FORM_TABLE_FAMILIES` (35 `market|DIR`) bierze wiersz z przebiegu z tabelą, każdy inny z przebiegu bez niej. Pole wiersza `form_table_p` („table” / „no_table”), znacznik `form_table_rule` = `form_table_v2_per_family` (`rebuild_plan` przelicza SHEET bez niego). Kartki, `goals_for`, `goals_1h_for` i `most_*` zostają bez tabeli: log-loss lepszy, dryf gorszy, czyli niedopasowanie krzywej do p. Krzywe: `config/sofa_confidence_calibration.next.2026-11-07.json`. Replay: `calibrate_from_cache.py --form-table-per-family` (`prepare_refit.py` wymaga go przy włączonym przełączniku). Pomiar i bramka: `docs/sofa/evidence/refit_replay_2026-11-05.md` sekcja 12.
 - Bety B1 dopasowano ponownie na żywym centrum (z B2 i wagą B14),
   zainstalowane 2026-10-13 20:57Z (df5323ea): `corners_for` 0,129 -> 0,0986,
@@ -1441,6 +1451,28 @@ gdy wiersz go nie ma). Mecz do trzech wygranych setów albo bez id zawodnika =
 `games_won_for` zostają przy dotychczasowym (model nie był lepszy). Pomiar:
 `docs/sofa/evidence/tennis_point_model_2026-11-05.md`; krzywe i wynik
 odtworzenia - rozdział 10.
+
+**Format decydującego seta per runda (od 2026-12-05 00:00Z,
+`epochs.TENNIS_ITF_DECIDER_FROM_UTC`, przebieg „statystyka najpierw"
+2026-12-04).** Księga formatów modelu punktowego
+(`tennis_point_model.DeciderBook`) decydowała, czy trzeci set to super
+tie-break, większością wcześniejszych trzysetówek turnieju - a tydzień ITF
+(jeden `uniqueTournament`) miesza kwalifikacje (98% super tie-break) z drabinką
+główną (~99% pełny set). Pod przełącznikiem klucz to (turniej, kwalifikacje):
+kwalifikacje = `roundInfo.name == "Qualifications"` albo „qualif" w nazwie
+turnieju (`tennis_point_model.is_qualifying`; fixture: `round_name` /
+`competition_name` z 02_fixtures.json); poniżej 3 trzysetówek klucza decyduje
+większość puli as-of (poziom, płeć, kwalifikacje) od 20 trzysetówek, inaczej
+pełny set. Na historii (walk-forward, test 06-01..12-04): bias sumy gemów ITF
++0,71 / +0,65 -> +0,17 (M / K), log score sumy gemów -0,0526 [-0,0571,
+-0,0485]; CH / TOUR / UTR bez zmian. Na kluczach live (gemy w secie 1 / 2,
+handicapy setowe) ruch p ITF to tylko szum Monte Carlo - wartość to warunek
+wstępny sumy gemów z modelu punktowego (własne krzywe wymagają zgody
+operatora). Znacznik wiersza `tennis_decider_rule` na każdym wierszu tenisa
+(tylko razem z modelem punktowym; rebuild_plan powtarza SHEET, gdy go brak).
+Bez refitu: krzywe punktowe dopasowane bez reguły
+(`fit_tennis_point_curves.py --decider-by-round` ją odtwarza). Pomiar:
+`docs/sofa/evidence/statystyka_2026-12-04/tennis_itf.md`.
 
 **Handicap gemów w secie z modelu punktowego (od 2026-11-06 17:30Z według
 zegara budowy - operator przesunął z 11-07 00:00Z do zbudowanego dnia,

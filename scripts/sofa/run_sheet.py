@@ -20,6 +20,7 @@ from bet.sofa import epochs, sheet_config
 from bet.sofa import football_sim_sheet as fss
 from bet.sofa import player_share as psh
 from bet.sofa import referees as referee_terms
+from bet.sofa import sample_window as swin
 from bet.sofa import schedule_term as sterm
 from bet.sofa import tennis_aces_opponent as aces_opp
 from bet.sofa import tennis_point_sheet as tps
@@ -43,6 +44,7 @@ from bet.sofa.contracts import (
     FixtureOffer,
     FixtureSamples,
     GapReason,
+    MetricSample,
     Observation,
     PricedRung,
     SheetRow,
@@ -140,6 +142,7 @@ from bet.sofa.football_rating import (
     W_FOOTBALL_RATING,
     FootballForecast,
     RatingBook,
+    base_metric,
     without_awarded,
 )
 from bet.sofa.football_rating import load_history as load_football_history
@@ -1001,11 +1004,14 @@ def load_point_pricer(
     db_path: str, fixtures_by_id: Mapping[int, Fixture],
     offers: Sequence[FixtureOffer], only_ids: set[int] | None,
     markets: frozenset[str] = tps.MARKETS,
+    decider_by_round: bool = False,
 ) -> tps.PointPricer | None:
     """epochs.TENNIS_POINT_MODEL: the day's tennis fixtures with an in-scope
     rung forecast as of their starts (None when there is none - the history
     is not read). `markets`: the day's scope (epochs.tennis_point_markets;
-    TENNIS_HANDICAP_POINT_MODEL adds the per-set games handicap)."""
+    TENNIS_HANDICAP_POINT_MODEL adds the per-set games handicap).
+    `decider_by_round`: epochs.TENNIS_ITF_DECIDER (the decider book keyed by
+    tournament and qualifying round, the fixture's round from 02_fixtures)."""
     wanted: list[Fixture] = []
     for offer in offers:
         if offer.status == "NO_PRICE":
@@ -1024,9 +1030,13 @@ def load_point_pricer(
     matches = [m for fx in wanted if (m := tps.fixture_match(
         fx.sofascore_event_id, fx.kickoff_utc, fx.home_entity_id,
         fx.away_entity_id, fx.category_name, fx.ground_type,
-        fx.competition_id, fx.default_period_count, female_of)) is not None]
-    return tps.PointPricer(tps.forecast_fixtures(history, matches),
-                           markets=markets)
+        fx.competition_id, fx.default_period_count, female_of,
+        round_name=fx.round_name, competition_name=fx.competition_name))
+        is not None]
+    return tps.PointPricer(
+        tps.forecast_fixtures(history, matches,
+                              tps.point_model(decider_by_round)),
+        markets=markets)
 
 
 def load_schedule_terms(
@@ -1066,7 +1076,7 @@ def sample_centre(
     fixture: Fixture,
     market: str,
     subject: str,
-    n: int,
+    n: float,
     mean: float,
     own_sides: list[list[Observation]],
     own_events: set[int],
@@ -1081,6 +1091,8 @@ def sample_centre(
     side: str | None = None,
     rating_weights: RatingWeightTable | None = None,
     men_friendly_baseline: FriendlyBaseline | None = None,
+    window: swin.WindowCell | None = None,
+    prior_used: list[str] | None = None,
 ) -> tuple[float, list[str], list[str], tuple[float, str] | None]:
     """SHEET's centre of one marginal row (6.2), outside the tennis ladder
     path: the prior (tennis tier, the day's league / teams' leagues, women's
@@ -1096,10 +1108,195 @@ def sample_centre(
 
     `men_friendly_baseline` (epochs.MEN_FRIENDLY_BASELINE, bet.sofa.
     men_friendly): an 851 fixture's goals_total / goals_for prior is the
-    as-of men's friendly mean instead of the chain below. None: as before."""
+    as-of men's friendly mean instead of the chain below. None: as before.
+
+    `window` (epochs.FOOTBALL_SAMPLE_WINDOW, bet.sofa.sample_window): `mean`
+    and `n` are the window's weighted mean and effective n, shrunk with the
+    family's own K toward the prior its recipe names (centre_prior) and
+    blended with the rating at its own W (None: the installed one); the
+    prior's source is appended to `prior_used` when given. None: as
+    before."""
+    rated: tuple[float, str] | None = None
+    prior, notes, unfitted_add, source = centre_prior(
+        fixture=fixture, market=market, own_sides=own_sides,
+        own_events=own_events, own_teams=own_teams, baselines=baselines,
+        day_obs=day_obs, football=football, tennis_tiers=tennis_tiers,
+        men_friendly_baseline=men_friendly_baseline, window=window)
+    if prior_used is not None:
+        prior_used.append(source)
+    if prior is not None:
+        # epochs.PER_MARKET_K: the football market's own K, else the
+        # sport's (off: k_centre, byte for byte)
+        k_row = (
+            window.k if window is not None
+            else k_for_market(
+                engine_constants, fixture.sport, market, k_centre)
+            if per_market_k_on else k_centre
+        )
+        w_c = n / (n + k_row)  # K_CENTRE
+        centre = w_c * mean + (1 - w_c) * prior
+    else:
+        centre = mean
+    # The opponent-adjusted rating replaces the sample's centre where
+    # it has one (bet.sofa.football_rating). The spread stays the
+    # sample's.
+    rated = (
+        football.centre(
+            market,
+            side if side is not None
+            else determine_side(subject, fixture) if subject else None,
+        )
+        if football is not None and not is_player_metric(market)
+        else None
+    )
+    if rated is not None:
+        own_centre = centre
+        if window is not None and window.w is not None:
+            # epochs.FOOTBALL_SAMPLE_WINDOW: the family's own W
+            centre = window.w * rated[0] + (1 - window.w) * own_centre
+            w_note = f"W={window.w:g} (epochs.FOOTBALL_SAMPLE_WINDOW)"
+        elif rating_weights is None:
+            centre = W_FOOTBALL_RATING * rated[0] + (
+                1 - W_FOOTBALL_RATING) * own_centre
+            w_note = f"W_FOOTBALL_RATING={W_FOOTBALL_RATING:g}"
+        else:
+            # epochs.FOOTBALL_RATING_WEIGHT (audit 2026-10-13 B14)
+            centre = rating_blend(rated[0], own_centre, market, rating_weights)
+            w_m = rating_weight_for(market, rating_weights)
+            w_note = (f"W={w_m:g} "
+                      + ("(market's own, epochs.FOOTBALL_RATING_WEIGHT)"
+                         if rating_weights.weight(market) is not None
+                         else "(W_FOOTBALL_RATING)"))
+        unfitted_add.append("W_FOOTBALL_RATING")
+        unfitted_add.extend(RATING_UNFITTED)
+        notes.append(
+            f"FOOTBALL_RATING: centre {centre:.2f} from the rating "
+            f"({rated[1]}) at {w_note}, "
+            f"sample centre was {own_centre:.2f}"
+        )
+    elif (football is not None and not is_player_metric(market)
+          and football.no_league_rate(market)):
+        notes.append(
+            f"NO_LEAGUE_RATE: competition {fixture.competition_id} has "
+            f"fewer than {MIN_LEAGUE_MATCHES} rated matches; centre "
+            "from the sample alone (epochs.FOOTBALL_LEAGUE_RATE_RULE)")
+    return centre, notes, unfitted_add, rated
+
+
+def window_sample_mean(
+    rung: PricedRung,
+    fixture: Fixture,
+    merged: Mapping[str, MetricSample],
+    corrector: SampleCorrector | None,
+    cell: swin.WindowCell,
+) -> swin.WindowMean | None:
+    """epochs.FOOTBALL_SAMPLE_WINDOW: the window's weighted mean and
+    effective n for one team row - its sides' observations widened by the
+    older matches (sample_window.merged_metrics), corrected exactly as the
+    sample is (opponent_correction: SampleCorrector.correct for a side,
+    correct_total for a match total), then sample_window.pooled_mean. None
+    when the row has no side to read."""
+    sample = merged.get(rung.market)
+    if sample is None:
+        return None
+    if not rung.subject:
+        sides: list[list[Observation]] = (
+            correct_total(corrector, merged, rung.market,
+                          fixture.home_entity_id, fixture.away_entity_id,
+                          fixture.competition_id)
+            if corrector is not None
+            else [sample.side_a, sample.side_b, sample.h2h])
+        return swin.pooled_mean(sides, cell)
+    side = determine_side(rung.subject, fixture)
+    if side is None:
+        return None
+    obs = sample.side_a if side == "side_a" else sample.side_b
+    team, opp = ((fixture.home_entity_id, fixture.away_entity_id)
+                 if side == "side_a"
+                 else (fixture.away_entity_id, fixture.home_entity_id))
+    if corrector is not None:
+        obs = corrector.correct(obs, rung.market, team, opp,
+                                today_competition=fixture.competition_id)
+    return swin.pooled_mean([obs], cell)
+
+
+def running_prior(football: FootballForecast | None, fixture: Fixture,
+                  market: str) -> float | None:
+    """The rating book's league rate of `market` where the fixture is played
+    (RatingBook.league_rates, as SHEET's book stands at the build): the sum
+    of both sides' rates for a match total, their mean for a side's `_for`
+    - the shrink target the window was measured on (trends_football
+    collect_rows.py). None without a book, outside football_rating's base
+    metrics, or with no rate."""
+    if football is None or fixture.sport != "football":
+        return None
+    metric = base_metric(market)
+    if metric is None:
+        return None
+    rates = football.book.league_rates(fixture.competition_id, metric)
+    if rates is None:
+        return None
+    total = rates[0] + rates[1]
+    return total if market.endswith("_total") else total / 2
+
+
+def centre_prior(
+    *,
+    fixture: Fixture,
+    market: str,
+    own_sides: list[list[Observation]],
+    own_events: set[int],
+    own_teams: list[int],
+    baselines: dict[str, Any],
+    day_obs: DayLeagueObservations | None,
+    football: FootballForecast | None,
+    tennis_tiers: dict[str, Any] | None,
+    men_friendly_baseline: FriendlyBaseline | None = None,
+    window: swin.WindowCell | None = None,
+) -> tuple[float | None, list[str], list[str], str]:
+    """The one prior lookup of a sample centre: (prior, notes, unfitted
+    constants added, source). A window recipe with prior "running"
+    (epochs.FOOTBALL_SAMPLE_WINDOW) reads running_prior, else - and when the
+    book has no rate ("static_fallback") - SHEET's own sample_prior
+    ("static")."""
+    if window is not None and window.prior == "running":
+        rate = running_prior(football, fixture, market)
+        if rate is not None:
+            return rate, [
+                f"PRIOR_RUNNING: {market} shrink target {rate:.2f}, the rating "
+                f"book's league rate of competition {fixture.competition_id} "
+                "(epochs.FOOTBALL_SAMPLE_WINDOW)"], [], "running"
+    prior, notes, unfitted_add = sample_prior(
+        fixture=fixture, market=market, own_sides=own_sides,
+        own_events=own_events, own_teams=own_teams, baselines=baselines,
+        day_obs=day_obs, football=football, tennis_tiers=tennis_tiers,
+        men_friendly_baseline=men_friendly_baseline)
+    return prior, notes, unfitted_add, (
+        "static_fallback" if window is not None and window.prior == "running"
+        else "static")
+
+
+def sample_prior(
+    *,
+    fixture: Fixture,
+    market: str,
+    own_sides: list[list[Observation]],
+    own_events: set[int],
+    own_teams: list[int],
+    baselines: dict[str, Any],
+    day_obs: DayLeagueObservations | None,
+    football: FootballForecast | None,
+    tennis_tiers: dict[str, Any] | None,
+    men_friendly_baseline: FriendlyBaseline | None = None,
+) -> tuple[float | None, list[str], list[str]]:
+    """The shrink target of SHEET's sample centre (sample_centre): the
+    tennis tier, the men's friendly mean, the day's league / teams' leagues,
+    the women's pool or the global baseline - (prior or None, notes,
+    unfitted constants added). The one prior lookup; every centre that
+    shrinks a sample (the newest ten or epochs.FOOTBALL_SAMPLE_WINDOW's
+    window) reads it here."""
     notes: list[str] = []
     unfitted_add: list[str] = []
-    rated: tuple[float, str] | None = None
     # A tennis rung with no ladder - most of them - used to fall into
     # the football lookup below, keyed on a competition id that is one
     # week of one tournament, so it always reached the global pool or
@@ -1146,58 +1343,7 @@ def sample_centre(
             notes.append(prior_note)
     if prior_note and prior_note.startswith("PRIOR_GLOBAL_WOMEN"):
         unfitted_add.append("MIN_WOMEN_POOL_N")
-    if prior is not None:
-        # epochs.PER_MARKET_K: the football market's own K, else the
-        # sport's (off: k_centre, byte for byte)
-        k_row = (
-            k_for_market(
-                engine_constants, fixture.sport, market, k_centre)
-            if per_market_k_on else k_centre
-        )
-        w_c = n / (n + k_row)  # K_CENTRE
-        centre = w_c * mean + (1 - w_c) * prior
-    else:
-        centre = mean
-    # The opponent-adjusted rating replaces the sample's centre where
-    # it has one (bet.sofa.football_rating). The spread stays the
-    # sample's.
-    rated = (
-        football.centre(
-            market,
-            side if side is not None
-            else determine_side(subject, fixture) if subject else None,
-        )
-        if football is not None and not is_player_metric(market)
-        else None
-    )
-    if rated is not None:
-        own_centre = centre
-        if rating_weights is None:
-            centre = W_FOOTBALL_RATING * rated[0] + (
-                1 - W_FOOTBALL_RATING) * own_centre
-            w_note = f"W_FOOTBALL_RATING={W_FOOTBALL_RATING:g}"
-        else:
-            # epochs.FOOTBALL_RATING_WEIGHT (audit 2026-10-13 B14)
-            centre = rating_blend(rated[0], own_centre, market, rating_weights)
-            w_m = rating_weight_for(market, rating_weights)
-            w_note = (f"W={w_m:g} "
-                      + ("(market's own, epochs.FOOTBALL_RATING_WEIGHT)"
-                         if rating_weights.weight(market) is not None
-                         else "(W_FOOTBALL_RATING)"))
-        unfitted_add.append("W_FOOTBALL_RATING")
-        unfitted_add.extend(RATING_UNFITTED)
-        notes.append(
-            f"FOOTBALL_RATING: centre {centre:.2f} from the rating "
-            f"({rated[1]}) at {w_note}, "
-            f"sample centre was {own_centre:.2f}"
-        )
-    elif (football is not None and not is_player_metric(market)
-          and football.no_league_rate(market)):
-        notes.append(
-            f"NO_LEAGUE_RATE: competition {fixture.competition_id} has "
-            f"fewer than {MIN_LEAGUE_MATCHES} rated matches; centre "
-            "from the sample alone (epochs.FOOTBALL_LEAGUE_RATE_RULE)")
-    return centre, notes, unfitted_add, rated
+    return prior, notes, unfitted_add
 
 
 def tennis_aces_correction(
@@ -2422,6 +2568,7 @@ AUDIT_MARKER_FIELDS: tuple[str, ...] = tuple(m[0] for m in (
     epochs.FOOTBALL_SIM_MARKER,
     epochs.SCHEDULE_TERM_MARKER,
     epochs.CARDS_CLOSENESS_OFF_MARKER,
+    epochs.TENNIS_ITF_DECIDER_MARKER,
 ))
 
 
@@ -2471,6 +2618,9 @@ def sheet_row_json(row: SheetRow) -> dict[str, Any]:
         out.pop("opponent_rule", None)
     if out.get("corrected_sample") is None:
         out.pop("corrected_sample", None)
+    # and without epochs.FOOTBALL_SAMPLE_WINDOW
+    if out.get("sample_window_rule") is None:
+        out.pop("sample_window_rule", None)
     # and the audit 2026-10-13 switches' markers while off, and the config
     # fingerprint of a row priced outside main (tests, replays)
     for key in AUDIT_MARKER_FIELDS + ("result_rule", "shot_detail_rule",
@@ -2686,6 +2836,7 @@ def process_fixture(
     schedule_term: sterm.FixtureTerm | None = None,
     schedule_terms: sterm.ScheduleTerms | None = None,
     base_sim_pricer: fss.SimPricer | None = None,
+    sample_window: swin.SampleWindow | None = None,
 ) -> tuple[list[SheetRow], list[tuple[Any, GapReason, str]]]:
     """`stats_only` (bet.sofa.epochs, from 2026-10-05): the price no longer
     enters p_central - no ladder centre, no rating blended with the price, no
@@ -2707,7 +2858,15 @@ def process_fixture(
     the path (ii) rows (double chance, 1X2 / DNB, score markets, first goal,
     simulator) read the corrected goals centres through schedule_term_rows;
     `base_sim_pricer` prices the simulator's uncorrected shadow (its own
-    cache, so the two do not re-simulate each other)."""
+    cache, so the two do not re-simulate each other).
+
+    `sample_window` (epochs.FOOTBALL_SAMPLE_WINDOW; None = off, the rows as
+    they were): a football team row of a listed family, on a fixture
+    SAMPLES widened (`samples.sample_window`), takes its centre's sample part
+    from the window (window_sample_mean, sample_centre `window`) and carries
+    `sample_window_rule`; its sample_* fields, corrected_sample, spread and
+    hits stay the newest-10 sample's, and the rows it feeds (card halves,
+    the players' share) read its centre on the newest ten."""
     rows: list[SheetRow] = []
     skipped: list[tuple[Any, GapReason, str]] = []
     # the football centre terms after sample_centre (bet.sofa.centre_chain)
@@ -2776,6 +2935,21 @@ def process_fixture(
     # epochs.FOOTBALL_CARD_HALVES_TERMS (empty while off)
     deferred_card_halves: list[PricedRung] = []
     live_card_centres: dict[str, float] = {}
+    # epochs.FOOTBALL_SAMPLE_WINDOW: each family's window - the sample's
+    # newest n, grown by the older matches SAMPLES wrote when it widened the
+    # fixture (a window past the sample needs them: unmarked, that family is
+    # priced as before and rebuild_plan re-samples the fixture)
+    window_wide = (samples.sample_window == epochs.FOOTBALL_SAMPLE_WINDOW)
+    # a window row's centre on the newest ten, per (market, subject): what
+    # the rows it feeds read (card halves, player share, the derived joints'
+    # marginal centres) - the window is measured on the team's own count only
+    window_feed: dict[tuple[str, str | None], float] = {}
+    window_metrics: dict[str, MetricSample] | None = (
+        swin.merged_metrics(samples.metrics,
+                            samples.window_metrics if window_wide else None,
+                            sample_window)
+        if sample_window is not None and fixture.sport == "football"
+        else None)
     loop_rungs = (sorted(offer.rungs, key=lambda r: is_player_metric(r.market))
                   if share_on else offer.rungs)
 
@@ -2933,6 +3107,12 @@ def process_fixture(
         raw_values: list[float] | None = None
         corrector = (sample_corrector if fixture.sport == "football"
                      else None)
+        # epochs.FOOTBALL_SAMPLE_WINDOW (None: the row as it was)
+        window_cell: swin.WindowCell | None = None
+        window_rule: dict[str, Any] | None = None
+        # the newest-ten centre the row's consumers read (card halves,
+        # player share) while the row itself is priced on the window
+        feed_centre: float | None = None
         # the side a footballer's sample was matched in (a player market)
         player_side: str | None = None
 
@@ -3132,25 +3312,49 @@ def process_fixture(
             w_c = n / (n + K_TENNIS_LADDER_CENTRE)
             centre = w_c * mean + (1 - w_c) * ladder_target
         else:
+            # epochs.FOOTBALL_SAMPLE_WINDOW: a listed family's sample part
+            # from the window (the row's sample_* fields stay the ten's)
+            window_cell = (
+                sample_window.cell(rung.market)
+                if sample_window is not None and window_metrics is not None
+                and not is_player_metric(rung.market) else None)
+            if (window_cell is not None and not window_wide
+                    and window_cell.n > config.sample_n):
+                window_cell = None
+            window_mean = (
+                window_sample_mean(rung, fixture, window_metrics, corrector,
+                                   window_cell)
+                if window_cell is not None and window_metrics is not None
+                else None)
+            if window_mean is None:
+                window_cell = None
+            centre_args: dict[str, Any] = {
+                "fixture": fixture, "market": rung.market,
+                "subject": rung.subject, "own_sides": own_sides,
+                "own_events": own_events, "own_teams": own_teams,
+                "baselines": baselines, "day_obs": day_obs,
+                "football": football, "tennis_tiers": tennis_tiers,
+                "engine_constants": engine_constants, "k_centre": k_centre,
+                "per_market_k_on": per_market_k_on,
+                "rating_weights": rating_weights,
+                "men_friendly_baseline": men_friendly_baseline,
+            }
+            prior_used: list[str] = []
             centre, centre_notes, centre_unfitted, rated = sample_centre(
-                fixture=fixture,
-                market=rung.market,
-                subject=rung.subject,
-                n=n,
-                mean=mean,
-                own_sides=own_sides,
-                own_events=own_events,
-                own_teams=own_teams,
-                baselines=baselines,
-                day_obs=day_obs,
-                football=football,
-                tennis_tiers=tennis_tiers,
-                engine_constants=engine_constants,
-                k_centre=k_centre,
-                per_market_k_on=per_market_k_on,
-                rating_weights=rating_weights,
-                men_friendly_baseline=men_friendly_baseline,
+                n=window_mean.n_eff if window_mean is not None else n,
+                mean=window_mean.mean if window_mean is not None else mean,
+                window=window_cell, prior_used=prior_used,
+                **centre_args,
             )
+            if window_cell is not None and window_mean is not None:
+                extra_notes.append(
+                    f"SAMPLE_WINDOW: sample part from {window_mean.n_used} "
+                    "matches "
+                    + ("at equal weight" if window_cell.half_life is None
+                       else f"weighted by half-life {window_cell.half_life:g}")
+                    + f" (n_eff {window_mean.n_eff:.1f}, K {window_cell.k:g}), "
+                    f"mean {window_mean.mean:.2f} vs the newest {n} "
+                    f"{mean:.2f} (epochs.FOOTBALL_SAMPLE_WINDOW)")
             extra_notes.extend(centre_notes)
             row_unfitted.extend(centre_unfitted)
             side_key = determine_side(rung.subject, fixture) if rung.subject else None
@@ -3199,6 +3403,27 @@ def process_fixture(
             centre = phase_terms.centre
             extra_notes.extend(phase_terms.notes)
             row_unfitted.extend(phase_terms.unfitted)
+            # epochs.FOOTBALL_SAMPLE_WINDOW: the same chain on the newest
+            # ten - the row's shadow (sample_window_rule.centre_no_window)
+            # and what the rows fed by this one read: the card-half rows
+            # (cards_points_for) and the players' share rows (shots_for) -
+            # the window is measured on the team's own count only
+            if window_cell is not None and window_mean is not None:
+                plain, _, _, plain_rated = sample_centre(
+                    n=n, mean=mean, **centre_args)
+                plain = apply_team_terms(
+                    plain, market=rung.market, side_key=side_key,
+                    venues=(o.venue for o in obs), rated=plain_rated,
+                    sport=fixture.sport, terms=centre_terms).centre
+                plain = apply_season_phase_term(
+                    plain, market=rung.market, terms=centre_terms).centre
+                window_rule = swin.rule(
+                    window_cell, window_mean, epochs.FOOTBALL_SAMPLE_WINDOW,
+                    prior_used[0], plain)
+                feed_centre = plain
+                # as the row's own centre is kept (rounded), for the joints
+                window_feed.setdefault((rung.market, rung.subject),
+                                       round(plain, 4))
             # epochs.TENNIS_ACES_OPPONENT: an aces centre x today's
             # returner's factor (bet.sofa.tennis_aces_opponent)
             if (aces_opponent_on and fixture.sport == "tennis"
@@ -3242,14 +3467,17 @@ def process_fixture(
         if (share_on and rung.subject and rung.market in psh.TEAM_METRIC_KEYS):
             t_side = determine_side(rung.subject, fixture)
             if t_side in ("side_a", "side_b"):
-                team_centres.setdefault((rung.market, t_side), centre)
+                team_centres.setdefault(
+                    (rung.market, t_side),
+                    feed_centre if feed_centre is not None else centre)
         # epochs.FOOTBALL_CARD_HALVES_TERMS: the side's full-match live
         # card-points centre, for its card-half rows (priced after the loop)
         if (card_half_terms_on and fixture.sport == "football" and rung.subject
                 and rung.market == "cards_points_for"):
             c_side = determine_side(rung.subject, fixture)
             if c_side in ("side_a", "side_b"):
-                live_card_centres.setdefault(c_side, centre)
+                live_card_centres.setdefault(
+                    c_side, feed_centre if feed_centre is not None else centre)
 
         # The spread moves with the centre (football counts) - see
         # engine.sheet_predictive_sd, which the cache replay shares.
@@ -3715,6 +3943,7 @@ def process_fixture(
                 forecast_source=forecast_source,
                 corrected_sample=corrected_sample,
                 referee_read=referee_info,
+                sample_window_rule=window_rule,
             )
             rows.append(row)
 
@@ -3745,7 +3974,10 @@ def process_fixture(
                     and marginal.subject and marginal.centre is not None):
                 msd = determine_side(marginal.subject, fixture)
                 if msd in ("side_a", "side_b"):
-                    marginal_centres.setdefault((marginal.market, msd), marginal.centre)
+                    marginal_centres.setdefault(
+                        (marginal.market, msd),
+                        window_feed.get((marginal.market, marginal.subject),
+                                        marginal.centre))
     side_metric_notes: dict[str, list[str]] | None = None
     side_metric_unfitted: dict[str, list[str]] | None = None
     if (fixture.sport == "football" and sheet_margins_on
@@ -4123,6 +4355,9 @@ def _main() -> int:
     # centre, the side events with their game state (off: card_halves_v1)
     card_half_terms_on = (card_half_rates is not None
                           and epochs.football_card_halves_terms(args.date))
+    # epochs.FOOTBALL_SAMPLE_WINDOW (None = off, byte for byte)
+    sample_window = (swin.load() if epochs.football_sample_window(args.date)
+                     else None)
     # epochs.TENNIS_SET_MARKETS: the tennis set winner and exact sets score
     set_markets_on = stats_only and epochs.tennis_set_markets(args.date)
     # Audit 2026-10-13 C1 / B14 (None = byte for byte; a missing / malformed
@@ -4150,9 +4385,13 @@ def _main() -> int:
     # epochs.TENNIS_HANDICAP_POINT_MODEL: the per-set games handicap too
     handicap_point_on = (point_model_on
                          and epochs.tennis_handicap_point_model(args.date))
+    # epochs.TENNIS_ITF_DECIDER: the point model's decider book by tournament
+    # and qualifying round (only on top of the point model)
+    itf_decider_on = point_model_on and epochs.tennis_itf_decider(args.date)
     point_pricer = (
         load_point_pricer(config.db_path, fixtures_by_id, offers, only_ids,
-                          epochs.tennis_point_markets(args.date))
+                          epochs.tennis_point_markets(args.date),
+                          decider_by_round=itf_decider_on)
         if point_model_on else None)
 
     # epochs.FOOTBALL_SIM: the football path markets from the
@@ -4283,6 +4522,7 @@ def _main() -> int:
                         and fixture.sport == "football" else None),
                     schedule_terms=schedule_terms_cfg,
                     base_sim_pricer=base_sim_pricer,
+                    sample_window=sample_window,
                 )
 
             rows, skipped = _priced(football_book, sample_corrector)
@@ -4368,6 +4608,7 @@ def _main() -> int:
             (epochs.CARDS_CLOSENESS_OFF_MARKER, cards_closeness_off_on),
             (epochs.TENNIS_POINT_MODEL_MARKER, point_model_on),
             (epochs.TENNIS_HANDICAP_POINT_MODEL_MARKER, handicap_point_on),
+            (epochs.TENNIS_ITF_DECIDER_MARKER, itf_decider_on),
             (epochs.FOOTBALL_SIM_MARKER, football_sim_on),
             (epochs.SCHEDULE_TERM_MARKER, schedule_terms_cfg is not None),
             (epochs.FOOTBALL_FORM_TABLE_MARKER,
@@ -4495,6 +4736,13 @@ def _main() -> int:
                 if football_book_table is not None else []),
             "tennis_point_model_fixtures": (
                 len(point_pricer.forecasts) if point_pricer is not None else 0),
+            # epochs.TENNIS_ITF_DECIDER: absent while off (the summary as
+            # before)
+            **({"tennis_decider_rule": epochs.TENNIS_ITF_DECIDER,
+                "tennis_decider_tiebreak_fixtures": sum(
+                    1 for f in point_pricer.forecasts.values()
+                    if f.decider_tiebreak)}
+               if itf_decider_on and point_pricer is not None else {}),
             # epochs.FOOTBALL_SIM: absent while off (the summary as before)
             **({"football_sim_rule": epochs.FOOTBALL_SIM,
                 "football_sim_rows": sum(

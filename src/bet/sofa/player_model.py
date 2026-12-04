@@ -91,7 +91,7 @@ from pathlib import Path
 from typing import Any
 
 from bet.sofa import epochs, sport_history
-from bet.sofa.comparability import is_friendly_event
+from bet.sofa.comparability import competition_id, is_friendly_event
 from bet.sofa.config import config_path
 from bet.sofa.joint import normal_cdf
 from bet.sofa.names import normalize_name
@@ -149,6 +149,10 @@ MODEL_KEYS = (
     "player_lists_rule",
     "name_rule",
     "unfitted_constants",
+    # statistics-first run 2026-12-04 (epochs.NBA_PLAYER_FORM_FROM_UTC),
+    # present only on an NBA row priced under the switch
+    "nba_player_form_rule",
+    "nba_back_to_back",
 )
 
 # Five-point Gauss-Hermite rule (physicists'): nodes x, weights w;
@@ -227,6 +231,10 @@ class PlayerProbability:
     # How the player was found: "box" (the graded game's box, the grade's
     # own matcher) or "name" (the strict name rule over the history).
     match: str | None = None
+    # epochs.NBA_PLAYER_FORM: the form's marker and whether the player's
+    # team played the day before (None when the form did not price it)
+    form_rule: str | None = None
+    back_to_back: bool | None = None
 
 
 def parse_params(doc: dict[str, Any]) -> dict[str, SportParams]:
@@ -853,18 +861,43 @@ def nb_pmf(mean: float, variance: float, kmax: int) -> list[float]:
 
 
 def count_distribution(
-    sample: Sequence[tuple[float, float]], pool: Pool, params: SportParams
+    sample: Sequence[tuple[float, float]],
+    pool: Pool,
+    params: SportParams,
+    rate_half_life: float | None = None,
+    minutes_half_life: float | None = None,
+    scale: float = 1.0,
 ) -> tuple[list[float], float]:
     """(pmf on 0..kmax, mean) of a count family from the player's
-    (seconds, value) sample, newest first, and the pool."""
+    (seconds, value) sample, newest first, and the pool.
+
+    The NBA form (epochs.NBA_PLAYER_FORM, config/sofa_nba_player_form.json;
+    the defaults are the model without it, unchanged): `rate_half_life`
+    weights the sample's rate by 0.5 ** (i / hl), normalised to n so the
+    prior keeps its weight against n games; `minutes_half_life` replaces
+    params.hl_minutes; `scale` multiplies the per-second rate (the
+    back-to-back factor). The replay that measured it
+    (data/stat_2026-12-04/nba_players/replay2.py, `dist`) in the same order
+    of operations."""
     n = len(sample)
     seconds = sum(s for s, _ in sample)
     total = sum(v for _, v in sample)
     mean_s = seconds / n
     pool_rate = pool.sum_v / pool.sum_s if pool.sum_s > 0 else total / seconds
     k = params.prior_games * mean_s
-    rate = (total + k * pool_rate) / (seconds + k)
-    weights = [0.5 ** (i / params.hl_minutes) for i in range(n)]
+    if rate_half_life is None:
+        rate = (total + k * pool_rate) / (seconds + k)
+    else:
+        rw = [0.5 ** (i / rate_half_life) for i in range(n)]
+        norm_w = n / sum(rw)
+        rw = [w * norm_w for w in rw]
+        rate = (
+            sum(w * v for w, (_, v) in zip(rw, sample, strict=True)) + k * pool_rate
+        ) / (sum(w * s for w, (s, _) in zip(rw, sample, strict=True)) + k)
+    if scale != 1.0:
+        rate = scale * rate
+    hl_minutes = params.hl_minutes if minutes_half_life is None else minutes_half_life
+    weights = [0.5 ** (i / hl_minutes) for i in range(n)]
     w_total = sum(weights)
     expected_s = sum(w * s for w, (s, _) in zip(weights, sample, strict=True)) / w_total
     spread = (
@@ -952,6 +985,157 @@ def side_probability(line: ShadowLine, pmf: dict[int, float]) -> float | None:
     return win / (win + loss)
 
 
+# --- the NBA form (epochs.NBA_PLAYER_FORM_FROM_UTC) -----------------------------
+
+NBA_FORM_FILE = "sofa_nba_player_form.json"
+# The keys a row priced under the form carries (MODEL_KEYS).
+NBA_FORM_RULE_KEY = "nba_player_form_rule"
+NBA_BACK_TO_BACK_KEY = "nba_back_to_back"
+
+
+@dataclass(frozen=True)
+class FormParams:
+    """config/sofa_nba_player_form.json: the NBA form's constants."""
+
+    competition_id: int
+    rate_half_life: float
+    minutes_half_life: float
+    back_to_back_max_rest_s: float
+    back_to_back_factors: Mapping[str, float]
+
+
+def parse_form(doc: dict[str, Any]) -> FormParams:
+    """The form file's constants; a missing key or provenance raises."""
+    if doc.get("model") != epochs.NBA_PLAYER_FORM:
+        raise ValueError(
+            f"{NBA_FORM_FILE}: model {doc.get('model')!r} != {epochs.NBA_PLAYER_FORM}"
+        )
+    if not doc.get("fitted_from"):
+        raise ValueError(f"{NBA_FORM_FILE}: no fitted_from")
+    factors = {str(k): float(v) for k, v in doc["back_to_back_factors"].items()}
+    if not factors or any(v <= 0.0 for v in factors.values()):
+        raise ValueError(f"{NBA_FORM_FILE}: back_to_back_factors")
+    return FormParams(
+        competition_id=int(doc["competition_id"]),
+        rate_half_life=float(doc["rate_half_life_games"]),
+        minutes_half_life=float(doc["minutes_half_life_games"]),
+        back_to_back_max_rest_s=float(doc["back_to_back_max_rest_days"]) * 86400.0,
+        back_to_back_factors=factors,
+    )
+
+
+@functools.lru_cache(maxsize=4)
+def _load_form(path: str) -> FormParams:
+    return parse_form(json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+def load_form(path: Path | None = None) -> FormParams:
+    """The NBA form's constants (config/sofa_nba_player_form.json); read
+    only under epochs.NBA_PLAYER_FORM."""
+    return _load_form(str(path or config_path(NBA_FORM_FILE)))
+
+
+@dataclass(frozen=True)
+class GameForm:
+    """One NBA game's form: its constants, the game's start (the earlier of
+    the two clocks) and each team's newest listed game before the cut."""
+
+    params: FormParams
+    start_ts: int
+    last_game_ts: Mapping[int, int | None]
+
+    def back_to_back(self, team_id: int) -> bool:
+        """The team's newest listed game started less than
+        back_to_back_max_rest_s before this one."""
+        last = self.last_game_ts.get(int(team_id))
+        return (
+            last is not None
+            and self.start_ts - last < self.params.back_to_back_max_rest_s
+        )
+
+
+def _newest_listed(
+    conn: sqlite3.Connection,
+    team_id: int,
+    before_ts: int,
+    exclude_event_id: int | None,
+    kinds: Iterable[str],
+) -> tuple[int, int | None] | None:
+    """(start, uniqueTournament id) of the team's newest listed game before
+    `before_ts` - the first of the list load_appearances reads (listed_games:
+    friendlies out, the game itself excluded); None without one. Read-only,
+    no request."""
+    games = listed_games(
+        conn, team_id, before_ts, exclude_event_id, HISTORY_GAMES, kinds
+    )
+    if not games:
+        return None
+    eid, ts = games[0]
+    row = conn.execute(
+        "SELECT event_json FROM sofa_listed_event WHERE event_id = ?", (eid,)
+    ).fetchone()
+    comp: int | None = None
+    if row and row[0]:
+        try:
+            event = json.loads(row[0])
+        except ValueError:
+            event = None
+        if isinstance(event, dict):
+            comp = competition_id(event)
+    return ts, comp
+
+
+def game_form(
+    conn: sqlite3.Connection,
+    sport: SportKey,
+    teams: Sequence[int],
+    before_ts: int,
+    exclude_event_id: int | None,
+    kinds: Iterable[str] = ("last",),
+    competition: int | None = None,
+    params: FormParams | None = None,
+) -> GameForm | None:
+    """The NBA form of a basketball game, or None when the game is not in the
+    form's competition (uniqueTournament 132).
+
+    The game's competition is `competition` when the caller knows it (the
+    settled game's own payload); else both teams' newest listed games are
+    in it (an NBA team plays no other competitive game: 3,295 of 3,295
+    non-friendly listed games of the 30 teams 2025-10..2026-12 are 132, the
+    preseason and the summer league are friendlies). The back-to-back reads
+    each team's newest listed game before the cut (`before_ts`), the list
+    load_appearances reads; the start is the cut plus CUTOFF_MARGIN_S."""
+    if sport != "basketball" or len(teams) != 2:
+        return None
+    prm = params or load_form()
+    kind_list = tuple(kinds)
+    newest = {
+        int(t): _newest_listed(conn, int(t), before_ts, exclude_event_id, kind_list)
+        for t in teams
+    }
+    if competition is not None:
+        if int(competition) != prm.competition_id:
+            return None
+    elif not all(
+        n is not None and n[1] == prm.competition_id for n in newest.values()
+    ):
+        return None
+    return GameForm(
+        prm,
+        int(before_ts) + CUTOFF_MARGIN_S,
+        {t: (None if n is None else n[0]) for t, n in newest.items()},
+    )
+
+
+def _player_team(pid: int, appearances: Sequence[Appearance]) -> int | None:
+    """The team of the player's newest own-team appearance (never a peer's
+    game, P3) - the side the back-to-back reads."""
+    mine = [a for a in appearances if a.player_id == pid and not a.foreign]
+    if not mine:
+        return None
+    return max(mine, key=lambda a: (a.ts, -a.event_id)).team_id
+
+
 def line_probability(
     line: ShadowLine,
     sport: SportKey,
@@ -959,13 +1143,16 @@ def line_probability(
     params: SportParams | None = None,
     player_id: int | None = None,
     translit: bool = False,
+    form: GameForm | None = None,
 ) -> PlayerProbability:
     """P(this side settles a win | it settles), or None with a reason.
 
     `player_id` is the player the grade reads (match_in_box, at settle);
     without it the subject is found by the strict name rule (find_player,
     `translit` its P8 fold). A `foreign` appearance (a peer team's game,
-    P3) counts in its own player's sample, never in the pool."""
+    P3) counts in its own player's sample, never in the pool. `form`
+    (game_form, epochs.NBA_PLAYER_FORM) prices a count family it lists with
+    the NBA form; None: the model as installed."""
     spec = PLAYER_MARKETS[sport].get(line.market_id)
     if spec is None:
         return PlayerProbability(None, 0, reason="NOT_A_PLAYER_MARKET")
@@ -999,19 +1186,38 @@ def line_probability(
         )
     )
     signed = spec.family in SIGNED_FAMILIES
+    form_rule: str | None = None
+    b2b: bool | None = None
     if signed:
         pmf, mean = signed_distribution([v for _, v in own], pool, prm)
+    elif form is not None and spec.family in form.params.back_to_back_factors:
+        team = _player_team(pid, appearances)
+        b2b = team is not None and form.back_to_back(team)
+        counts, mean = count_distribution(
+            [(a.seconds, v) for a, v in own],
+            pool,
+            prm,
+            rate_half_life=form.params.rate_half_life,
+            minutes_half_life=form.params.minutes_half_life,
+            scale=form.params.back_to_back_factors[spec.family] if b2b else 1.0,
+        )
+        pmf = dict(enumerate(counts))
+        form_rule = epochs.NBA_PLAYER_FORM
     else:
         counts, mean = count_distribution([(a.seconds, v) for a, v in own], pool, prm)
         pmf = dict(enumerate(counts))
     p = side_probability(line, pmf)
     if p is None:
         return PlayerProbability(
-            None, len(own), reason="DEGENERATE", player_id=pid, match=match
+            None, len(own), reason="DEGENERATE", player_id=pid, match=match,
+            form_rule=form_rule, back_to_back=b2b,
         )
     if not signed:
         p = calibrate_side(p, prm.calibration_b)
-    return PlayerProbability(p, len(own), mean=mean, player_id=pid, match=match)
+    return PlayerProbability(
+        p, len(own), mean=mean, player_id=pid, match=match,
+        form_rule=form_rule, back_to_back=b2b,
+    )
 
 
 def line_from_row(row: dict[str, Any]) -> ShadowLine:
@@ -1042,7 +1248,7 @@ def model_fields(mp: PlayerProbability, path: Path | None = None) -> dict[str, A
     """What a graded line carries: the model's number and its provenance -
     the model, the fitted file it read (config_identity), the player it
     priced and how he was found."""
-    return {
+    out = {
         "model_p": None if mp.p is None else round(mp.p, 4),
         "model_n": mp.n,
         "model": mp.model,
@@ -1053,6 +1259,11 @@ def model_fields(mp: PlayerProbability, path: Path | None = None) -> dict[str, A
         **config_identity(path),
         "unfitted_constants": list(UNFITTED),
     }
+    if mp.form_rule is not None:
+        # epochs.NBA_PLAYER_FORM: absent on every other row
+        out[NBA_FORM_RULE_KEY] = mp.form_rule
+        out[NBA_BACK_TO_BACK_KEY] = mp.back_to_back
+    return out
 
 
 def score_rows(
@@ -1062,12 +1273,14 @@ def score_rows(
     box_ids: dict[str, int | None] | None = None,
     params: SportParams | None = None,
     translit: bool = False,
+    form: GameForm | None = None,
 ) -> list[PlayerProbability]:
     """One PlayerProbability per row, player lines only (others: None p).
 
     With `box_ids` (box_player_ids of the graded game) each subject is the
     player the grade read (match_in_box), and a subject the box does not
-    resolve gets no p; without it, the strict name rule (find_player)."""
+    resolve gets no p; without it, the strict name rule (find_player).
+    `form`: line_probability's (epochs.NBA_PLAYER_FORM)."""
     out = []
     for r in rows:
         if int(r["market_id"]) not in PLAYER_MARKETS[sport]:
@@ -1076,14 +1289,18 @@ def score_rows(
         ln = line_from_row(r)
         if box_ids is None:
             out.append(
-                line_probability(ln, sport, appearances, params, translit=translit)
+                line_probability(
+                    ln, sport, appearances, params, translit=translit, form=form
+                )
             )
             continue
         pid, why = match_in_box(ln.subject, box_ids)
         if pid is None:
             out.append(PlayerProbability(None, 0, reason=why, match="box"))
             continue
-        out.append(line_probability(ln, sport, appearances, params, player_id=pid))
+        out.append(
+            line_probability(ln, sport, appearances, params, player_id=pid, form=form)
+        )
     return out
 
 
@@ -1143,6 +1360,9 @@ def forecast_signature(row: dict[str, Any]) -> tuple[Any, ...]:
         row.get("model_reason"),
         row.get("model_config"),
         row.get("teams_resolved"),
+        # epochs.NBA_PLAYER_FORM: a row priced under the form says so even
+        # when its number did not move (None on every other row)
+        row.get(NBA_FORM_RULE_KEY),
     )
 
 
@@ -1283,6 +1503,7 @@ def forecast_records(
     index: dict[str, set[int]] | None = None
     cache: dict[tuple[tuple[int, ...], int, bool, bool, tuple[str, ...]],
                 list[Appearance]] = {}
+    forms: dict[tuple[tuple[int, ...], int, tuple[str, ...]], GameForm | None] = {}
     memo: dict[tuple[int, int, bool], tuple[list[Appearance], list[int]]] = {}
     out: list[dict[str, Any]] = []
     for rec in records:
@@ -1321,6 +1542,9 @@ def forecast_records(
         both_sides = sport_history.OPPONENT_KIND in kinds
         params_path = params_path_for(game_day, clock)
         prm = load_params(params_path)[sport]
+        # statistics-first run 2026-12-04: the NBA form, by the game's day
+        # and this snapshot's clock (off: no form, the rows as before)
+        form_on = sport == "basketball" and epochs.nba_player_form(game_day, clock)
         teams: list[int] = []
         pin = (pinned or {}).get(str(rec["superbet_event_id"]))
         teams_source = "pinned" if pin is not None else "name"
@@ -1350,6 +1574,12 @@ def forecast_records(
                 kinds=kinds,  # ("last",) off: the old reader exactly
             )
         apps = cache.get(ckey, [])
+        form: GameForm | None = None
+        if form_on and len(teams) == 2:
+            fkey = (tuple(sorted(teams)), before, kinds)
+            if fkey not in forms:
+                forms[fkey] = game_form(conn, sport, teams, before, None, kinds)
+            form = forms[fkey]
         groups: dict[tuple[Any, ...], dict[str, float]] = {}
         for ln in raw_lines:
             gkey = (
@@ -1387,7 +1617,8 @@ def forecast_records(
                 mp = PlayerProbability(None, 0, reason="TEAM_UNRESOLVED")
             else:
                 mp = line_probability(
-                    line_from_row(base), sport, apps, prm, translit=translit
+                    line_from_row(base), sport, apps, prm, translit=translit,
+                    form=form,
                 )
             row = {
                 **base,

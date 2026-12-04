@@ -1,0 +1,555 @@
+{
+ "_doc": "Football sample window per family (epochs.FOOTBALL_SAMPLE_WINDOW_FROM_UTC; INERT while it is None). For a family listed here SHEET's sample part of the centre is the half-life-weighted mean of each side's newest n observations (weight 0.5^(rank / half_life), rank 0 = the newest, half_life null = equal weights; n below the sample's ten = its newest n, above it = the sample grown by the older matches SAMPLES writes; a match total pools both sides, a shared match once at the home side's rank), shrunk toward SHEET's own prior with s = n_eff / (n_eff + k) (n_eff = Kish), then blended with the rating at w (null: the installed sofa_rating_weight.json / W_FOOTBALL_RATING). prior: \"static\" = SHEET's own lookup (sofa_league_baselines.json, run_sheet.sample_prior); \"running\" = the rating book's league rate SHEET holds (sum of both sides' rates for a total, their mean for a side), falling back to static. Everything after it in the centre chain, the gates and the display read the newest-10 sample as before. A family absent here is priced exactly as without the switch. Read by bet.sofa.sample_window.",
+ "fitted_from": {
+  "dev": "2025-06-01..2026-05-31 (static prior leaks into DEV: fitted to 10-16)",
+  "hold_out": "2026-06-01..2026-12-03",
+  "clean": "2026-10-17..2026-12-03",
+  "options": "live (static prior, EQ10, installed K/W) | every window variant x {static, running} prior with K (1..60) / W (0..1) chosen on DEV",
+  "rule": "dev choice != live AND clean log-score CI upper < 0 AND |gap >= 0.70 delta| <= 1 pp",
+  "installed_curve": "config/sofa_confidence_calibration.next.2026-11-09.json",
+  "script": "data/stat_2026-12-04/trends_football/final_recipe.py",
+  "measurement": "trends_football 2026-12-04: walk-forward replay of the centre on the football history (centre_replay.walk scheme, opponent-corrected sample, NB log score at the actual count with the installed dispersion, match bootstrap); clean-window CIs exclude zero, calibration at >= 0.70 through the installed curve moves <= 0.13 pp",
+  "evidence": "docs/sofa/evidence/statystyka_2026-12-04/trends_football.md (sections 2, 8); data/stat_2026-12-04/trends_football/final_recipe.json (every family, listed or not)",
+  "families_evidence": {
+   "corners_1h_for": {
+    "static_prior_coverage": 1.0,
+    "live": {
+     "k": 15.0,
+     "w": 0.5
+    },
+    "dev_ll_x1e4": {
+     "live": 18540.0,
+     "best_static": 18512.7,
+     "best_running": 18518.0
+    },
+    "best_static": {
+     "variant": "X10h8",
+     "k": 25.0,
+     "w": 0.8
+    },
+    "best_running": {
+     "variant": "EQ40",
+     "k": 8.0,
+     "w": 0.8
+    },
+    "dev_choice": "static",
+    "alpha_source": "table",
+    "recipe": {
+     "n": 10,
+     "half_life": 8.0,
+     "k": 25.0,
+     "w": 0.8,
+     "prior": "static",
+     "variant": "X10h8"
+    },
+    "hold_out_ll_x1e4": [
+     -24.6,
+     -35.9,
+     -12.2
+    ],
+    "hold_out_matches": 10439,
+    "hold_out_bias": {
+     "live": -0.008,
+     "new": -0.017
+    },
+    "clean_ll_x1e4": [
+     -31.5,
+     -51.0,
+     -12.5
+    ],
+    "clean_matches": 3626,
+    "clean_bias": {
+     "live": -0.004,
+     "new": -0.008
+    },
+    "clean_gap_ge70": {
+     "live": {
+      "n_legs": 27136,
+      "gap_pp": [
+       0.36,
+       -0.12,
+       0.81
+      ]
+     },
+     "new": {
+      "n_legs": 27395,
+      "gap_pp": [
+       0.49,
+       -0.0,
+       0.95
+      ]
+     },
+     "delta_pp": 0.13
+    },
+    "clean_superbet_brier": {
+     "n_lines": 20570,
+     "matches": 1690,
+     "live": 0.20586,
+     "new": 0.20408,
+     "diff_x1e4": [
+      -17.8,
+      -26.7,
+      -8.7
+     ]
+    },
+    "on_list": true,
+    "split_clean_ll_x1e4": {
+     "EQ10t": {
+      "k": 25.0,
+      "w": 0.8
+     },
+     "EQ10t-LIVE": [
+      -31.3,
+      -50.2,
+      -12.3
+     ],
+     "recipe-EQ10t": [
+      -0.2,
+      -1.3,
+      0.8
+     ]
+    }
+   },
+   "corners_2h_for": {
+    "static_prior_coverage": 1.0,
+    "live": {
+     "k": 15.0,
+     "w": 0.5
+    },
+    "dev_ll_x1e4": {
+     "live": 19577.1,
+     "best_static": 19564.7,
+     "best_running": 19575.4
+    },
+    "best_static": {
+     "variant": "EQ30",
+     "k": 60.0,
+     "w": 0.6
+    },
+    "best_running": {
+     "variant": "EQ30",
+     "k": 40.0,
+     "w": 0.6
+    },
+    "dev_choice": "static",
+    "alpha_source": "table",
+    "recipe": {
+     "n": 30,
+     "half_life": null,
+     "k": 60.0,
+     "w": 0.6,
+     "prior": "static",
+     "variant": "EQ30"
+    },
+    "hold_out_ll_x1e4": [
+     -17.9,
+     -25.3,
+     -9.8
+    ],
+    "hold_out_matches": 10438,
+    "hold_out_bias": {
+     "live": -0.019,
+     "new": -0.025
+    },
+    "clean_ll_x1e4": [
+     -15.2,
+     -27.4,
+     -2.5
+    ],
+    "clean_matches": 3625,
+    "clean_bias": {
+     "live": -0.002,
+     "new": -0.008
+    },
+    "clean_gap_ge70": {
+     "live": {
+      "n_legs": 30854,
+      "gap_pp": [
+       0.35,
+       -0.19,
+       0.82
+      ]
+     },
+     "new": {
+      "n_legs": 30782,
+      "gap_pp": [
+       0.32,
+       -0.21,
+       0.8
+      ]
+     },
+     "delta_pp": -0.03
+    },
+    "clean_superbet_brier": {
+     "n_lines": 8312,
+     "matches": 496,
+     "live": 0.19461,
+     "new": 0.19391,
+     "diff_x1e4": [
+      -7.0,
+      -16.2,
+      1.8
+     ]
+    },
+    "on_list": true,
+    "split_clean_ll_x1e4": {
+     "EQ10t": {
+      "k": 60.0,
+      "w": 0.6
+     },
+     "EQ10t-LIVE": [
+      -17.2,
+      -28.0,
+      -6.4
+     ],
+     "recipe-EQ10t": [
+      2.0,
+      -2.5,
+      7.6
+     ]
+    }
+   },
+   "cards_points_for": {
+    "static_prior_coverage": 1.0,
+    "live": {
+     "k": 25.0,
+     "w": 0.5
+    },
+    "dev_ll_x1e4": {
+     "live": 17749.9,
+     "best_static": 17743.4,
+     "best_running": 17753.9
+    },
+    "best_static": {
+     "variant": "X40h20",
+     "k": 20.0,
+     "w": 0.6
+    },
+    "best_running": {
+     "variant": "X40h20",
+     "k": 5.0,
+     "w": 0.7
+    },
+    "dev_choice": "static",
+    "alpha_source": "table",
+    "recipe": {
+     "n": 40,
+     "half_life": 20.0,
+     "k": 20.0,
+     "w": 0.6,
+     "prior": "static",
+     "variant": "X40h20"
+    },
+    "hold_out_ll_x1e4": [
+     -15.7,
+     -19.7,
+     -12.0
+    ],
+    "hold_out_matches": 27657,
+    "hold_out_bias": {
+     "live": 0.021,
+     "new": 0.019
+    },
+    "clean_ll_x1e4": [
+     -18.9,
+     -26.2,
+     -11.2
+    ],
+    "clean_matches": 7743,
+    "clean_bias": {
+     "live": -0.007,
+     "new": -0.016
+    },
+    "clean_gap_ge70": {
+     "live": {
+      "n_legs": 51155,
+      "gap_pp": [
+       0.72,
+       0.38,
+       1.02
+      ]
+     },
+     "new": {
+      "n_legs": 50989,
+      "gap_pp": [
+       0.67,
+       0.34,
+       0.96
+      ]
+     },
+     "delta_pp": -0.05
+    },
+    "clean_superbet_brier": {
+     "n_lines": 13022,
+     "matches": 1722,
+     "live": 0.21599,
+     "new": 0.21561,
+     "diff_x1e4": [
+      -3.9,
+      -8.8,
+      1.2
+     ]
+    },
+    "on_list": true,
+    "split_clean_ll_x1e4": {
+     "EQ10t": {
+      "k": 20.0,
+      "w": 0.6
+     },
+     "EQ10t-LIVE": [
+      -8.8,
+      -12.3,
+      -5.2
+     ],
+     "recipe-EQ10t": [
+      -10.1,
+      -15.3,
+      -4.3
+     ]
+    }
+   },
+   "shots_for": {
+    "static_prior_coverage": 1.0,
+    "live": {
+     "k": 8.0,
+     "w": 0.85
+    },
+    "dev_ll_x1e4": {
+     "live": 29040.7,
+     "best_static": 29038.8,
+     "best_running": 29040.8
+    },
+    "best_static": {
+     "variant": "X10h3",
+     "k": 40.0,
+     "w": 0.9
+    },
+    "best_running": {
+     "variant": "EQ40",
+     "k": 1.0,
+     "w": 0.9
+    },
+    "dev_choice": "static",
+    "alpha_source": "table",
+    "running_memory_note": "prior_analyze chose EW0.01 on DEV; the running option here is the RatingBook rate (ALPHA_LEAGUE 0.02) SHEET holds",
+    "recipe": {
+     "n": 10,
+     "half_life": 3.0,
+     "k": 40.0,
+     "w": 0.9,
+     "prior": "static",
+     "variant": "X10h3"
+    },
+    "hold_out_ll_x1e4": [
+     -3.1,
+     -5.8,
+     -0.4
+    ],
+    "hold_out_matches": 21334,
+    "hold_out_bias": {
+     "live": -0.07,
+     "new": -0.077
+    },
+    "clean_ll_x1e4": [
+     -5.0,
+     -9.6,
+     -0.2
+    ],
+    "clean_matches": 6696,
+    "clean_bias": {
+     "live": 0.029,
+     "new": 0.013
+    },
+    "clean_gap_ge70": {
+     "live": {
+      "n_legs": 48509,
+      "gap_pp": [
+       1.08,
+       0.67,
+       1.49
+      ]
+     },
+     "new": {
+      "n_legs": 48640,
+      "gap_pp": [
+       1.09,
+       0.65,
+       1.5
+      ]
+     },
+     "delta_pp": 0.01
+    },
+    "clean_superbet_brier": {
+     "n_lines": 25018,
+     "matches": 1178,
+     "live": 0.22833,
+     "new": 0.22786,
+     "diff_x1e4": [
+      -4.7,
+      -9.2,
+      -0.5
+     ]
+    },
+    "on_list": true,
+    "split_clean_ll_x1e4": {
+     "EQ10t": {
+      "k": 60.0,
+      "w": 0.9
+     },
+     "EQ10t-LIVE": [
+      -5.1,
+      -9.8,
+      -0.3
+     ],
+     "recipe-EQ10t": [
+      0.1,
+      -0.3,
+      0.6
+     ]
+    }
+   },
+   "offsides_for": {
+    "static_prior_coverage": 1.0,
+    "live": {
+     "k": 15.0,
+     "w": 0.9
+    },
+    "dev_ll_x1e4": {
+     "live": 16890.5,
+     "best_static": 16878.3,
+     "best_running": 16892.7
+    },
+    "best_static": {
+     "variant": "EQ6",
+     "k": 60.0,
+     "w": 0.8
+    },
+    "best_running": {
+     "variant": "EQ6",
+     "k": 60.0,
+     "w": 0.9
+    },
+    "dev_choice": "static",
+    "alpha_source": "table",
+    "running_memory_note": "prior_analyze chose EW0.01 on DEV; the running option here is the RatingBook rate (ALPHA_LEAGUE 0.02) SHEET holds",
+    "recipe": {
+     "n": 6,
+     "half_life": null,
+     "k": 60.0,
+     "w": 0.8,
+     "prior": "static",
+     "variant": "EQ6"
+    },
+    "hold_out_ll_x1e4": [
+     -20.6,
+     -24.1,
+     -17.3
+    ],
+    "hold_out_matches": 28703,
+    "hold_out_bias": {
+     "live": 0.016,
+     "new": 0.018
+    },
+    "clean_ll_x1e4": [
+     -14.6,
+     -20.4,
+     -9.1
+    ],
+    "clean_matches": 9759,
+    "clean_bias": {
+     "live": 0.044,
+     "new": 0.043
+    },
+    "clean_gap_ge70": {
+     "live": {
+      "n_legs": 61178,
+      "gap_pp": [
+       0.73,
+       0.46,
+       1.05
+      ]
+     },
+     "new": {
+      "n_legs": 61738,
+      "gap_pp": [
+       0.72,
+       0.43,
+       1.02
+      ]
+     },
+     "delta_pp": -0.01
+    },
+    "clean_superbet_brier": {
+     "n_lines": 5142,
+     "matches": 851,
+     "live": 0.21762,
+     "new": 0.21768,
+     "diff_x1e4": [
+      0.6,
+      -5.5,
+      7.4
+     ]
+    },
+    "on_list": true,
+    "split_clean_ll_x1e4": {
+     "EQ10t": {
+      "k": 60.0,
+      "w": 0.8
+     },
+     "EQ10t-LIVE": [
+      -13.3,
+      -18.6,
+      -8.2
+     ],
+     "recipe-EQ10t": [
+      -1.4,
+      -2.2,
+      -0.6
+     ]
+    }
+   }
+  }
+ },
+ "families": {
+  "corners_1h_for": {
+   "n": 10,
+   "half_life": 8.0,
+   "k": 25.0,
+   "w": 0.8,
+   "prior": "static",
+   "variant": "X10h8"
+  },
+  "corners_2h_for": {
+   "n": 30,
+   "half_life": null,
+   "k": 60.0,
+   "w": 0.6,
+   "prior": "static",
+   "variant": "EQ30"
+  },
+  "cards_points_for": {
+   "n": 40,
+   "half_life": 20.0,
+   "k": 20.0,
+   "w": 0.6,
+   "prior": "static",
+   "variant": "X40h20"
+  },
+  "shots_for": {
+   "n": 10,
+   "half_life": 3.0,
+   "k": 40.0,
+   "w": 0.9,
+   "prior": "static",
+   "variant": "X10h3"
+  },
+  "offsides_for": {
+   "n": 6,
+   "half_life": null,
+   "k": 60.0,
+   "w": 0.8,
+   "prior": "static",
+   "variant": "EQ6"
+  }
+ }
+}

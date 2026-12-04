@@ -131,7 +131,7 @@ def test_a_sport_leg_keeps_a_judgement_read_as_its_flag() -> None:
 
 
 def test_the_ledger_opens_an_epoch_on_12_02() -> None:
-    assert audit_ledger.EPOCH_GROUPS[-1] == "od 12-02"
+    assert audit_ledger.EPOCH_GROUPS[-3] == "od 12-02"
     assert audit_ledger.READ_ANNOTATE_EPOCH_FROM_DATE == "2026-12-02"
     assert epochs.READ_REMOVALS_ANNOTATE_FROM_UTC is not None
     assert epochs.READ_REMOVALS_ANNOTATE_FROM_UTC.strftime("%Y-%m-%d") == (

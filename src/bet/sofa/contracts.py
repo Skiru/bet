@@ -286,6 +286,13 @@ class FixtureSamples(BaseModel):
     # blocking only its own family (epochs.IDENTITY_GATE_PER_FAMILY); absent
     # (None) before - a rebuild re-samples such an open football fixture.
     identity_gate: str | None = None
+    # epochs.FOOTBALL_SAMPLE_WINDOW (bet.sofa.sample_window): each widened
+    # metric's observations OLDER than its sample, up to the window
+    # (`sample_window` = epochs.FOOTBALL_SAMPLE_WINDOW when sampled under
+    # it). Both absent (None, not written) when off - a rebuild re-samples
+    # such an open football fixture.
+    window_metrics: dict[str, MetricSample] | None = None
+    sample_window: str | None = None
 
 
 class PricedRung(BaseModel):
@@ -405,6 +412,11 @@ class SheetRow(BaseModel):
     # when the rules differ.
     opponent_rule: str | None = None
     corrected_sample: list[float] | None = None
+    # bet.sofa.epochs.FOOTBALL_SAMPLE_WINDOW: the window the centre's sample
+    # part was read from (bet.sofa.sample_window.rule: family, n_used, n_eff,
+    # half_life, k, w, window_mean); the row's sample_* fields and
+    # corrected_sample stay the newest-10 sample. Absent when off.
+    sample_window_rule: dict[str, Any] | None = None
     # The audit 2026-10-13 switches (bet.sofa.epochs *_MARKER): the rule's
     # name on a football (tennis) row priced with GAME_STATE /
     # FOOTBALL_RATED_SCOPE / FOOTBALL_VENUE_PRIOR / SEASON_PHASE /
@@ -428,6 +440,11 @@ class SheetRow(BaseModel):
     # tennis row of a sheet whose per-set games handicap rows are priced by
     # the point model (bet.sofa.tennis_point_sheet); absent when off.
     tennis_handicap_point_model_rule: str | None = None
+    # bet.sofa.epochs.TENNIS_ITF_DECIDER: the rule's name on every tennis row
+    # of a sheet whose point model read the decider book by tournament and
+    # qualifying round (tennis_point_model.DeciderBook.by_round); absent when
+    # off.
+    tennis_decider_rule: str | None = None
     # bet.sofa.epochs.FOOTBALL_SIM: the rule's name on every football row of
     # a sheet whose path-market rows (HT/FT, half results, ...) are priced by
     # the minute-by-minute simulator (bet.sofa.football_sim_sheet); absent

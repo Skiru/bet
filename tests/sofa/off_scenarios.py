@@ -68,7 +68,12 @@ _NEW_MARKERS = ("dispersion_rule", "tennis_table_rule", "k_rule", "cards_rule",
                 "p_central_no_schedule_term",
                 # the cards markets out of the closeness term
                 # (CARDS_CLOSENESS_OFF)
-                "cards_closeness_rule")
+                "cards_closeness_rule",
+                # the football sample window (FOOTBALL_SAMPLE_WINDOW)
+                "sample_window_rule",
+                # the tennis decider book by qualifying round
+                # (TENNIS_ITF_DECIDER)
+                "tennis_decider_rule")
 
 
 def _row(r: Any) -> dict[str, Any]:

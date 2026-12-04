@@ -15,6 +15,7 @@ from typing import Any
 
 from pydantic import RootModel
 
+from bet.sofa import sample_window as sw
 from bet.sofa.artifact_guard import incomplete_reason
 from bet.sofa.atomic import write_atomic
 from bet.sofa.cache import SofaCache
@@ -30,6 +31,7 @@ from bet.sofa.contracts import (
 from bet.sofa.coverage import check_coverage_floor
 from bet.sofa.epochs import (
     football_player_coverage,
+    football_sample_window,
     identity_gate_per_family,
     men_friendly_sample_window,
     player_name_surname,
@@ -50,6 +52,16 @@ from bet.sofa.timeutil import now
 # Gaps that mean "we could not ask", as opposed to "we asked and there is
 # nothing there". Only the first kind may be repaired from a previous run.
 _PROVIDER_FAULT_GAPS = {GapReason.CIRCUIT_OPEN, GapReason.PROVIDER_ERROR}
+
+
+def absent_fields(samples: FixtureSamples) -> set[str] | None:
+    """The optional switch fields of an entry left out of 03_samples.json
+    when unset (epochs.IDENTITY_GATE_PER_FAMILY's marker,
+    epochs.FOOTBALL_SAMPLE_WINDOW's window): with the switches off the
+    artifact is byte-for-byte what it was."""
+    out = {name for name in ("identity_gate", "window_metrics", "sample_window")
+           if getattr(samples, name) is None}
+    return out or None
 
 
 def load_previous_samples(path: Path) -> dict[int, FixtureSamples]:
@@ -95,6 +107,9 @@ def carry_over_on_provider_fault(
                 # identity gate, not this run's (rebuild_plan step 1c
                 # re-tries such an entry).
                 "identity_gate": previous.identity_gate,
+                # ... and the previous run's sample window (or none)
+                "window_metrics": previous.window_metrics,
+                "sample_window": previous.sample_window,
                 "gaps": [
                     *fresh.gaps,
                     GapEntry(
@@ -164,6 +179,7 @@ def sample_fixtures_concurrently(
     shot_detail: bool = False,
     player_coverage: bool = False,
     per_family_identity: bool = False,
+    sample_window: sw.SampleWindow | None = None,
 ) -> list[FixtureSamples]:
     """One FixtureSamples per fixture, in the input's order.
 
@@ -202,6 +218,7 @@ def sample_fixtures_concurrently(
                 shot_detail=shot_detail,
                 player_coverage=player_coverage,
                 per_family_identity=per_family_identity,
+                sample_window=sample_window,
             )
             for fixture in fixtures
         ]
@@ -228,6 +245,7 @@ def sample_fixtures_concurrently(
             shot_detail=shot_detail,
             player_coverage=player_coverage,
             per_family_identity=per_family_identity,
+            sample_window=sample_window,
         )
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -350,6 +368,10 @@ def main() -> int:
         # epochs.IDENTITY_GATE_PER_FAMILY (off: byte-identical - an unset
         # identity_gate is not written)
         per_family_identity=identity_gate_per_family(args.date),
+        # epochs.FOOTBALL_SAMPLE_WINDOW (off: None, no window asked or
+        # written - byte-identical)
+        sample_window=(sw.load() if football_sample_window(args.date)
+                       else None),
     )
 
     for fixture, samples in zip(fixtures, sampled, strict=True):
@@ -381,8 +403,8 @@ def main() -> int:
 
     run_dir.mkdir(parents=True, exist_ok=True)
     out_path = run_dir / "03_samples.json"
-    dumped = [s.model_dump(mode="json", exclude=None if s.identity_gate
-                           else {"identity_gate"}) for s in all_samples]
+    dumped = [s.model_dump(mode="json", exclude=absent_fields(s))
+              for s in all_samples]
     replaced_previous = 0
     if only_ids is not None:
         # the late RESOLVE pass: the other fixtures' entries as they were

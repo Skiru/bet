@@ -891,6 +891,28 @@ def _date_range(records: Sequence[Record], cut: int) -> dict[str, Any]:
     return out
 
 
+# Statistics-first run 2026-12-04: epochs.NBA_PLAYER_FORM prices an NBA game
+# with terms this replay does not carry (player_model.game_form,
+# config/sofa_nba_player_form.json: a recency-weighted rate, an NBA minutes'
+# half-life, back-to-back factors measured relative to the installed
+# basketball constants). A basketball fit while that switch is set
+# (scheduled or on) warns on stderr and names it in fitted_from
+# (`unreplayed_switches`), never refused: the form is re-measured on the
+# new constants (docs/sofa/evidence/statystyka_2026-12-04/nba_players.md)
+# before such a fit is installed.
+def unreplayed_switches(sports: Sequence[str]) -> list[str]:
+    """The player switches this fit does not replay, each as a warning line."""
+    switch = epochs.NBA_PLAYER_FORM_FROM_UTC
+    if "basketball" not in sports or switch is None:
+        return []
+    return [
+        f"NBA_PLAYER_FORM ({epochs.NBA_PLAYER_FORM}, from "
+        f"{switch.isoformat()}) is not replayed: its constants "
+        f"(config/{pm.NBA_FORM_FILE}) were measured on the installed "
+        "basketball constants - re-measure them before installing this fit"
+    ]
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out", required=True, help="the fitted JSON (config file shape)")
@@ -928,6 +950,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     started = time.monotonic()
+    unreplayed = unreplayed_switches(
+        (args.sport,) if args.sport else ("basketball", "hockey"))
+    for line in unreplayed:
+        print(f"WARNING: {line}", file=sys.stderr)
     cut = int(datetime.fromisoformat(args.cut).replace(tzinfo=UTC).timestamp())
     db = args.db or SofaConfig.from_env().db_path
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=60)
@@ -1057,6 +1083,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if args.any_team
                 else {}
             ),
+            **({"unreplayed_switches": unreplayed} if unreplayed else {}),
         },
         "criterion": (
             "train split (kickoff before cut_utc): minimise the mean over "

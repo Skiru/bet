@@ -2055,6 +2055,23 @@ UNREPLAYED_AUDIT_SWITCHES: tuple[tuple[str, Callable[..., bool], str], ...] = (
      "the football player curves: no player is found by his slug"),
 )
 
+# Switches the cache replay (calibrate_from_cache) does not carry yet, but
+# whose variant has a replay flag reserved (bet.sofa.centre_replay carries
+# it): an install while one is on for the day after it, from a fit whose
+# `fitted_from.replay_rules.flags` lacks the key, puts the named curves on
+# centres without it - warned like UNREPLAYED_AUDIT_SWITCHES, never refused
+# (the switch's measurement moved the >= 0.70 calibration through the
+# installed curve by <= 0.16 pp). (switch name, its is-on function, the
+# replay flag key, what the replay lacks)
+REPLAY_FLAG_WARNED_SWITCHES: tuple[
+    tuple[str, Callable[..., bool], str, str], ...] = (
+    ("FOOTBALL_SAMPLE_WINDOW", epochs.football_sample_window,
+     "football_sample_window",
+     "the curves of config/sofa_football_sample_window.json's families: the "
+     "replay prices their newest-10 equal-weight sample, SHEET the "
+     "half-life-weighted window"),
+)
+
 
 def _flag_key(flag: str) -> str:
     """'--closeness-stretch' / 'closeness-stretch' / 'closeness_stretch' ->
@@ -2126,6 +2143,11 @@ def replay_switch_gaps(
         if _on_through_next_day(is_on, at):
             warnings.append(
                 f"{name} is on and the replay cannot carry it: {what}")
+    for name, is_on, key, what in REPLAY_FLAG_WARNED_SWITCHES:
+        if _on_through_next_day(is_on, at) and not flags.get(key):
+            warnings.append(
+                f"{name} is on and the replay lacks "
+                f"--{key.replace('_', '-')}: {what}")
     if _on_through_next_day(epochs.awarded_excluded, at):
         for key, cfg, by in AWARDED_FITTED_CONFIGS:
             if not flags.get(key) or not (config_dir / cfg).exists():

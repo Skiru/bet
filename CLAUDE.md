@@ -121,10 +121,12 @@ never cached as a verified name.
   (10-21); sample integrity per family, conflict cut, awarded results out
   (10-30, refit `--awarded-excluded`); joint side chain (10-28); minute
   simulator (11-06 17:30Z); season table per family (11-07, 35 families);
-  schedule term (11-09 11:30Z). Tennis - rating score winner (10-24), point
-  model (11-06, 20 keys), per-set handicap from the point model (11-06
-  17:30Z). Coded and off: `HK_LATE_GOAL_IN_MEAN`, `CS2_DECIDER_MAP_POSTERIOR`,
-  `FIRST_GOAL_NB_EXACT`.
+  schedule term (11-09 11:30Z); per-family sample window for five centres
+  (12-04 15:00Z, `FOOTBALL_SAMPLE_WINDOW`). Tennis - rating score winner
+  (10-24), point model (11-06, 20 keys), per-set handicap from the point
+  model (11-06 17:30Z), ITF decider format by round (12-05). NBA player
+  form (12-04 14:45Z), NBA quarter shape (12-04 16:30Z). Coded and off:
+  `HK_LATE_GOAL_IN_MEAN`, `CS2_DECIDER_MAP_POSTERIOR`, `FIRST_GOAL_NB_EXACT`.
 
 ### What prints
 

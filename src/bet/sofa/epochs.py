@@ -4186,6 +4186,48 @@ def tennis_point_markets(date: str,
     return TENNIS_POINT_MODEL_MARKETS
 
 
+# Statistics-first run 2026-12-04 (tennis_itf, rule A0): the point model's
+# decider book (tennis_point_model.DeciderBook) chose the deciding-set format
+# (full set vs 10-point match tiebreak) by the majority of the unique
+# tournament's past three-setters - and an ITF week's unique tournament mixes
+# its qualifying (M15 / M25 / W15 / W35: 98% match tiebreak) with its main
+# draw (~99% full third set), so the format was right in 24% / 41% of
+# qualifying (men / women) and 74% / 83% of main-draw matches. Under this
+# switch the book is keyed (tournament, qualifying) - qualifying =
+# roundInfo.name "Qualifications" or "qualif" in the tournament's name
+# (tennis_point_model.is_qualifying; a fixture's round_name /
+# competition_name of 02_fixtures.json) - with the as-of (tier, gender,
+# qualifying) pool deciding below 3 past three-setters of the key (from 20),
+# else a full set. Measured walk-forward as of each match, test 2026-06-01..
+# 12-04, 35,117 completed bo3 matches, match bootstrap: games-total bias
+# +0.32 -> +0.12 (ITF men +0.71 -> +0.17, women +0.65 -> +0.17), log score of
+# the games total -0.0526 [-0.0571, -0.0485], of a player's games -0.0978
+# [-0.1052, -0.0907]; CH / TOUR / UTR identical simulations.
+# docs/sofa/evidence/statystyka_2026-12-04/tennis_itf.md. On today's live
+# keys (per-set games, set handicaps, serve counts learnt on CH / TOUR / UTR)
+# it moves ITF set-1 / set-2 p by Monte Carlo noise only (the simulation's
+# random stream, sd ~0.007 at 4,000 sims) and ITF match serve counts (no ITF
+# serve row is live): a prerequisite for games totals from the point model
+# (their own curves need the operator's go), not a correctness fix - hence a
+# switch, not moved into 12-04 (operator 2026-12-04 statistics-first run).
+# Every tennis row of a sheet priced under it carries TENNIS_ITF_DECIDER_MARKER
+# (only on top of TENNIS_POINT_MODEL), so rebuild_plan re-runs SHEET on a
+# sheet built before it. No refit: the point curves were fitted without it
+# (fit_tennis_point_curves.py --decider-by-round replays it). By the day and
+# the build clock; ledger group "od 12-05".
+TENNIS_ITF_DECIDER = "tennis_decider_by_round_v1"
+TENNIS_ITF_DECIDER_FROM_UTC: datetime | None = datetime(
+    2026, 12, 5, 0, 0, tzinfo=UTC)
+TENNIS_ITF_DECIDER_MARKER = ("tennis_decider_rule", TENNIS_ITF_DECIDER,
+                             "tennis")
+
+
+def tennis_itf_decider(date: str, build_at: datetime | None = None) -> bool:
+    """TENNIS_ITF_DECIDER_FROM_UTC on the day being built and the build
+    clock."""
+    return _audit_1023_on(TENNIS_ITF_DECIDER_FROM_UTC, date, build_at)
+
+
 # Audit 2026-11-07 (operator "TAK!" 11-07): one event under two market names
 # printed twice - "both teams score in at least one half: no" and "1st half /
 # 2nd half: No/No" (both FOOTBALL_SIM_FLOOR keys, printed together on 11-06),
@@ -4230,3 +4272,120 @@ def read_removals_annotate(date: str, build_at: datetime | None = None) -> bool:
     """READ_REMOVALS_ANNOTATE_FROM_UTC on the day being built and the build
     clock: only a defect read / veto removes a leg."""
     return _audit_1023_on(READ_REMOVALS_ANNOTATE_FROM_UTC, date, build_at)
+
+
+# Statistics-first run 2026-12-04 (trends_football): a football team's count
+# sample was never measured for its length. For the families of
+# config/sofa_football_sample_window.json (read only under this switch: each
+# family's window n, half-life, K, W and prior) SHEET's sample part of the
+# centre is the half-life-weighted mean of each side's newest n matches
+# (Kish n_eff into the K shrink toward SHEET's own static prior, the
+# family's W for the rating) instead of the equal-weight newest ten. A
+# window longer than ten reads each side's older matches SAMPLES writes
+# beside the sample (FixtureSamples.window_metrics, walked and admitted by
+# the sample's own code); a shorter one is the sample's newest n. Measured
+# on the football history (final_recipe.py: walk-forward, DEV 2025-06..
+# 2026-05, HOLD-OUT 2026-06-01..12-03, NB log score at the actual count,
+# match bootstrap, x1e-4 nat vs live): corners_1h_for X10h8 -24.6 [-35.9,
+# -12.2], corners_2h_for EQ30 -17.9 [-25.3, -9.8], cards_points_for X40h20
+# -15.7 [-19.7, -12.0], shots_for X10h3 -3.1 [-5.8, -0.4], offsides_for EQ6
+# -20.6 [-24.1, -17.3]; the clean window (10-17..12-03) likewise below
+# zero; gap at >= 0.70 through the installed curve moved <= 0.13 pp (no
+# refit). Every other family is not listed and prices as before.
+# docs/sofa/evidence/statystyka_2026-12-04/trends_football.md.
+# CONFIDENCE, the dossier and the leg forecast keep reading the newest ten.
+# A row priced with the window carries `sample_window_rule`
+# (bet.sofa.sample_window.rule); rebuild_plan re-samples (SAMPLES
+# --event-ids) and re-prices (SHEET --event-ids) an open football fixture
+# whose listed-family rows lack it. The cache replay of the curves does not
+# carry it: prepare_refit warns on install. By the day and the build clock.
+# ON 2026-12-04 15:00Z (operator 2026-12-04 "włączyć już dzisiaj"): moved
+# into the built day - legs printed before stay locked, 12-04 is mixed
+# (audit_ledger "12-04 mieszany", from 12-05 "od 12-05").
+FOOTBALL_SAMPLE_WINDOW = "football_sample_window_v1"
+FOOTBALL_SAMPLE_WINDOW_FROM_UTC: datetime | None = datetime(
+    2026, 12, 4, 15, 0, tzinfo=UTC)
+
+
+def football_sample_window(date: str, build_at: datetime | None = None) -> bool:
+    """FOOTBALL_SAMPLE_WINDOW_FROM_UTC on the day being built and the build
+    clock."""
+    return _audit_1023_on(FOOTBALL_SAMPLE_WINDOW_FROM_UTC, date, build_at)
+
+
+# Statistics-first run 2026-12-04 (nba_players): the player model
+# (bet.sofa.player_model, player_rate_v3) on an NBA game (uniqueTournament
+# 132) with three terms from config/sofa_nba_player_form.json (read only
+# under this switch): the per-second scoring rate weighted by recency
+# (0.5 ** (i / 20) over the player's games, normalised to n, the prior
+# unchanged); the minutes' half-life 3 games instead of the installed 5
+# (`hl_minutes` is shared with hockey - an NBA-only override); and a
+# per-family multiplier on the expected count when the player's team played
+# less than 1.5 days before (back-to-back: the team's newest listed game,
+# the listing load_appearances reads; no request). Chosen on NBA 2025-26
+# (1,248 games), held out on NBA 2026-27 history (319 games) and 60,530
+# settled Superbet player lines (318 games), game bootstrap: Superbet-line
+# log loss -3.02e-3 [-4.10, -1.94], history log score -7.03e-3 [-8.69,
+# -5.07], none of 19 families worse, calibration at p >= 0.70 +0.8 pp.
+# docs/sofa/evidence/statystyka_2026-12-04/nba_players.md. Rejected there
+# (not coded): an NBA calibration term, a history curve for player keys,
+# minutes half-life 10, a current-season-only sample. Hockey and every other
+# basketball league are unchanged. No NBA player leg reaches 0.70 with or
+# without it (line evidence caps the key at 0.681) - a forecast-quality fix.
+# SHADOW's pre-game row (and SHADOW_SETTLE's settle-time number, by the
+# game's day and the clock then) carries `nba_player_form_rule` and
+# `nba_back_to_back`; SPORT_CONFIDENCE's leg carries the rule. A player
+# refit (fit_player_model.py) does not replay these terms: it warns and
+# names them in fitted_from.unreplayed_switches. By the game's day (SHADOW's
+# day key, the kickoff's UTC date) and the snapshot clock. ON 2026-12-04
+# 14:45Z (operator 2026-12-04 "włączyć już dzisiaj"): the 12-05 game day's
+# NBA rows written before it are off, from the first snapshot after it on
+# (a mixed game day for the forward test; no NBA player leg prints, so no
+# ledger group).
+NBA_PLAYER_FORM = "nba_player_form_v1"
+NBA_PLAYER_FORM_FROM_UTC: datetime | None = datetime(
+    2026, 12, 4, 14, 45, tzinfo=UTC)
+
+
+def nba_player_form(date: str, build_at: datetime | None = None) -> bool:
+    """NBA_PLAYER_FORM_FROM_UTC on the game's day and the clock."""
+    return _audit_1023_on(NBA_PLAYER_FORM_FROM_UTC, date, build_at)
+
+
+# Statistics-first run 2026-12-04 (sports_models): the basketball score model
+# split every league's regulation centre by quarter shares pooled across
+# leagues (0.2551 / 0.2495 / 0.2484 / 0.2471); the NBA (uniqueTournament
+# 132) plays 0.2525 / 0.2500 / 0.2557 / 0.2418 - Q3 +1.31, Q4 -1.63 points
+# of bias - and its residuals are wider than the model's (SD ratio
+# 1.05-1.16). Under this switch an NBA game reads the NBA's own shares (the
+# NBA games of the last 365 days before the cut, home and away apart) and
+# simulates with the freshness factor x 1.1 (score_model.BB_NBA_SHAPE_*,
+# build_model(nba_shape=True), ScoreModel.game_noise); the spread and every
+# other league are unchanged. Measured on the walk-forward history
+# 2025-11-01..2026-12-04 (no price, rebuild every 30 days, game bootstrap):
+# all NBA families log loss per line -2.34e-3 [-3.16, -1.52] (1,567
+# games); test >= 2026-06-01 (the factor chosen on dev) -2.27e-3 [-3.84,
+# -0.41] (326); no family worse beyond its CI; through the installed curve
+# NBA `winner` at confidence >= 0.70 realised - confidence -4.6 [-9.2,
+# +0.1] -> +0.7 [-3.8, +5.2] pp (it only lowers NBA confidence where it
+# over-claims; no refit). Declined there (not coded): another league's
+# alpha 0.08, BB_PACE, NBA's own noise moments, NBA's shares alone.
+# docs/sofa/evidence/statystyka_2026-12-04/sports_models.md section 2.
+# SPORT_CONFIDENCE's basketball leg of an NBA game (score model, not a
+# player line) carries `bb_nba_shape_rule`. The sport refit's history
+# replay does not carry it: fit_sport_confidence warns and names it in
+# fitted_from.unreplayed_switches. By the day being built (SPORT_CONFIDENCE's
+# --date, the sport day to D+1 05:00Z) and the build clock.
+BB_NBA_SHAPE = "bb_nba_shape_v1"
+BB_NBA_SHAPE_LEG_FIELD = "bb_nba_shape_rule"
+# ON 2026-12-04 16:30Z (operator 2026-12-04 "włączyć już dzisiaj"): moved
+# into the built day - legs printed before stay locked (the 12-04 sport
+# day's Mavericks - Spurs 1x2 leg, printed 08:08Z, stays); 12-04 is mixed
+# (audit_ledger "12-04 mieszany"), from 12-05 "od 12-05".
+BB_NBA_SHAPE_FROM_UTC: datetime | None = datetime(
+    2026, 12, 4, 16, 30, tzinfo=UTC)
+
+
+def bb_nba_shape(date: str, build_at: datetime | None = None) -> bool:
+    """BB_NBA_SHAPE_FROM_UTC on the day being built and the build clock."""
+    return _audit_1023_on(BB_NBA_SHAPE_FROM_UTC, date, build_at)

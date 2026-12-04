@@ -1125,6 +1125,138 @@
           "quote": "The read leg's statistical forecast (bet.sofa.leg_forecast, 2026-12-04)."
         }
       ]
+    },
+    {
+      "id": "T-NBA-PLAYER-FORM-FORWARD",
+      "registered_on": "2026-12-04",
+      "status": "REGISTERED",
+      "hypothesis": "Under epochs.NBA_PLAYER_FORM (recency-weighted rate, half-life 20 games; NBA minutes' half-life 3 games; per-family back-to-back factor) the NBA player model's pre-game p has a lower log loss on Superbet's settled NBA player lines than the installed player_rate_v3 p for the same line sides.",
+      "rule": "Each settled NBA player line side (runs/sofa/shadow/basketball/<d>/settled.json, model_source pregame, carrying nba_player_form_rule) from the switch's first game day: form p = its model_p; base p = bet.sofa.player_model.line_probability for the same player id on the same history cut (history_cutoff of the row's kickoff, both teams' listings, team_from_side, form=None, the installed constants). Paired log-loss difference form - base per side (pushes and refunds out), game bootstrap 1,000. The form's constants (config/sofa_nba_player_form.json, measured 2026-12-04) are never refitted inside the window.",
+      "population": "Every settled NBA (uniqueTournament 132) player line side with a pre-game model_p written under the switch, from data_window.from.",
+      "data_window": {
+        "from": "2026-12-05",
+        "to": null
+      },
+      "required_n": {
+        "line_sides": 20000,
+        "basis": "The hold-out (60,530 lines, 318 games) gave -3.02e-3 [-4.10, -1.94]; at 20,000 sides (~105 games, ~2-3 weeks of the NBA) the half-width scales to ~1.9e-3, so the measured effect excludes zero with ~85% chance."
+      },
+      "evaluation": "Not written yet (a settle-side replay: the base p recomputed as settle_shadow's settle-time model does, with form=None, beside the settled form p; log loss form - base with a game bootstrap; by family and by back-to-back apart).",
+      "stop_criterion": "Judged once at 20,000 sides (or on what exists at 2027-02-28 if >= 10,000; WITHDRAWN below): PASSED when the interval of the paired log-loss difference lies below 0; FAILED when it lies above 0 - then the switch goes to the operator to be turned off; otherwise NOT_PASSED (the switch stays only on the operator's word). No coupon leg is judged: no NBA player key reaches 0.70 (line evidence caps it at 0.681).",
+      "caveat": "REGISTERED 2026-12-04: NBA_PLAYER_FORM_FROM_UTC set to 2026-12-04 14:45Z by the snapshot clock (operator 'włączyć już dzisiaj'); the window opens at the 12-05 game day, whose rows written before 14:45Z are off and out of the test (only rows carrying nba_player_form_rule count). The back-to-back reads the team's listing as it stands at the snapshot: 102 of 112 back-to-back team-games 10-20..12-04 had the previous game listed before the kickoff (late West-coast tips and a stale Pelicans listing missed) - the replay read the complete listing.",
+      "evidence": [
+        {
+          "source": "docs/sofa/evidence/statystyka_2026-12-04/nba_players.md",
+          "line": 78,
+          "quote": "| **r20 + minuty 3 + dzień po meczu** | **-7,03e-3 [-8,69; -5,07]** | **-3,02e-3 [-4,10; -1,94]** | **przechodzi bramkę** |"
+        },
+        {
+          "source": "src/bet/sofa/epochs.py",
+          "line": 4294,
+          "quote": "NBA_PLAYER_FORM_FROM_UTC: datetime | None = None"
+        },
+        {
+          "source": "tests/sofa/test_nba_player_form.py",
+          "line": 1,
+          "quote": "The NBA player form (statistics-first run 2026-12-04, epochs.NBA_PLAYER_FORM,"
+        }
+      ]
+    },
+    {
+      "id": "T-SAMPLE-WINDOW-FORWARD",
+      "registered_on": "2026-12-04",
+      "status": "REGISTERED",
+      "hypothesis": "For the families of config/sofa_football_sample_window.json (epochs.FOOTBALL_SAMPLE_WINDOW: corners_1h_for, corners_2h_for, cards_points_for, shots_for, offsides_for) SHEET's centre with the family's window recipe predicts the settled count better than the same row's centre through the same chain on the newest-10 sample (sample_window_rule.centre_no_window): mean NB log score at the actual count lower. Measured on the history 2026-12-04 (trends_football final_recipe.py): clean window 10-17..12-03 log-score differences with CIs below zero per family, calibration at >= 0.70 through the installed curve moving <= 0.13 pp; the family list was chosen with the clean window in view.",
+      "rule": "Per (event, market, subject) one row: NB(mean = centre, alpha = the installed count dispersion of (market, competition), bet.sofa.count_dispersion) -log P(actual) for `centre` and for `sample_window_rule.centre_no_window` of the same 05_sheet.json row (the last SHEET of the day before the start); difference new - old, per family and pooled over families, 95% match bootstrap (1000).",
+      "population": "Football 05_sheet.json rows carrying sample_window_rule from run date 2026-12-05, the actual count from the settled statistics of the event (settle / sofa_settled_row actual); refunds, abandoned and ungraded events out.",
+      "data_window": {
+        "from": "2026-12-05",
+        "to": null
+      },
+      "required_n": {
+        "matches": 3000,
+        "basis": "The clean window (~9,800 matches a family) gave differences of about -10 to -20 x1e-4 nat with CIs about +-6..10; at 3,000 matches the CI is about 1.8x wider. About 28 open fixtures a day carried a wide family on 2026-12-04 and more carry the short-window families - roughly a month; winter breaks may push it to January."
+      },
+      "evaluation": "Script not yet written (to be written before the first look, reading only the rows above): pooled and per-family new - old log score with the 95% match bootstrap; the same calibration gap at >= 0.70 through the installed curve with and without the window.",
+      "stop_criterion": "Judged once at the first 3,000 matches (or on what exists at 2027-02-28 if >= 1,000; below that WITHDRAWN): PASSED when the pooled difference's upper 95% bound is below 0; FAILED when its lower bound is above 0 - the window goes to the operator as a proposal to switch it off; otherwise NOT_PASSED (the switch stays as the history measured it, reported to the operator). Never a curve refit or a family change from this test alone.",
+      "evidence": "docs/sofa/evidence/statystyka_2026-12-04/trends_football.md (sections 2, 8); data/stat_2026-12-04/trends_football/final_recipe.json; config/sofa_football_sample_window.json fitted_from",
+      "caveat": "REGISTERED 2026-12-04: FOOTBALL_SAMPLE_WINDOW_FROM_UTC set to 2026-12-04 15:00Z (operator 'włączyć już dzisiaj'); it judges only rows priced under it; the mixed day 12-04 is outside data_window, which opens at 12-05. The shadow centre_no_window is the same chain on the newest ten (prior, venue, game state, stretches, season phase), so the difference is the window alone."
+    },
+    {
+      "id": "T-FOULS-PARTIAL-FEED-FLOOR",
+      "registered_on": "2026-12-04",
+      "status": "PROPOSED",
+      "hypothesis": "A partial-feed (no `passes`) football fouls total of 1-5 stays a provider placeholder, not a count: in the payloads of matches from 2026-12-05 the expected number of genuine totals 1-5 is at most 5% of those observed, so metrics.PARTIAL_FEED_MIN_TOTAL['fouls'] = 5 (a correctness rule, live 2026-12-04) refuses almost no real match. Measured 2026-12-04 on the 22,392 cached partial payloads: 953 totals of 1-5 against 0.8 expected by the model below (~6.5 bounded by the full feed's own tail).",
+      "rule": "Every cached football /statistics payload (sofa_event_stats) of a finished match starting from data_window.from that carries a fouls pair and no `passes`: O = matches with a fouls total of 1-5; E = sum over those payloads of NB P(1 <= total <= 5) with mean = each team's mean fouls in its other matches (full feed, or partial with a total >= 10; shrunk with 5 matches' weight to the global mean) summed over the two teams and dispersion fitted on the full-feed payloads of the same window. Ratio E / O, 95% match bootstrap (1000).",
+      "population": "Football matches from 2026-12-05 with a partial-feed fouls pair in the cache.",
+      "data_window": {
+        "from": "2026-12-05",
+        "to": "2027-04-30"
+      },
+      "required_n": {
+        "refused_matches": 60,
+        "basis": "From 2026-11-23 the provider sent 1-5 on ~2% of ~300 partial payloads a week (~6 a week; 59-67% a week in 10-19..11-02); 60 refused matches take ~10 weeks at the low rate, days if the placeholder period returns."
+      },
+      "evaluation": "Script not yet written (the 2026-12-04 measurement is data/stat_2026-12-04/fouls_feed/a5.py: collect.py rows, team-rate NB); to be written before the first look, reading only payloads of matches from 2026-12-05.",
+      "stop_criterion": "Judged once at 60 refused matches (or on what exists at 2027-04-30 if >= 20; below that WITHDRAWN): PASSED when the upper 95% bound of E / O is <= 5% (the floor stays); FAILED when the lower bound is above 20% (the floor refuses real counts: re-measured, any new floor is a new test with a new id); otherwise NOT_PASSED (the floor stays as a correctness rule, reported).",
+      "evidence": "src/bet/sofa/metrics.py (PARTIAL_FEED_MIN_TOTAL comment, 2026-12-04); tests/sofa/test_fouls_partial_feed.py; docs/sofa/evidence/fouls_partial_feed_2026-12-04.json; data/stat_2026-12-04/fouls_feed/",
+      "caveat": "Not a hypothesis about the price or a leg: the rule changes no curve and no switch. Expected genuine counts depend on the dispersion model; the full feed's own tail (24 totals of 1-5 in 82,749 payloads) is the conservative bound and is reported beside E."
+    },
+    {
+      "id": "T-PARTIAL-FEED-REST-FLOOR",
+      "registered_on": "2026-12-04",
+      "status": "PROPOSED",
+      "hypothesis": "A partial-feed (no `passes`) football throw-in total of 16 or less (both sides above 0) and a goal-kick total of 1-4 stay provider half-counts, not counts: in the payloads of matches from 2026-12-05 the expected number of genuine such totals is at most 5% of those observed, per key, so metrics.PARTIAL_FEED_MIN_TOTAL throwIns = 16 / goalKicks = 4 (a correctness rule, live 2026-12-04) refuses almost no real match. Measured 2026-12-04 on the cached partial payloads: throw-ins 871 totals of 2-16 in 10,587 pairs without a zero against 3.0 expected by the model below (7.8 bounded by the full feed's own tail); goal kicks 1,113 totals of 1-4 in 10,082 pairs without a 0-0 against 5.3 (3.9).",
+      "rule": "Per key (throwIns, goalKicks), every cached football /statistics payload (sofa_event_stats) of a finished match starting from data_window.from that carries the key's pair and no `passes`, minus the pairs ZERO_MEANS_UNTRACKED already refuses: O = matches with a total at or under the floor (throwIns 16, goalKicks 4); E = sum over those payloads of NB P(1 <= total <= floor) with mean = each team's mean of the key in its other matches (full feed, or partial with a total >= 20 throw-ins / >= 6 goal kicks; shrunk with 5 matches' weight to the global mean) summed over the two teams and dispersion fitted on the full-feed payloads of the same window. Ratio E / O per key, 95% match bootstrap (1000).",
+      "population": "Football matches from 2026-12-05 with a partial-feed throw-in or goal-kick pair in the cache.",
+      "data_window": {
+        "from": "2026-12-05",
+        "to": "2027-04-30"
+      },
+      "required_n": {
+        "refused_matches_per_key": 60,
+        "basis": "In the weeks of 11-08..11-22 the floors refused 18-34 throw-in and 15-25 goal-kick partial payloads a week (97-104 / 65-75 a week in late October); 60 a key take ~3-4 weeks at the low rate."
+      },
+      "evaluation": "Script not yet written (the 2026-12-04 measurement is data/stat_2026-12-04/partial_feed_rest/m1.py on data/stat_2026-12-04/fouls_feed/rows.npz, team-rate NB); to be written before the first look, reading only payloads of matches from 2026-12-05.",
+      "stop_criterion": "Judged once per key at 60 refused matches (or on what exists at 2027-04-30 if >= 20; below that WITHDRAWN): PASSED when the upper 95% bound of E / O is <= 5% (the floor stays); FAILED when the lower bound is above 20% (the floor refuses real counts: re-measured, any new floor is a new test with a new id); otherwise NOT_PASSED (the floor stays as a correctness rule, reported).",
+      "evidence": "src/bet/sofa/metrics.py (PARTIAL_FEED_MIN_TOTAL comment, throwIns / goalKicks, 2026-12-04); tests/sofa/test_partial_feed_rest.py; docs/sofa/evidence/partial_feed_rest_2026-12-04.json; data/stat_2026-12-04/partial_feed_rest/",
+      "caveat": "Not a hypothesis about the price or a leg: the rule changes no curve and no switch. Expected genuine counts depend on the dispersion model; the full feed's own tail is the conservative bound and is reported beside E. shotsOnGoal is not covered: no partial-feed floor separated it (a total of 1 is 80-87% placeholder)."
+    },
+    {
+      "id": "T-BB-NBA-SHAPE-FORWARD",
+      "registered_on": "2026-12-04",
+      "status": "REGISTERED",
+      "hypothesis": "Under epochs.BB_NBA_SHAPE (an NBA game's regulation centre split by the NBA's own quarter shares of the last 365 days, noise x 1.1 on top of the freshness factor; spread and other leagues unchanged) the basketball score model's p has a lower log loss on Superbet's settled NBA score-model lines than the same model without it. Measured on the walk-forward history 2026-12-04 (sports_models, synthetic lines at the model centre +- z SD): all NBA families -2.34e-3 [-3.16, -1.52] (1,567 games), test >= 2026-06-01 -2.27e-3 [-3.84, -0.41] (326); never measured on Superbet's lines.",
+      "rule": "Each settled NBA (uniqueTournament 132) score-model line side (runs/sofa/shadow/basketball/<d>/settled.json, graded WIN / LOSS, the allowed basketball markets, no player line) from data_window.from: p on and p off from score_model.build_model as of the day's 00:00Z with the day's own rules (bet.sofa.sport_confidence.settled_shadow_rows' reading, freshness on), nba_shape=True / False, the same seed. Paired log-loss difference on - off per side, mean over sides, game bootstrap 1,000. Secondary (reported, never judged alone): realised - confidence at confidence >= 0.70 of the SPORT_CONFIDENCE NBA legs carrying bb_nba_shape_rule, game bootstrap. The constants (score_model.BB_NBA_SHAPE_*) are never changed inside the window.",
+      "population": "Every settled NBA score-model line side of SHADOW's basketball days from data_window.from (both arms recomputed from the DB, so a day the switch entered mid-day counts whole for the primary); refunds, pushes and orientation-unclear events out.",
+      "data_window": {
+        "from": "2026-12-05",
+        "to": null
+      },
+      "required_n": {
+        "games": 300,
+        "basis": "The history's test window (326 NBA games) gave -2.27e-3 [-3.84, -0.41]; at 300 games on Superbet's lines (fewer, market-positioned lines a game) the half-width is about 1.6-2.5e-3, so the measured effect excludes zero with roughly even chance. About 7-12 NBA games a night: ~5-6 weeks."
+      },
+      "evaluation": "Not written yet (settled_shadow_rows-style replay of the NBA days with build_model(nba_shape=True / False), paired log loss on - off with a game bootstrap; by family apart; the secondary calibration from 08_confidence_sports.json legs with bb_nba_shape_rule joined to their grades).",
+      "stop_criterion": "Judged once at 300 NBA games (or on what exists at 2027-02-28 if >= 150; WITHDRAWN below): PASSED when the interval of the paired log-loss difference lies below 0; FAILED when it lies above 0 - then the switch goes to the operator to be turned off; otherwise NOT_PASSED (the switch stays as the history measured it, reported to the operator). Never a curve refit or a constant change from this test alone.",
+      "caveat": "REGISTERED 2026-12-04: BB_NBA_SHAPE_FROM_UTC set to 2026-12-04 16:30Z (operator 'włączyć już dzisiaj'); the mixed day 12-04 is outside data_window, which opens at 12-05. The noise factor 1.1 was chosen on dev (< 2026-06-01) from 8 values; the history's live -8 pp NBA over-claim is mostly selection against the market line, which this shape fix does not address. The sport refit does not replay the switch (fitted_from.unreplayed_switches).",
+      "evidence": [
+        {
+          "source": "docs/sofa/evidence/statystyka_2026-12-04/sports_models.md",
+          "line": 60,
+          "quote": "| **NBA: własne udziały kwart (365 d) + szum x1.1** (`bb_nbak`) | NBA wszystkie rodziny -2.34 [-3.16, -1.52] (1 567 meczów)"
+        },
+        {
+          "source": "src/bet/sofa/epochs.py",
+          "line": 4339,
+          "quote": "BB_NBA_SHAPE_FROM_UTC: datetime | None = None"
+        },
+        {
+          "source": "tests/sofa/test_bb_nba_shape.py",
+          "line": 1,
+          "quote": "\"\"\"epochs.BB_NBA_SHAPE (statistics-first run 2026-12-04, sports_models): an"
+        }
+      ]
     }
   ]
 }

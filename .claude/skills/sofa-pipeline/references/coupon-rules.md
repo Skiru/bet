@@ -255,6 +255,18 @@ and a miss recorded before a rule's switch never blocks that rule.
   without the term, operator 11-09; `staged_change.removed_keys`) and `config/sofa_football_sim_curves.next.2026-11-09.json`
   (`football_sim_curves.path_for`, dated staged files). PDF / HTML / dossier
   note "kontekst terminarza w modelu (t = ...)" - display only.
+- **Football sample window per family from 2026-12-04 15:00Z**
+  (`FOOTBALL_SAMPLE_WINDOW_FROM_UTC`, moved by the operator into the built day;
+  12-04 mixed, ledger "12-04 mieszany", then "od 12-05"; `football_sample_window_v1`;
+  `bet.sofa.sample_window`, `config/sofa_football_sample_window.json`): SHEET's
+  centre of corners_1h_for, corners_2h_for, cards_points_for, shots_for and
+  offsides_for reads its own recipe - window N, half-life, shrink K toward
+  SHEET's static prior, rating weight W - from the longer window SAMPLES stores
+  (`window_metrics`); every other family and CONFIDENCE's gates keep the newest
+  10. Rows carry `sample_window_rule`; `rebuild_plan` re-runs SAMPLES / SHEET
+  for open fixtures without it (step 1d). Not replayed by a refit
+  (`prepare_refit.py` warns). Measurement: model-state.md (a) "Statistics-first
+  day".
 - **Sample integrity** (`IDENTITY_GATE_PER_FAMILY`, from 10-21 10:50Z): a
   past match whose payload contradicts itself loses only the metrics that read
   the contradiction (`metrics.identity_gap_for_metric`: shots identity -> shot
@@ -720,6 +732,20 @@ measurement of Superbet's price and feed nothing else.
   it; `fit_player_model.py` reads `last` only). Player constants resolve per
   day (`player_model.params_path_for`, a staged
   `config/sofa_player_model.next.<YYYY-MM-DD>.json`); none staged.
+- NBA quarter shape from 2026-12-04 16:30Z by the sport day and the build
+  clock (`BB_NBA_SHAPE_FROM_UTC`, `bb_nba_shape_v1`; 12-04 mixed): the basketball
+  score model simulates an NBA game (competition 132) with the NBA's own quarter
+  shares (last 365 days) and the freshness noise x 1.1; other leagues and the
+  spread unchanged; NBA score-model legs carry `bb_nba_shape_rule`; read by
+  SPORT_CONFIDENCE in `run_pipeline.py` / `rebuild_day.py` only; the sport refit
+  does not replay it (warns). model-state.md (a).
+- NBA player form from 2026-12-04 14:45Z by the snapshot clock
+  (`NBA_PLAYER_FORM_FROM_UTC`, `nba_player_form_v1`; NBA only, uniqueTournament
+  132): pace weighted 0.5^(i/20) over the player's games, minutes half-life 3,
+  a family-mean multiplier after a team game < 36 h before
+  (`config/sofa_nba_player_form.json`); rows carry `nba_player_form_rule`;
+  `fit_player_model.py` does not replay it (warns). Prints nothing new (player
+  keys stay on their own lines' evidence). model-state.md (a).
 - CS2 from 2026-10-24 00:00Z: a pair whose team ids are not both rated reads
   the lineup gap through its own calibration (`CS2_LINEUP_ELO_UNRATED`, P7,
   `cs2_engine.fit_unrated`; rated pairs unchanged; such a leg carries

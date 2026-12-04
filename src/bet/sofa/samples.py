@@ -80,6 +80,7 @@ from bet.sofa.reserve_squads import (
     describe,
     reserve_event_ids,
 )
+from bet.sofa.sample_window import SampleWindow
 from bet.sofa.schedule import fixture_schedule
 from bet.sofa.settle import is_completed_event, surfaces_comparable
 from bet.sofa.shot_detail import METRICS as SHOT_DETAIL_METRICS
@@ -1511,21 +1512,14 @@ def _wide_side_results(
     PLAYER_WIDE_SAMPLE_N (squads only: no team metric is read from them),
     through the same listing walk and finish_history as the sample. A side
     with no older match keeps its sample."""
-    wide_config = replace(config, sample_n=PLAYER_WIDE_SAMPLE_N)
     out: dict[str, list[dict[str, Any]]] = {}
-    for label, entity in (("side_a", fixture.home_entity_id),
-                          ("side_b", fixture.away_entity_id)):
-        results = base[label]
-        seen = {r["event_id"] for r in results}
-        oldest = min((r["match_date_utc"] for r in results), default=None)
-        older = [
-            e for e in get_historical_events(
-                client, cache, entity, fixture.sport, fixture, wide_config)
-            if e.get("id") not in seen and (
-                oldest is None
-                or datetime.fromtimestamp(e["startTimestamp"], UTC) < oldest)
-        ]
-        out[label] = results + [
+    for (label, entity), older in zip(
+            (("side_a", fixture.home_entity_id),
+             ("side_b", fixture.away_entity_id)),
+            _older_events(client, cache, fixture, config, base,
+                          PLAYER_WIDE_SAMPLE_N),
+            strict=True):
+        out[label] = base[label] + [
             process_historical_event(
                 client, cache, e, entity, fixture.sport, set(), fixture,
                 True, want_shotmap, omitted_zero=omitted_zero,
@@ -1534,6 +1528,111 @@ def _wide_side_results(
             for e in older
         ]
     return out
+
+
+def _older_events(
+    client: SofascoreClient,
+    cache: SofaCache,
+    fixture: Fixture,
+    config: SofaConfig,
+    base: Mapping[str, list[dict[str, Any]]],
+    wide_n: int,
+) -> list[list[dict[str, Any]]]:
+    """Per side (side_a, side_b) the events of its newest ``wide_n`` that are
+    not in its sampled matches ``base[label]`` and older than the oldest of
+    them - through the same listing walk and finish_history as the sample
+    (get_historical_events with sample_n = wide_n), so every admission rule
+    of the sample holds for them."""
+    wide_config = replace(config, sample_n=wide_n)
+    out: list[list[dict[str, Any]]] = []
+    for label, entity in (("side_a", fixture.home_entity_id),
+                          ("side_b", fixture.away_entity_id)):
+        results = base[label]
+        seen = {r["event_id"] for r in results}
+        oldest = min((r["match_date_utc"] for r in results), default=None)
+        out.append([
+            e for e in get_historical_events(
+                client, cache, entity, fixture.sport, fixture, wide_config)
+            if e.get("id") not in seen and (
+                oldest is None
+                or datetime.fromtimestamp(e["startTimestamp"], UTC) < oldest)
+        ])
+    return out
+
+
+def window_metric_samples(
+    client: SofascoreClient,
+    cache: SofaCache,
+    fixture: Fixture,
+    config: SofaConfig,
+    window: SampleWindow,
+    collected: set[str],
+    base: Mapping[str, list[dict[str, Any]]],
+    per_family_identity: bool = False,
+) -> dict[str, MetricSample]:
+    """epochs.FOOTBALL_SAMPLE_WINDOW: each widened metric's observations
+    OLDER than the sample (``base``: the sides' sampled matches), up to the
+    longest window past ``config.sample_n`` (a family whose window is the
+    sample's own newest matches needs none), read by the sample's own code
+    (process_historical_event: the identity gate per family, the same
+    extraction) and bucketed by it (_metric_sample, one match once a side).
+    Their gaps are not the sample's and are not reported. Empty when no
+    collected metric is widened."""
+    metrics = window.sample_metrics(collected, config.sample_n)
+    if not metrics:
+        return {}
+    older = _older_events(client, cache, fixture, config, base,
+                          window.wide_n(config.sample_n))
+    sides = [
+        (label, [process_historical_event(
+            client, cache, e, entity, fixture.sport, metrics, fixture,
+            False, False, per_family_identity) for e in events])
+        for (label, entity), events in zip(
+            (("Side A", fixture.home_entity_id),
+             ("Side B", fixture.away_entity_id)), older, strict=True)
+    ]
+    return {m: _metric_sample(m, sides, None) for m in sorted(metrics)}
+
+
+def _metric_sample(
+    metric: str,
+    sides: list[tuple[str, list[dict[str, Any]]]],
+    gaps: list[GapEntry] | None,
+) -> MetricSample:
+    """One metric's sample from the two sides' processed matches
+    ((label, results) for side A, then side B): a gap is reported (when
+    ``gaps`` is given) and skipped, one historical event is one observation
+    per side (L13), and an h2h match enters the h2h bucket once."""
+    obs_a: list[Observation] = []
+    obs_b: list[Observation] = []
+    obs_h2h: list[Observation] = []
+    h2h_event_ids: set[int] = set()
+    for (side_label, results), bucket in zip(sides, (obs_a, obs_b), strict=True):
+        seen_in_side: set[int] = set()
+        for res in results:
+            val = res["collected"].get(metric)
+            if isinstance(val, GapReason):
+                if gaps is not None:
+                    detail = f"{side_label} event {res['event_id']} gap"
+                    note = (res.get("zero_notes") or {}).get(metric)
+                    if note:
+                        detail = f"{detail}: {note}"
+                    gaps.append(GapEntry(reason=val, metric=metric, detail=detail))
+                continue
+            if val is None:
+                continue
+            # L13: one historical event contributes one observation per side.
+            if val.sofascore_event_id in seen_in_side:
+                continue
+            seen_in_side.add(val.sofascore_event_id)
+            bucket.append(val)
+
+            # A head-to-head match appears in both histories; it must enter
+            # the h2h bucket once, not twice.
+            if res["is_h2h"] and val.sofascore_event_id not in h2h_event_ids:
+                h2h_event_ids.add(val.sofascore_event_id)
+                obs_h2h.append(val)
+    return MetricSample(metric=metric, side_a=obs_a, side_b=obs_b, h2h=obs_h2h)
 
 
 def coverage_player_samples(
@@ -1947,6 +2046,7 @@ def process_fixture_samples(
     player_omitted_zero: bool | None = None,
     player_slug_name: bool | None = None,
     player_any_team: bool | None = None,
+    sample_window: SampleWindow | None = None,
 ) -> FixtureSamples:
     """Sample one fixture. A provider failure blocks this fixture, not the day.
 
@@ -1960,6 +2060,10 @@ def process_fixture_samples(
     (epochs.PLAYER_OMITTED_ZERO_FROM_UTC / PLAYER_SLUG_NAME_FROM_UTC /
     PLAYER_HISTORY_ANY_TEAM_FROM_UTC) at the fixture's day and the build
     clock; football only.
+
+    ``sample_window`` (epochs.FOOTBALL_SAMPLE_WINDOW; None = off, the entry
+    as it was): a football fixture's widened families also get their older
+    matches (FixtureSamples.window_metrics, bet.sofa.sample_window).
     """
     try:
         result = _process_fixture_samples(
@@ -1973,6 +2077,7 @@ def process_fixture_samples(
             player_omitted_zero=player_omitted_zero,
             player_slug_name=player_slug_name,
             player_any_team=player_any_team,
+            sample_window=sample_window,
         )
     except CircuitOpenError as exc:
         result = _blocked(fixture, GapReason.CIRCUIT_OPEN, str(exc))
@@ -2013,6 +2118,7 @@ def _process_fixture_samples(
     player_omitted_zero: bool | None = None,
     player_slug_name: bool | None = None,
     player_any_team: bool | None = None,
+    sample_window: SampleWindow | None = None,
 ) -> FixtureSamples:
     # The offer artifact if the pre-sample OFFER covered this fixture, and only
     # otherwise a live call. This is the saving A4 always claimed (F19).
@@ -2200,44 +2306,38 @@ def _process_fixture_samples(
     gaps: list[GapEntry] = list(sample_gaps)
 
     for metric in sorted(metrics_to_collect):
-        obs_a: list[Observation] = []
-        obs_b: list[Observation] = []
-        obs_h2h: list[Observation] = []
-        h2h_event_ids: set[int] = set()
-
-        for results, bucket, side_label in (
-            (side_a_results, obs_a, "Side A"),
-            (side_b_results, obs_b, "Side B"),
+        sides: list[tuple[str, list[dict[str, Any]]]] = []
+        for results, side_label in (
+            (side_a_results, "Side A"),
+            (side_b_results, "Side B"),
         ):
             if metric in goal_metrics and goal_results[side_label] is not None:
                 results = goal_results[side_label] or []
-            seen_in_side: set[int] = set()
-            for res in results:
-                val = res["collected"].get(metric)
-                if isinstance(val, GapReason):
-                    detail = f"{side_label} event {res['event_id']} gap"
-                    note = (res.get("zero_notes") or {}).get(metric)
-                    if note:
-                        detail = f"{detail}: {note}"
-                    gaps.append(GapEntry(reason=val, metric=metric, detail=detail))
-                    continue
-                if val is None:
-                    continue
-                # L13: one historical event contributes one observation per side.
-                if val.sofascore_event_id in seen_in_side:
-                    continue
-                seen_in_side.add(val.sofascore_event_id)
-                bucket.append(val)
+            sides.append((side_label, results))
+        metric_samples[metric] = _metric_sample(metric, sides, gaps)
 
-                # A head-to-head match appears in both histories; it must enter
-                # the h2h bucket once, not twice.
-                if res["is_h2h"] and val.sofascore_event_id not in h2h_event_ids:
-                    h2h_event_ids.add(val.sofascore_event_id)
-                    obs_h2h.append(val)
-
-        metric_samples[metric] = MetricSample(
-            metric=metric, side_a=obs_a, side_b=obs_b, h2h=obs_h2h
-        )
+    # epochs.FOOTBALL_SAMPLE_WINDOW (bet.sofa.sample_window): the widened
+    # families' older matches beside the sample. A provider fault costs the
+    # window only (the fixture keeps its sample, unmarked: a rebuild asks
+    # again), never the fixture.
+    window_metrics: dict[str, MetricSample] | None = None
+    window_marker: str | None = None
+    if sample_window is not None and fixture.sport == "football":
+        try:
+            window_metrics = window_metric_samples(
+                client, cache, fixture, config, sample_window,
+                metrics_to_collect,
+                {"side_a": side_a_results, "side_b": side_b_results},
+                per_family_identity)
+        except (ProviderError, CircuitOpenError) as exc:
+            window_metrics = None
+            gaps.append(GapEntry(
+                reason=GapReason.PROVIDER_ERROR, metric="sample_window",
+                detail=f"the older matches of the sample window were not "
+                       f"read ({exc}); the fixture keeps its sample "
+                       "(epochs.FOOTBALL_SAMPLE_WINDOW)"))
+        else:
+            window_marker = epochs.FOOTBALL_SAMPLE_WINDOW
 
     player_samples: dict[str, PlayerSample] = {}
     if want_lineups and player_coverage:
@@ -2347,4 +2447,6 @@ def _process_fixture_samples(
         gaps=gaps,
         players=player_samples,
         schedule=schedule,
+        window_metrics=window_metrics or None,
+        sample_window=window_marker,
     )

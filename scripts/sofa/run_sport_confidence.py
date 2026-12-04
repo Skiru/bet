@@ -191,6 +191,9 @@ class DbForecaster:
     runs_dir: str | None = None
     _pregame: dict[tuple[str, str], dict[tuple[Any, ...], float]] = field(
         default_factory=dict)
+    # epochs.NBA_PLAYER_FORM: the marker of the pre-game row each p came from
+    _pregame_rules: dict[tuple[str, str], dict[tuple[Any, ...], str]] = field(
+        default_factory=dict)
     _shadow: dict[str, tuple[Any, scf.TeamGames]] = field(default_factory=dict)
     _sims: dict[tuple[str, str], list[shadow.GameResult] | None] = field(
         default_factory=dict)
@@ -272,6 +275,12 @@ class DbForecaster:
                 params = late_goal_in_mean_params(
                     params, sport,
                     epochs.hk_late_goal_in_mean(self._day, self.at))
+            # epochs.BB_NBA_SHAPE (statistics-first run 2026-12-04): an NBA
+            # game's own quarter shares and noise (passed only when on: off =
+            # the old call)
+            nba_shape: dict[str, Any] = (
+                {"nba_shape": True} if sport == "basketball"
+                and epochs.bb_nba_shape(self._day, self.at) else {})
             model = build_model(
                 [g.rating for g in history], sp, cut, params,
                 shared_league_link=epochs.link_shared_league(self.date),
@@ -280,7 +289,7 @@ class DbForecaster:
                 # the league rate restarts after an off-season gap
                 season_restart=epochs.league_season_restart(
                     sport, self.date, self.at),
-                **vb_extra)
+                **vb_extra, **nba_shape)
             self._shadow[sport] = (model, scf.TeamGames.build(
                 events.values(), sp, **parse_flags))
         return self._shadow[sport]
@@ -361,11 +370,45 @@ class DbForecaster:
             return None
         day = str(getattr(ev, "source_date", None) or self.date)
         if (sport, day) not in self._pregame:
+            rules: dict[tuple[Any, ...], str] = {}
             self._pregame[(sport, day)] = pregame_player_p(
-                self.runs_dir, sport, day, self.at)
+                self.runs_dir, sport, day, self.at, rules)
+            self._pregame_rules[(sport, day)] = rules
         return self._pregame[(sport, day)].get(
             (str(ev.superbet_event_id), int(line.market_id), str(line.subject),
              line.line, str(line.side)))
+
+    def player_form_rule(self, sport: str, ev: Any, line: Any) -> dict[str, str]:
+        """{nba_player_form_rule: the marker} for a player side whose p came
+        from a pre-game row priced under epochs.NBA_PLAYER_FORM; {} otherwise.
+        Read after probability()."""
+        if sport != "basketball":
+            return {}
+        if not shadow.is_player_line(sport, int(line.market_id)):  # type: ignore[arg-type]
+            return {}
+        day = str(getattr(ev, "source_date", None) or self.date)
+        rule = self._pregame_rules.get((sport, day), {}).get(
+            (str(ev.superbet_event_id), int(line.market_id), str(line.subject),
+             line.line, str(line.side)))
+        from bet.sofa.player_model import NBA_FORM_RULE_KEY
+
+        return {NBA_FORM_RULE_KEY: rule} if rule else {}
+
+    def nba_shape_rule(self, sport: str, fixture: Mapping[str, Any],
+                       line: Any) -> dict[str, str]:
+        """{epochs.BB_NBA_SHAPE_LEG_FIELD: the switch} for a basketball
+        score-model side of an NBA game priced under epochs.BB_NBA_SHAPE (the
+        model built with nba_shape), {} otherwise. Read after probability()."""
+        if (sport != "basketball"
+                or shadow.is_player_line("basketball", int(line.market_id))):
+            return {}
+        comp = fixture.get("competition_id")
+        if comp is None or sport not in self._shadow:
+            return {}
+        model, _ = self._shadow[sport]
+        if int(comp) not in getattr(model, "comp_noise", {}):
+            return {}
+        return {epochs.BB_NBA_SHAPE_LEG_FIELD: epochs.BB_NBA_SHAPE}
 
     def late_goal_rule(self, sport: str, line: Any) -> dict[str, str]:
         """{score_model.HK_LATE_GOAL_IN_MEAN_RULE: the switch} for a hockey
@@ -460,12 +503,15 @@ class DbForecaster:
                 # 120 days (epochs.BB_FRESHNESS_FROM_UTC); 1.0 elsewhere. The
                 # history replays (sport_confidence, freshness=...) pass it
                 # with a `recent` book that grows as the replay advances.
+                # epochs.BB_NBA_SHAPE: an NBA game's own factor on top
+                # (ScoreModel.game_noise; off: noise_mult or 1.0 as before)
                 fresh = epochs.bb_freshness_enabled(str(self.date), self.at)
                 self._sims[key] = model.simulate(
                     mu1, mu2, seed=int(fixture["sofascore_event_id"]),
-                    noise_mult=model.noise_mult(
-                        int(fixture["home_id"]), int(fixture["away_id"]), kick_ts)
-                    if fresh else 1.0,
+                    noise_mult=model.game_noise(
+                        None if comp is None else int(comp),
+                        int(fixture["home_id"]), int(fixture["away_id"]),
+                        kick_ts, fresh),
                     quarter_minutes=overtime_minutes(
                         None if comp is None else int(comp), sport,
                         epochs.bb_overtime(str(self.date), self.at)),
@@ -490,15 +536,20 @@ class DbForecaster:
                                    games, int(_utc(ev.kickoff_utc).timestamp()))
 
 
-def pregame_player_p(runs_dir: str, sport: str, day: str, at: datetime
+def pregame_player_p(runs_dir: str, sport: str, day: str, at: datetime,
+                     rules: dict[tuple[Any, ...], str] | None = None
                      ) -> dict[tuple[Any, ...], float]:
     """(superbet event, market id, subject, line, side) -> the newest
     model_p written at or before `at`, from runs/sofa/shadow/<sport>/<day>/
-    player_model.jsonl (bet.sofa.player_model.PLAYER_MODEL_FILE)."""
+    player_model.jsonl (bet.sofa.player_model.PLAYER_MODEL_FILE). `rules`,
+    when given, gets the same key -> that row's nba_player_form_rule
+    (epochs.NBA_PLAYER_FORM), for the rows that carry one."""
+    from bet.sofa import player_model as pm
     from bet.sofa.player_model import PLAYER_MODEL_FILE
 
     path = shadow.shadow_day_dir(runs_dir, sport, day) / PLAYER_MODEL_FILE  # type: ignore[arg-type]
     out: dict[tuple[Any, ...], tuple[str, float]] = {}
+    marks: dict[tuple[Any, ...], str | None] = {}
     if not path.exists():
         return {}
     for raw in path.read_text(encoding="utf-8").splitlines():
@@ -514,6 +565,9 @@ def pregame_player_p(runs_dir: str, sport: str, day: str, at: datetime
                str(r.get("subject") or ""), r.get("line"), str(r["side"]))
         if key not in out or stamp >= out[key][0]:
             out[key] = (stamp, float(p))
+            marks[key] = r.get(pm.NBA_FORM_RULE_KEY)
+    if rules is not None:
+        rules.update({k: str(v) for k, v in marks.items() if v})
     return {k: v[1] for k, v in out.items()}
 
 
@@ -790,6 +844,16 @@ def build_sport(sport: str, date: str, runs_dir: str,
             if late_rule is not None:
                 # review 2026-10-27 R3: hockey's late goal inside the mean
                 legs[-1].update(late_rule(sport, ln))
+            form_rule = getattr(forecaster, "player_form_rule", None)
+            if form_rule is not None:
+                # statistics-first run 2026-12-04: an NBA player side priced
+                # pre-game under epochs.NBA_PLAYER_FORM
+                legs[-1].update(form_rule(sport, ev, ln))
+            shape_rule = getattr(forecaster, "nba_shape_rule", None)
+            if shape_rule is not None:
+                # statistics-first run 2026-12-04: an NBA game's side priced
+                # with the NBA's own quarter shares and noise (BB_NBA_SHAPE)
+                legs[-1].update(shape_rule(sport, fixture, ln))
             unrated = getattr(forecaster, "unrated_rule", None)
             if unrated is not None and unrated(sport, ev, ln):
                 # audit 2026-10-23 P7: priced through the unrated pairs'

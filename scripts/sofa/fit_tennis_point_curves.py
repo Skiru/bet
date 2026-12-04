@@ -31,6 +31,13 @@ the top-level curves, a women's match (either side "F") also in
 by_class.tennis_women. A team-cup class gets no section (its legs read no
 curve: NO_CLASS_CURVE).
 
+--decider-by-round replays epochs.TENNIS_ITF_DECIDER (the decider book keyed
+by tournament and qualifying round; fitted_from.decider_rule); without it
+while the switch is on the fit warns and names it in
+fitted_from.unreplayed_switches, never refused. A --history-cache pickled
+before 2026-12-04 holds no qualifying flag (every match main draw): re-read
+the DB for a by-round fit.
+
 Read-only on the DB (or --history-cache, a pickle of load_point_history).
 Never the network. Writes --out (default the config file) and, with
 --rows-out, the fitted rows (jsonl.gz, OVER side) for audit.
@@ -61,6 +68,7 @@ for _p in (str(_REPO), str(_REPO / "src")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from bet.sofa import epochs  # noqa: E402
 from bet.sofa import tennis_point_curves as tpc  # noqa: E402
 from bet.sofa import tennis_point_sheet as tps  # noqa: E402
 from bet.sofa.atomic import write_atomic  # noqa: E402
@@ -233,6 +241,7 @@ def _day_rows(run_dir: Path,
 
 def backfill(history: Sequence[PointMatch], runs_dir: Path, days: Sequence[str],
              markets: frozenset[str] = tps.MARKETS,
+             decider_by_round: bool = False,
              ) -> tuple[dict[str, float], dict[str, int]]:
     """The point model's p of every in-scope tennis row of `days`, priced by
     SHEET's own path (run_sheet.load_point_pricer's pieces: the fixture from
@@ -267,11 +276,14 @@ def backfill(history: Sequence[PointMatch], runs_dir: Path, days: Sequence[str],
             m = tps.fixture_match(
                 fx.sofascore_event_id, fx.kickoff_utc, fx.home_entity_id,
                 fx.away_entity_id, fx.category_name, fx.ground_type,
-                fx.competition_id, fx.default_period_count, female_of)
+                fx.competition_id, fx.default_period_count, female_of,
+                round_name=fx.round_name, competition_name=fx.competition_name)
             if m is not None:
                 matches[m.event_id] = m
-    pricer = tps.PointPricer(tps.forecast_fixtures(history, list(matches.values())),
-                             markets=markets)
+    pricer = tps.PointPricer(
+        tps.forecast_fixtures(history, list(matches.values()),
+                              tps.point_model(decider_by_round)),
+        markets=markets)
     out: dict[str, float] = {}
     for day, rows in per_day.items():
         for r in rows:
@@ -316,6 +328,19 @@ def _commit() -> str | None:
         return None
 
 
+def unreplayed_switches(decider_by_round: bool,
+                        at: datetime | None = None) -> list[str]:
+    """epochs.TENNIS_ITF_DECIDER on now (or at `at`) and not replayed by
+    this fit (no --decider-by-round), as a warning line."""
+    at = at or datetime.now(UTC)
+    if decider_by_round or not epochs.tennis_itf_decider(
+            at.strftime("%Y-%m-%d"), at):
+        return []
+    return ["TENNIS_ITF_DECIDER is on and this fit does not replay it (no "
+            "--decider-by-round): the decider book reads the tournament's "
+            "three-setters, qualifying and main draw pooled"]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--db-path", default=str(_REPO / "data" / "sofa.db"))
@@ -338,7 +363,13 @@ def main() -> int:
     ap.add_argument("--backfill-from", default="2026-09-18")
     ap.add_argument("--backfill-to", default="2026-11-05")
     ap.add_argument("--runs-dir", default=str(_REPO / "runs" / "sofa"))
+    ap.add_argument("--decider-by-round", action="store_true",
+                    help="replay epochs.TENNIS_ITF_DECIDER (the decider book "
+                    "by tournament and qualifying round)")
     args = ap.parse_args()
+    unreplayed = unreplayed_switches(args.decider_by_round)
+    for line in unreplayed:
+        print(f"WARNING: {line}", file=sys.stderr)
 
     if args.history_cache and Path(args.history_cache).exists():
         with open(args.history_cache, "rb") as fh:
@@ -353,7 +384,7 @@ def main() -> int:
         out, counts = backfill(
             history, runs, days,
             TENNIS_HANDICAP_POINT_MODEL_MARKETS if args.handicap
-            else tps.MARKETS)
+            else tps.MARKETS, decider_by_round=args.decider_by_round)
         with gzip.open(args.backfill_out, "wt", encoding="utf-8") as fh:
             json.dump(out, fh)
         print(json.dumps({"stage": "TENNIS_POINT_BACKFILL", "verdict": "OK",
@@ -369,7 +400,8 @@ def main() -> int:
     extra = rng.sample(without, min(args.extra_games, len(without)))
     fitted = {m.event_id: (m, True) for m in with_serve}
     fitted.update({m.event_id: (m, False) for m in extra})
-    forecasts = walk_forward(history, set(fitted))
+    forecasts = walk_forward(history, set(fitted),
+                             tps.point_model(args.decider_by_round))
     jobs = [(m, forecasts[eid], serve) for eid, (m, serve) in sorted(fitted.items())
             if eid in forecasts]
     every, women = _counts(), _counts()
@@ -416,6 +448,9 @@ def main() -> int:
             "classes": {CLASS_TENNIS_WOMEN: "either side F"},
             "code_commit": _commit(),
             "fitted_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+            **({"decider_rule": epochs.TENNIS_ITF_DECIDER}
+               if args.decider_by_round else {}),
+            **({"unreplayed_switches": unreplayed} if unreplayed else {}),
         },
         **sections(every),
         "by_class": {CLASS_TENNIS_WOMEN: sections(women)},

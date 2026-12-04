@@ -643,6 +643,22 @@ Verdict rule (operator via coordinator, 11-06, after the frozen hold-outs ran): 
 |---|---|---|---|
 | `READ_REMOVALS_ANNOTATE_FROM_UTC` | 12-02 00:00 by the day and the build clock (`_audit_1023_on`) | a WATCH / NO_BET read removes a leg only when its reason rests on a real artifact defect (`veto.defect_sourced`: a `DEFEKT` tag with no rest / form / h2h / table / rating "defect" (`FALSE_DEFECT`) anywhere after it - the one rule `report_check.fact_sourced` also calls, so the merge and the coupon never disagree; 166 of 507 refusing reads tagged DEFEKT 10-13..11-30 pass, the rest rest on FOOTBALL_RATING / FOOTBALL_SCORE_MARKETS / a rating); a veto only as `SAMPLE_UNINFORMATIVE` or a defect. A judgement read (dated web fact, `RYNEK:`, `KRECZ:`) stays on the printed leg as `read_flag` (`WATCHED` / `READ_NO_BET`, the refusal it made before), and a CONTEXT / PRICE / OTHER veto becomes an analyst NO_BET read "WETO <class>: ..." riding on its legs (`veto.split_vetoes`) - a veto is no way around the switch. Applied in `run_confidence.py` (football / tennis), `coupon_sports.apply_reads` via `build_coupon.prepare_sports` (sports), `audit_variants` C3 (a flagged single must carry `read_flag`; counted in the notes). Shown on the PDF (`read_flag_label`) and the HTML tag ("WATCH · adnotacja"); graded with the coupon. A flagged leg is a printed leg: it may join a Bet Builder (the builder leg shows its reads through the PDF / HTML lookup). E2E 11-30 replay (one injected web-fact WATCH, one CONTEXT veto): on - 49 legs printed flagged, C3 clean with the note; off - the same 49 removed / vetoed, as before; 11-21 (23 verifier DEFEKT reads): on = off, 228 removed. Unchanged: `MODEL_ABOVE_OWN_SAMPLE`, the merge's sourcing rules, `/kupon` (a chat slip still drops a refused leg) and the 06 selector | retro 10-27..11-30 (`measure_read_value.py` legs split by the removal's basis): analyst judgement removals 85 legs, hit 0.882 vs 1/odds 0.809, ROI +9.2% [+0.7, +18.2]; analyst DEFEKT 20 legs +2.4% [-18.6, +29.7]; verifier DEFEKT 38 legs -11.0% [-22.8, +25.0]; kept read legs 11,409, -4.7%. Forward `T-READ-FLAG-FORWARD` (`measure_read_value.py` rows "kept, read_flag"); `tests/sofa/test_read_flag.py`; `docs/sofa/history/AUDYT_HARNESSU_2026-12-01.md` |
 
+### Statistics-first day (2026-12-04; operator 2026-12-04 "włączyć już dzisiaj" under the core rule "statistics first"; ledger groups "12-04 mieszany", then "od 12-05")
+
+Plan and progress: `docs/sofa/history/PLAN_STATYSTYKA_2026-12-04.md`; evidence
+`docs/sofa/evidence/statystyka_2026-12-04/`. Gate of the day: out of sample, match bootstrap 95% CI
+excluding zero on the statistic's own score (log score / log loss per row), calibration at >= 0.70
+through the installed curve not worse by more than 1 pp, no curve refit.
+
+| constant | from | what | evidence |
+|---|---|---|---|
+| `FOOTBALL_SAMPLE_WINDOW_FROM_UTC` (`football_sample_window_v1`) | 12-04 15:00Z by the day and the build clock (`_audit_1023_on`), moved by the operator into the built day - legs printed before stay locked | SHEET's centre of five families reads its own recipe from `config/sofa_football_sample_window.json` (`bet.sofa.sample_window`; window N / half-life / shrink K toward SHEET's static prior / rating weight W): corners_1h_for 10 / 8 / 25 / 0.8, corners_2h_for 30 / - / 60 / 0.6, cards_points_for 40 / 20 / 20 / 0.6, shots_for 10 / 3 / 40 / 0.9, offsides_for 6 / - / 60 / 0.8. SAMPLES stores the longer window (`window_metrics`); CONFIDENCE's gates still read the newest 10. Rows carry `sample_window_rule`; `rebuild_plan` re-runs SAMPLES / SHEET for open fixtures without it (`sample_window_stale`, step 1d); the file is in `sheet_config`. `centre_replay` and `prepare_refit.py` warn (curves not replayed with it) | `trends_football.md` section 9, clean window 10-17..12-03 (after the 10-16 baselines fit), log score per 1000 rows vs live: -31.5 [-51.0, -12.5], -15.2 [-27.4, -2.5], -18.9 [-26.2, -11.2], -5.0 [-9.6, -0.2], -14.6 [-20.4, -9.1]. Mostly K / W re-tuned under SHEET's prior; the window itself counts for cards_points_for -10.1 [-15.3, -4.3] and offsides_for -1.4 [-2.2, -0.6]. Brier on Superbet lines -17.8 / -7.0 / -3.9 / -4.7 / +0.6; calibration gap at >= 0.70 moves <= 0.13 pp. Dropped from the first list of 7 after re-scoring under SHEET's static prior (the first pass used the adaptive book's prior). Forward test `T-SAMPLE-WINDOW-FORWARD` |
+| `NBA_PLAYER_FORM_FROM_UTC` (`nba_player_form_v1`) | 12-04 14:45Z by the snapshot clock: the 12-05 game day's NBA rows written before it are off (mixed game day) | NBA player model only (uniqueTournament 132; hockey and other basketball leagues unchanged): pace weighted 0.5^(i/20) over the player's games, minutes half-life 3 games (was 5), the family mean multiplied when the player's team played < 36 h before (`nba_back_to_back`, factors in `config/sofa_nba_player_form.json`). Rows carry `nba_player_form_rule`; `fit_player_model.py` warns (`unreplayed_switches`) | `nba_players.md`: trained on NBA 2025-26, tested on 2026-27 (319 games): history log score -7.03e-3 [-8.69, -5.07], Superbet lines -3.02e-3 [-4.10, -1.94] (60,530 lines), every family <= 0; calibration at p >= 0.70 -0.178 -> -0.170. Prints nothing new (player keys read their own lines' Wilson bound, the highest 0.681) - no ledger group. Forward test `T-NBA-PLAYER-FORM-FORWARD` |
+| `TENNIS_ITF_DECIDER_FROM_UTC` (`tennis_decider_by_round_v1`) | 12-05 00:00Z by the day and the build clock (`_audit_1023_on`); not moved into 12-04 (on live keys only Monte Carlo noise) | The point model's decider book (`tennis_point_model.DeciderBook(by_round=True)`) is keyed (tournament, qualifying): qualifying = `roundInfo.name == "Qualifications"` or "qualif" in the tournament name (`is_qualifying`; a fixture's `round_name` / `competition_name` from 02_fixtures); a key with < 3 past three-setters reads the as-of (tier, gender, qualifying) pool's majority from 20, else a full set. Only on top of `TENNIS_POINT_MODEL`; rows carry `tennis_decider_rule`, `rebuild_plan` re-runs SHEET without it. No refit: the point curves were fitted without it (`fit_tennis_point_curves.py --decider-by-round` replays it; without the flag the fit warns, `fitted_from.unreplayed_switches`) | `tennis_itf.md`: walk-forward test 06-01..12-04, 35,117 completed bo3: games-total bias +0.32 -> +0.12 (ITF M +0.71 -> +0.17, K +0.65 -> +0.17), log score games total -0.0526 [-0.0571, -0.0485], a player's games -0.0978 [-0.1052, -0.0907]; CH / TOUR / UTR identical. Live keys (per-set games, set handicaps) move only by MC noise on ITF fixtures whose format flips; the value is the prerequisite for games totals from the point model (own curves = operator's go) |
+| `BB_NBA_SHAPE_FROM_UTC` (`bb_nba_shape_v1`) | 12-04 16:30Z by the sport day and the build clock (`_audit_1023_on`), moved by the operator into the built day - legs printed before stay locked (the 12-04 sport day's Mavericks - Spurs "Mecz: 2" leg, printed 08:08Z, whose confidence would fall 0.733 -> 0.691) | basketball score model: an NBA game (competition 132) reads the NBA's own quarter shares (last 365 days, home / away apart, >= 200 games) and simulates with the freshness factor x 1.1 (`score_model.BB_NBA_SHAPE_*`, `build_model(nba_shape=True)`, `ScoreModel.game_noise`); the spread and every other league unchanged. SPORT_CONFIDENCE stamps `bb_nba_shape_rule` on NBA score-model legs (not player lines); it runs in `run_pipeline.py` / `rebuild_day.py` only (the SHADOW loop has no SPORT_CONFIDENCE step). `fit_sport_confidence.py` warns (`unreplayed_switches`) | `sports_models.md` section 2, walk-forward 2025-11-01..2026-12-04 without prices: all NBA families log loss per line -2.34e-3 [-3.16, -1.52] (1,567 games); test >= 06-01 (factor chosen on dev from 8 values) -2.27e-3 [-3.84, -0.41] (326); Q4 total -11.9 [-16.5, -7.3]; no family worse beyond its CI; through the installed curve NBA `winner` at >= 0.70 realised - confidence -4.6 [-9.2, +0.1] -> +0.7 [-3.8, +5.2] pp (only lowers NBA confidence). Implementation matches the replay arm `bb_nbak` exactly on 326 NBA + 1,141 other games; E2E at 15:26Z: off arm = live legs, 2 NBA games, mean |dp| 0.008. Forward test `T-BB-NBA-SHAPE-FORWARD` |
+| partial-feed floors (correctness, no switch; commit 238eee92, `HISTORY_PARSER_VERSION` 2026-12-04.1) | at once | `metrics.PARTIAL_FEED_MIN_TOTAL`: on a payload without the full-feed marker a match total of fouls 1-5, throw-ins <= 16, goal kicks <= 4 (corners <= 1 as before) is a provider placeholder - not recorded in SAMPLES, the rating history, the cache replay and SETTLE (`zero_pair_not_recorded` clause c) | fouls 1-5 rose from <= 1.8% of partial payloads before 10-12 to 59-67% in 10-19..11-02 (21 competitions, ~27.5 -> 11.6 a match); negative binomial on both teams' other matches: 953 seen vs 0.8 genuine (fouls), 871 vs 3.0 (throw-ins), 1,113 vs 5.3 (goal kicks), precision >= 99%; shots on target no floor (best cut 80-87%). No settled row since 08-01 and no leg of 12-04 affected. `docs/sofa/evidence/fouls_partial_feed_2026-12-04.json`, `partial_feed_rest_2026-12-04.json` |
+| agents' forecast block (display) | reports of 12-05 (`report_check` PROGNOZA) | `bet.sofa.leg_forecast`: every read leg carries a code-computed block (expected count, the sample's distribution, the line's position) in `read_set` / `build_slip`; analysts quote it, never recompute; display only, never a gate (commit eeeab330) | core rule 12-04 |
+
 ### Measured sports - other live facts
 
 - Basketball A7 hybrid (2026-10-15 11:29:38Z, operator "WŁĄCZ JUŻ DZISIAJ",
@@ -1380,7 +1396,54 @@ football fouls 3.52 -> 0.41, most cards 2.71 -> 0.02, shots 2.29 -> 0.41, corner
 basketball steals 4.66 -> 1.20, quarter total 2.13 -> 0.37, total 1.23 -> 0.00, team total 0.94 -> 0.00;
 hockey, tennis, volleyball, CS2: raw p carries nothing beyond the price in any family. Most of these legs
 never reach 0.70 (only shots 2,398 and corners 20,642 rows), so a confidence fix touches the coupon only
-there. Nothing changed; `docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/README.md`.
+there. Correction (same day, `docs/sofa/evidence/statystyka_2026-12-04/conf_info.md`): the phase-0 join lost
+every sport row without a line (volleyball winner / set_winner among them) and skipped 10-31; re-joined
+and measured out of sample (days 11-10..12-03) only offsides (raw +4.77 [+1.26, +7.95], confidence +1.05)
+and NBA player fouls (raw +8.25, confidence keeps +7.55) are significant; volleyball winner raw +2.40
+[-2.54, +7.65]; at p >= 0.70 nothing - see "Statistics-first run 2026-12-04" below.
+Nothing changed; `docs/sofa/evidence/rynki_statystyczne_ligi_2026-12-04/README.md`.
+
+### Statistics-first run 2026-12-04: measured and declined (or not yet)
+
+Evidence `docs/sofa/evidence/statystyka_2026-12-04/`; gate as in (a) "Statistics-first day".
+
+- **Phase 0 corrected** (`conf_info.md` section 0): the phase-0 join of 12-04 lost every sport row
+  without a line (pandas None -> NaN; winner, set_winner, 1X2, DC, exact_sets) and skipped 10-31;
+  re-joined 465,014 sport rows (was 366,314; volleyball 39,985, was 15,037). Verdict unchanged:
+  the confidence loses the statistic's information at the history curve's `realised_lo95` step,
+  almost all of it in the pooled bucket 0.00-0.60, where no leg can print; in the print zone raw p
+  adds nothing over the price out of sample and the confidence is calibrated or conservative. No
+  candidate (per-family weight, bucket split, raw p blend) passed.
+- **Grading vs Superbet** (`grading.md`): corners, cards points, red cards, goals agree on
+  Superbet's own settled numbers (0.05-0.85% of rows change, no shift); fouls, offsides, tackles,
+  shots, SOT, saves, 1H corners agree indirectly (line vs Sofascore distribution within +-2 pp).
+  Throw-ins (and a little goal kicks) shift only in UEFA cups (-0.155 [-0.236, -0.074] vs leagues)
+  - unknown which side, needs the operator's real settlements. No defect proven.
+- **Football prior: running league rate vs SHEET's static baselines** (`trends_football.md` 8.2):
+  better only for fouls (clean window fouls_total -52.1 [-66.5, -36.6]), mostly the partial-feed
+  placeholder (fixed at once, (a)); monthly refit mixed. Re-measure after the feed fix before any
+  switch. Fouls variant B (slope 0.5 toward the prior): with SHEET's prior worse, fouls_total
+  +57.0 [+36.0, +78.1] (clean window +167.5).
+- **Window families not taken:** corners totals (full / 1H / 2H), cards_points_total, SOT,
+  offsides_total, corners_for (CI includes zero); shots_total worse (+33.4 [+10.2, +57.4]).
+- **Basketball** (`sports_models.md` section 2): BB_PACE (box scores) worse (other leagues winner
+  +17.7 [+13.4, +22.3], margin +24.6), BB_PACE_LEVEL worse; alpha 0.08 for all - NBA totals
+  +4.2 [+2.1, +6.3]; alpha 0.08 others / 0.06 NBA close (others winner -5.2, margin -4.9) but NBA
+  Q1 / Q4 margin worse - needs a per-competition alpha (pre-register); NBA own noise moments too
+  wide; NBA shares alone fail the test window. The candidate NBA shares + noise x1.1 is
+  `BB_NBA_SHAPE` ((a) / (b)).
+- **CS2** team K 48 with player K 24: map -0.37e-3 [-0.68, -0.05], match -0.70e-3 [-1.29, -0.08]
+  (5,723 series) but chosen from a 10-arm scan and the early window (06-01..10-27) includes zero -
+  pre-register, not today. `CS2_DECIDER_MAP_POSTERIOR` stays off (through the curve
+  `map_team_rounds` -10.5 -> -11.5 pp).
+- **Tennis** rating K x1.25: overall -8.2e-4 but TOUR men +15.0 [+8.7, +21.6] worse; ITF only
+  x1.25 -9.8e-4 with TOUR women +13.2 worse - declined; lead: K by the player's tier profile.
+  Aces (`TENNIS_ACES_OPPONENT`) re-measurable on 8,330 lines, not done.
+- **Hockey, volleyball:** nothing beat the live estimator (volleyball's 16 pp gap gone; `winner` /
+  `team_wins_set` curves' lo95 costs ~5 pp - a curve question, not the model).
+- **NBA players:** a per-family calibration term a + b logit p (mixed, threes +6.0, rebounds +2.2
+  worse) and a history curve for player keys (+5.4e-3 worse; legs >= 0.70 realise 0.608 at 0.756)
+  declined.
 
 ## (e) Open questions, not modelled yet, before the next refit
 
@@ -1535,7 +1598,9 @@ Groups are never pooled.
 | "od 11-08" | 11-08 | SAME_EVENT_DEDUP 00:00Z - one leg per (match, event), two market names of one outcome print once (audit 2026-11-07); TENNIS_POINT_POOL_SPLIT (line evidence fitted for 11-08 on: the tennis pool without the point model's rows) |
 | "11-09 mieszany" | 11-09 | SCHEDULE_TERM moved by the operator into the built day at 11:30Z (legs printed before stay locked; line evidence refitted after 11:30Z with the corrected p) |
 | "od 11-10" | 11-10 .. 11-21 | CARDS_CLOSENESS_OFF from 00:00Z (cards out of the closeness term); SCHEDULE_TERM from the day's start - football 1X2 / DNB / DC / score / first goal / simulator path markets (not the 4 floor keys) read the rating goals centres x exp(schedule term), their curves `.next.2026-11-09.json` + simulator `.next.2026-11-09.json` (exam 2026-11-09: football_result PASS) |
-| "od 12-02" | 12-02 .. | current; READ_REMOVALS_ANNOTATE 00:00Z - only a defect read / veto removes a leg, a judgement read stays printed as `read_flag`; every other rule as "od 11-22" |
+| "od 12-05" | 12-05 .. | current; FOOTBALL_SAMPLE_WINDOW from the day's start (five football families' centres from their own recipe); BB_NBA_SHAPE (NBA quarter shares + noise x1.1); NBA_PLAYER_FORM (snapshot clock 12-04 14:45Z, no NBA player leg prints); every other rule as "od 12-02" |
+| "12-04 mieszany" | 12-04 | FOOTBALL_SAMPLE_WINDOW moved by the operator into the built day at 15:00Z (legs printed before stay locked; open fixtures re-sampled and re-priced by the rebuild); BB_NBA_SHAPE at 16:30Z (NBA score-model legs of the sport day built after it) |
+| "od 12-02" | 12-02, 12-03 | READ_REMOVALS_ANNOTATE 00:00Z - only a defect read / veto removes a leg, a judgement read stays printed as `read_flag`; every other rule as "od 11-22" |
 | "od 11-22" | 11-22 .. 12-01 | VB_SET1_MATCH 00:00Z - volleyball "1.Set/Mecz" (230059) prints from the rally model with its own history curves (`config/sofa_vb_set1_match_curves.json`); every other rule as "od 11-10" |
 
 There is no group "od 10-17": PLAYER_SAMPLE_GATES 00:00Z falls in "10-17 mieszany".

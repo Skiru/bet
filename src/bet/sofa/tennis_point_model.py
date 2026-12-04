@@ -7,7 +7,9 @@ SHEET reads this module only under ``epochs.TENNIS_POINT_MODEL_FROM_UTC``
 (operator 2026-11-05), through bet.sofa.tennis_point_sheet, for the per-set
 games and serve-count rows (``epochs.TENNIS_POINT_MODEL_MARKETS``); a test
 holds that no other stage imports it. The model itself is unchanged from the
-frozen measurement.
+frozen measurement, except the decider book's key under
+``epochs.TENNIS_ITF_DECIDER`` (``DeciderBook.by_round``: qualifying apart from
+the main draw, docs/sofa/evidence/statystyka_2026-12-04/tennis_itf.md).
 
 What it is, in order:
 
@@ -38,7 +40,9 @@ What it is, in order:
      player having a good day serves AND returns better), then the match is
      played with tiebreaks at 6-6 and best of three (a 10-point match
      tiebreak as the decider where the tournament's own past three-setters
-     say so; counted as one game, the pipeline's convention). Games total,
+     say so - under epochs.TENNIS_ITF_DECIDER those of its own round,
+     qualifying or main draw, ``DeciderBook``; counted as one game, the
+     pipeline's convention). Games total,
      sets, per-set games, games won and each player's serve points per set
      all come off the same simulated matches, so the markets of one match
      can never contradict each other.
@@ -112,10 +116,24 @@ class PointMatch:
     match_tiebreak_decider: bool  # the third set was a 10-point match TB
     home: SideServe | None = None
     away: SideServe | None = None
+    # a qualifying-round match (is_qualifying); read only by the decider book
+    # under epochs.TENNIS_ITF_DECIDER
+    qualifying: bool = False
 
     @property
     def gender(self) -> str:
         return "F" if self.female else "M"
+
+
+def is_qualifying(round_name: object, tournament_name: object) -> bool:
+    """A qualifying-round match: Sofascore's ``roundInfo.name`` is
+    "Qualifications" or the tournament's name holds "qualif" (the rule
+    measured in docs/sofa/evidence/statystyka_2026-12-04/tennis_itf.md - an
+    ITF week's qualifying plays a 10-point match tiebreak as the decider,
+    its main draw a full third set)."""
+    if round_name == "Qualifications":
+        return True
+    return isinstance(tournament_name, str) and "qualif" in tournament_name.lower()
 
 
 def _frac(value: object) -> tuple[int, int] | None:
@@ -223,6 +241,7 @@ def point_match_from_event(event: Mapping[str, Any]) -> PointMatch | None:
     if not isinstance(tid, int):
         tid = tournament.get("id") if isinstance(tournament.get("id"), int) else None
     hs, as_ = event.get("homeScore") or {}, event.get("awayScore") or {}
+    round_info = event.get("roundInfo")
     return PointMatch(
         event_id=result.event_id, ts=result.ts, tier=result.tier,
         surface=result.surface, female=result.female, tournament=tid,
@@ -230,6 +249,9 @@ def point_match_from_event(event: Mapping[str, Any]) -> PointMatch | None:
         home_won=result.home_won, sets=result.sets, completed=result.completed,
         best_of=best_of(result),
         match_tiebreak_decider=3 in match_tiebreak_sets(hs, as_),
+        qualifying=is_qualifying(
+            round_info.get("name") if isinstance(round_info, Mapping) else None,
+            tournament.get("name")),
     )
 
 
@@ -284,7 +306,7 @@ def _with_serve(m: PointMatch, serve: tuple[SideServe, SideServe]) -> PointMatch
         away_id=m.away_id, home_won=m.home_won, sets=m.sets,
         completed=m.completed, best_of=m.best_of,
         match_tiebreak_decider=m.match_tiebreak_decider,
-        home=serve[0], away=serve[1],
+        home=serve[0], away=serve[1], qualifying=m.qualifying,
     )
 
 
@@ -466,20 +488,54 @@ def cell_of(m: PointMatch) -> tuple[str, str, str]:
     return (m.gender, m.tier, m.surface)
 
 
+# epochs.TENNIS_ITF_DECIDER (rule A0 of docs/sofa/evidence/statystyka_2026-12-04/
+# tennis_itf.md, data/stat_2026-12-04/tennis_itf/wf_fmt.py): a (tournament,
+# qualifying) key decides by its own majority from DECIDER_KEY_MIN past
+# three-setters; below that the as-of majority of its (tier, gender,
+# qualifying) pool from DECIDER_POOL_MIN; else a full third set.
+DECIDER_KEY_MIN = 3
+DECIDER_POOL_MIN = 20
+
+
 @dataclass
 class DeciderBook:
     """Per tournament, as of each match: is the deciding set a 10-point
     match tiebreak? (ITF / UTR formats; Superbet's markets assume the
-    format Sofascore then records.)"""
+    format Sofascore then records.)
+
+    ``by_round`` (epochs.TENNIS_ITF_DECIDER): an ITF week's unique
+    tournament holds its qualifying (98% match tiebreak) and its main draw
+    (~99% full third set), so the counts are kept per (tournament,
+    qualifying) with the (tier, gender, qualifying) pool as the fallback
+    (DECIDER_KEY_MIN / DECIDER_POOL_MIN). Off: the tournament's own counts,
+    exactly as before."""
 
     three_set: dict[int, int] = field(default_factory=dict)
     match_tb: dict[int, int] = field(default_factory=dict)
+    by_round: bool = False
+    key_three_set: dict[tuple[int | None, bool], int] = field(default_factory=dict)
+    key_match_tb: dict[tuple[int | None, bool], int] = field(default_factory=dict)
+    pool_three_set: dict[tuple[str, str, bool], int] = field(default_factory=dict)
+    pool_match_tb: dict[tuple[str, str, bool], int] = field(default_factory=dict)
 
-    def decider_is_tiebreak(self, tournament: int | None) -> bool:
-        if tournament is None:
+    def decider_is_tiebreak(self, m: PointMatch) -> bool:
+        if self.by_round:
+            return self._by_round(m)
+        if m.tournament is None:
             return False
-        n = self.three_set.get(tournament, 0)
-        return n >= 3 and self.match_tb.get(tournament, 0) * 2 > n
+        n = self.three_set.get(m.tournament, 0)
+        return n >= 3 and self.match_tb.get(m.tournament, 0) * 2 > n
+
+    def _by_round(self, m: PointMatch) -> bool:
+        key = (m.tournament, m.qualifying)
+        n = self.key_three_set.get(key, 0)
+        if n >= DECIDER_KEY_MIN:
+            return self.key_match_tb.get(key, 0) * 2 > n
+        pool = (m.tier, m.gender, m.qualifying)
+        n = self.pool_three_set.get(pool, 0)
+        if n >= DECIDER_POOL_MIN:
+            return self.pool_match_tb.get(pool, 0) * 2 > n
+        return False
 
     def update(self, m: PointMatch) -> None:
         if m.tournament is None or not m.completed or len(m.sets) != 3:
@@ -487,6 +543,15 @@ class DeciderBook:
         self.three_set[m.tournament] = self.three_set.get(m.tournament, 0) + 1
         if m.match_tiebreak_decider:
             self.match_tb[m.tournament] = self.match_tb.get(m.tournament, 0) + 1
+        if not self.by_round:
+            return
+        key = (m.tournament, m.qualifying)
+        pool = (m.tier, m.gender, m.qualifying)
+        self.key_three_set[key] = self.key_three_set.get(key, 0) + 1
+        self.pool_three_set[pool] = self.pool_three_set.get(pool, 0) + 1
+        if m.match_tiebreak_decider:
+            self.key_match_tb[key] = self.key_match_tb.get(key, 0) + 1
+            self.pool_match_tb[pool] = self.pool_match_tb.get(pool, 0) + 1
 
 
 @dataclass(frozen=True)
@@ -529,7 +594,7 @@ class PointModel:
                 df_rate=_sigmoid(d_mu),
                 serve_points_seen=self.serve.trials.get(server, 0.0)))
         return MatchForecast(sides[0], sides[1],
-                             self.deciders.decider_is_tiebreak(m.tournament))
+                             self.deciders.decider_is_tiebreak(m))
 
     score_weight: float = SCORE_WEIGHT
 

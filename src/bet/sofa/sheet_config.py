@@ -55,7 +55,8 @@ SHEET_OPTIONAL_FILES: tuple[str, ...] = (
     "sofa_shot_detail.json", "sofa_goals_stretch.json",
     "sofa_count_stretch.json", "sofa_player_stretch.json",
     "sofa_player_share.json", "sofa_closeness_stretch.json",
-    "sofa_referee_effect.json", "sofa_schedule_terms.json")
+    "sofa_referee_effect.json", "sofa_schedule_terms.json",
+    "sofa_football_sample_window.json")
 DIGEST_CHARS = 16
 TENNIS_RATING_FILE = "tennis_rating.json"
 

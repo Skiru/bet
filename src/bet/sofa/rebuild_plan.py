@@ -52,8 +52,10 @@ from bet.sofa import epochs, sheet_config, sport_day
 from bet.sofa import fixture_status as fs
 from bet.sofa import late_resolve as lr
 from bet.sofa import referees as referee_terms
+from bet.sofa import sample_window as swin
 from bet.sofa import sport_identity as si
 from bet.sofa import stakes_listings as stakes_ls
+from bet.sofa.config import SofaConfig
 from bet.sofa.football_score_markets import MARKETS as SCORE_MARKETS
 from bet.sofa.locked_print import starts_after
 from bet.sofa.tennis_sets import SET_SCORE_NOT
@@ -144,6 +146,8 @@ class DayState:
     sheet_football_sim: bool = True
     sheet_schedule_term: bool = True
     sheet_cards_closeness_off: bool = True
+    # epochs.TENNIS_ITF_DECIDER: every tennis row carries its marker
+    sheet_tennis_decider: bool = True
     # bet.sofa.sheet_config: the fingerprint the sheet's rows carry (None: a
     # sheet written before the stamp; "mixed": rows disagree) and the files'
     # as they stand
@@ -188,6 +192,12 @@ class DayState:
     # 03_samples.json entry lacks epochs.IDENTITY_GATE_MARKER and holds an
     # INTERNAL_INCONSISTENT gap (only those can gain observations)
     identity_unsampled: tuple[int, ...] = ()
+    # epochs.FOOTBALL_SAMPLE_WINDOW: open football fixtures whose sheet rows
+    # of a window family carry no sample_window_rule (window_reprice: SHEET
+    # --event-ids), and of them those whose 03_samples.json entry was not
+    # sampled under the window (window_resample: SAMPLES --event-ids first)
+    window_resample: tuple[int, ...] = ()
+    window_reprice: tuple[int, ...] = ()
     # epochs.STAKES_GROUPS_FROM_UTC: football fixtures of a national group
     # competition (stakes_groups.NATIONAL) not started yet - their teams'
     # listings are refreshed before the coupon (bet.sofa.stakes_listings)
@@ -337,6 +347,7 @@ AUDIT_MARKERS: tuple[tuple[str, str, str], ...] = (
     epochs.FOOTBALL_SIM_MARKER,
     epochs.SCHEDULE_TERM_MARKER,
     epochs.CARDS_CLOSENESS_OFF_MARKER,
+    epochs.TENNIS_ITF_DECIDER_MARKER,
 )
 
 
@@ -420,6 +431,11 @@ def audit_sheet_stale(state: DayState) -> list[str]:
          state.sheet_cards_closeness_off,
          "football cards centres are out of the closeness term "
          "(epochs.cards_closeness_off)"),
+        # SHEET reads it only on top of the point model
+        (epochs.tennis_point_model(d, now)
+         and epochs.tennis_itf_decider(d, now), state.sheet_tennis_decider,
+         "the tennis point model's deciding-set format is read per "
+         "tournament and qualifying round (epochs.tennis_itf_decider)"),
     )
     return [why for on, has, why in checks if on and not has]
 
@@ -509,6 +525,64 @@ def identity_unsampled(runs_dir: str, date: str,
     return tuple(sorted(out))
 
 
+def sample_window_stale(
+    runs_dir: str, date: str, now: datetime, sheet: list[dict[str, Any]],
+    window: swin.SampleWindow | None = None, sample_n: int | None = None,
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """epochs.FOOTBALL_SAMPLE_WINDOW switched on after the day was priced:
+    (re-sample, re-price) - the football fixtures not yet started with a
+    sheet row of a window family (``window``, default the installed config)
+    and no row carrying ``sample_window_rule`` are re-priced; of them, those
+    with such a row of a family whose window reaches past the sample
+    (``sample_n``, default SOFA_SAMPLE_N) and whose 03_samples.json entry
+    lacks the window's marker (FixtureSamples.sample_window) are sampled
+    again first. Nothing while the switch is off. A started fixture is never
+    touched: its legs are locked or gone."""
+    if not epochs.football_sample_window(date, now):
+        return (), ()
+    if window is None:
+        window = swin.load()
+    if sample_n is None:
+        sample_n = SofaConfig.from_env().sample_n
+    families = window.families
+    wide = window.wide_families(sample_n)
+    run = Path(runs_dir) / date
+    fixtures_path = run / "02_fixtures.json"
+    if not fixtures_path.exists() or not sheet:
+        return (), ()
+    fixtures = {f.get("sofascore_event_id"): f
+                for f in _load_json(fixtures_path) or []}
+    listed: set[int] = set()
+    needs_wide: set[int] = set()
+    marked: set[int] = set()
+    for r in sheet:
+        eid = r.get("sofascore_event_id")
+        if not isinstance(eid, int):
+            continue
+        if r.get("sample_window_rule"):
+            marked.add(eid)
+        elif r.get("market") in families:
+            listed.add(eid)
+            if r.get("market") in wide:
+                needs_wide.add(eid)
+    status = fs.load(run)
+    reprice = sorted(
+        eid for eid in listed - marked
+        if (fx := fixtures.get(eid)) is not None
+        and fx.get("sport") == "football"
+        and starts_after(fx, None, status.get(eid), now))
+    if not reprice:
+        return (), ()
+    samples_path = run / "03_samples.json"
+    sampled = {e.get("sofascore_event_id")
+               for e in (_load_json(samples_path) if samples_path.exists()
+                         else None) or []
+               if e.get("sample_window") == epochs.FOOTBALL_SAMPLE_WINDOW}
+    resample = [eid for eid in reprice
+                if eid in needs_wide and eid not in sampled]
+    return tuple(resample), tuple(reprice)
+
+
 def after_fixture_check(runs_dir: str, date: str, now: datetime,
                         db_path: str | Path | None,
                         run_id: str = "rebuild") -> list[Step]:
@@ -564,8 +638,10 @@ def observe(runs_dir: str, date: str, now: datetime,
     sheet_has_set_not = True
     markers = {m: True for m in AUDIT_MARKERS}
     sheet_config_sha: str | None = None
+    sheet_rows: list[dict[str, Any]] = []
     if sheet_path.exists():
         sheet = _load_json(sheet_path)
+        sheet_rows = sheet or []
         sheet_ep = epochs.sheet_epoch(sheet) if sheet else epochs.STATS_ONLY
         sheet_link_shared = epochs.sheet_link_shared(sheet or [])
         sheet_dispersion = epochs.sheet_count_dispersion(sheet or [])
@@ -607,6 +683,8 @@ def observe(runs_dir: str, date: str, now: datetime,
         fixtures, offers, fs.load(run), now)
     sports = ({s: observe_sport(runs_dir, s, date, now) for s in SPORTS}
               if epochs.sports_on_coupon(date, now) else {})
+    window_resample, window_reprice = sample_window_stale(
+        runs_dir, date, now, sheet_rows)
     c06 = run / "06_coupon.json"
     inputs = [p for p in (sheet_path, run / "vetoes.json", run / "reads.json")
               if p.exists()]
@@ -645,6 +723,7 @@ def observe(runs_dir: str, date: str, now: datetime,
         sheet_football_sim=markers[epochs.FOOTBALL_SIM_MARKER],
         sheet_schedule_term=markers[epochs.SCHEDULE_TERM_MARKER],
         sheet_cards_closeness_off=markers[epochs.CARDS_CLOSENESS_OFF_MARKER],
+        sheet_tennis_decider=markers[epochs.TENNIS_ITF_DECIDER_MARKER],
         sheet_config_sha=sheet_config_sha,
         config_sha=sheet_config.fingerprint(date=date, at=now),
         offer_has_tennis=offer_has_tennis,
@@ -662,6 +741,8 @@ def observe(runs_dir: str, date: str, now: datetime,
         coupon06_stale=coupon06_stale,
         referee_now_known=referee_now_known(runs_dir, date, now, db_path),
         identity_unsampled=identity_unsampled(runs_dir, date, now),
+        window_resample=window_resample,
+        window_reprice=window_reprice,
         stakes_national_open=(len(stakes_ls.open_national(fixtures, now))
                               if epochs.stakes_groups(date, now) else 0),
         **_late_work(runs_dir, date, now),
@@ -859,21 +940,40 @@ def build_plan(state: DayState, run_id: str = "rebuild",
     # re-priced (SHEET --event-ids below, unless the whole sheet re-runs)
     identity_ids = (state.identity_unsampled
                     if epochs.identity_gate_per_family(d, now) else ())
-    if identity_ids:
-        ids_arg = ",".join(str(i) for i in identity_ids)
+    # 1d. epochs.FOOTBALL_SAMPLE_WINDOW switched on after the day was
+    # priced: the open football fixtures whose window-family rows lack
+    # sample_window_rule are sampled again where their entry has no window
+    # (merged, every other entry kept) and re-priced (SHEET --event-ids
+    # below, unless the whole sheet re-runs)
+    window_on = epochs.football_sample_window(d, now)
+    window_resample = state.window_resample if window_on else ()
+    window_reprice = state.window_reprice if window_on else ()
+    resample_ids = tuple(sorted(set(identity_ids) | set(window_resample)))
+    if resample_ids:
+        ids_arg = ",".join(str(i) for i in resample_ids)
         if not bridge_planned:
             plan.steps.append(Step(
                 "BRIDGE", (PY, "scripts/sofa/ensure_bridge.py"),
                 "SAMPLES may ask Sofascore (uncached statistics / listings)",
                 soft=True))
             bridge_planned = True
+        why = []
+        if identity_ids:
+            why.append(
+                f"{len(identity_ids)} open football fixtures sampled under the "
+                "whole-match identity gate with an INTERNAL_INCONSISTENT gap "
+                "(epochs.identity_gate_per_family): each identity now blocks "
+                "only its own family")
+        if window_resample:
+            why.append(
+                f"{len(window_resample)} open football fixtures sampled "
+                "without the window (epochs.football_sample_window): their "
+                "sides' older matches are read")
         plan.steps.append(Step(
             "SAMPLES", (PY, "scripts/sofa/run_samples.py", "--date", d,
                         "--event-ids", ids_arg),
-            f"{len(identity_ids)} open football fixtures sampled under the "
-            "whole-match identity gate with an INTERNAL_INCONSISTENT gap "
-            "(epochs.identity_gate_per_family): each identity now blocks only "
-            "its own family", soft=True))
+            "; ".join(why), soft=True))
+    reprice_ids = tuple(sorted(set(identity_ids) | set(window_reprice)))
 
     # 2. SHEET only when CONFIDENCE would refuse it, or when the rating's
     # link rule of this build is not the one the sheet was rated under
@@ -968,13 +1068,20 @@ def build_plan(state: DayState, run_id: str = "rebuild",
     elif referee_stale:
         plan.steps.append(referee_sheet_step(
             d, state.referee_now_known, run_id, "on the DB"))
-    elif identity_ids:
+    elif reprice_ids:
+        why = []
+        if identity_ids:
+            why.append(f"{len(identity_ids)} football fixtures re-sampled "
+                       "under the per-family identity gate")
+        if window_reprice:
+            why.append(f"{len(window_reprice)} open football fixtures with "
+                       "window-family rows priced without the sample window "
+                       "(epochs.football_sample_window)")
         plan.steps.append(Step(
             "SHEET", (PY, "scripts/sofa/run_sheet.py", "--date", d,
-                      "--event-ids", ",".join(str(i) for i in identity_ids)),
-            f"{len(identity_ids)} football fixtures re-sampled under the "
-            "per-family identity gate: their rows re-priced (merged, every "
-            "other row kept)"))
+                      "--event-ids", ",".join(str(i) for i in reprice_ids)),
+            "; ".join(why) + ": their rows re-priced (merged, every other "
+            "row kept)"))
     else:
         plan.notes.append(f"SHEET kept: built under {state.sheet_epoch!r}")
     if (state.sheet_config_sha is not None and state.config_sha is not None
@@ -989,7 +1096,7 @@ def build_plan(state: DayState, run_id: str = "rebuild",
                "the operator says so; then run_pipeline.py --only SHEET by "
                "hand before the rebuild"))
     if not skip_audits and (sheet_rebuilt or state.coupon06_stale
-                            or bool(identity_ids)
+                            or bool(reprice_ids)
                             or "LATE_RESOLVE" in plan.names()):
         plan.steps.append(Step(
             "COUPON", _pipeline(d, "COUPON", run_id),
@@ -1060,6 +1167,8 @@ def state_summary(state: DayState) -> dict[str, Any]:
         "late_candidates": state.late_candidates,
         "late_pending": state.late_pending,
         "identity_unsampled": len(state.identity_unsampled),
+        "window_resample": len(state.window_resample),
+        "window_reprice": len(state.window_reprice),
         "sports": {
             k: {"events": s.events, "open": s.open_events,
                 "oldest_open_price": _z(s.oldest_open_price),

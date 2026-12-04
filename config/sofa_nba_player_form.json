@@ -1,0 +1,43 @@
+{
+ "_doc": "NBA player form (bet.sofa.player_model, epochs.NBA_PLAYER_FORM_FROM_UTC): read only under that switch, only for a basketball game of uniqueTournament `competition_id`. The per-second rate weighted by 0.5 ** (i / rate_half_life_games) over the player's sample (newest first, weights normalised to n, the prior unchanged); the minutes' weights 0.5 ** (i / minutes_half_life_games) instead of the installed hl_minutes; the expected count times back_to_back_factors[family] when the player's team's newest listed game started less than back_to_back_max_rest_days before this game. A family not listed here is priced without the form. The installed constants (config/sofa_player_model.json) are unchanged and read as before.",
+ "model": "nba_player_form_v1",
+ "competition_id": 132,
+ "rate_half_life_games": 20.0,
+ "minutes_half_life_games": 3.0,
+ "back_to_back_max_rest_days": 1.5,
+ "back_to_back_factors": {
+  "player_points": 1.059,
+  "player_assists": 1.0473,
+  "player_rebounds": 1.0513,
+  "player_threes": 1.0634,
+  "player_pts_reb_ast": 1.0555,
+  "player_reb_ast": 1.0498,
+  "player_pts_ast": 1.0568,
+  "player_pts_reb": 1.0569,
+  "player_blocks": 0.9666,
+  "player_steals": 1.0498,
+  "player_ft_made": 1.0541,
+  "player_ft_attempts": 1.0534,
+  "player_fg_made": 1.0593,
+  "player_fg_attempts": 1.0547,
+  "player_twos_made": 1.0575,
+  "player_twos_attempts": 1.0579,
+  "player_threes_attempts": 1.0504,
+  "player_fouls": 1.0052,
+  "player_turnovers": 1.0562
+ },
+ "fitted_from": {
+  "measured_on": "2026-12-04",
+  "run": "statistics-first run 2026-12-04, workstream nba_players",
+  "evidence": "docs/sofa/evidence/statystyka_2026-12-04/nba_players.md",
+  "scripts": "data/stat_2026-12-04/nba_players/replay2.py (rec2.npy / sb2.npy, variant 5 = rate hl 20 + minutes hl 3 + back-to-back), e2_full.py, d_checks.py (scratch, not in git)",
+  "base_constants": "config/sofa_player_model.json player_rate_v3, fitted_at_utc 2026-10-02T23:07:22+00:00 (the factors are relative to the rate hl 20 + minutes hl 3 model on these constants)",
+  "replay": "fit_player_model.History, team_from_side, no any_team (live basketball); reproduces the live model_p (mean |diff| 0.0017, corr 0.998)",
+  "dev": "NBA 2025-26, 1,248 games: half-lives from the grid fixed before the test (rate 10 / 20, minutes 3 / 5 / 10); back_to_back_factors = (sum actual / sum model) on back-to-back player-games over the same ratio on rested ones, per family (b2b_factors.json key 2|<family index>)",
+  "back_to_back": "the team's newest listed game before the cut started less than 1.5 days before (the replay's listing: kind last, friendlies out)",
+  "hold_out": "NBA 2026-27 history, 319 games with a box; 60,530 settled Superbet player lines in 318 games (runs/sofa/shadow/basketball/*/settled.json)",
+  "result": "Superbet-line log loss -3.02e-3 [-4.10, -1.94] (game bootstrap 1,000); history log score -7.03e-3 [-8.69, -5.07]; 19 of 19 families <= 0 on Superbet lines (12 with an interval excluding zero); calibration at p >= 0.70 on Superbet lines -0.178 -> -0.170",
+  "rejected": "an NBA calibration term a + b logit p (worse on threes / threes attempted / rebounds / fouls), a history curve for player keys, minutes half-life 10, a current-season-only sample"
+ },
+ "unfitted_constants": ["back_to_back_max_rest_days"]
+}

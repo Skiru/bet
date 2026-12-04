@@ -136,6 +136,12 @@ UNREPLAYED_AUDIT_SWITCHES: tuple[tuple[str, str, Callable[..., bool], str], ...]
     ("cs2", "CS2_LINEUP_ELO_UNRATED (P7)", epochs.cs2_lineup_elo_unrated,
      "the walk-forward rows read no lineup rating for unrated team ids "
      "(cs2_engine.fit_unrated)"),
+    # statistics-first run 2026-12-04 (sports_models): measured through the
+    # installed curve, which stays (it only lowers NBA confidence)
+    ("basketball", "BB_NBA_SHAPE", epochs.bb_nba_shape,
+     "the walk-forward and settled rows simulate an NBA game with the pooled "
+     "quarter shares and the freshness noise alone (score_model.build_model "
+     "nba_shape)"),
 )
 # VB_GOLDEN_SET (P13) is replayed from 2026-11-05: parse_history(golden_set=)
 # by the fit's day (fitted_from.vb_golden_set).

@@ -15,7 +15,9 @@ The fixture enters as a ``PointMatch`` built from 02_fixtures.json - tier from
 the category, surface from the ground type, the unique tournament
 (``competition_id``) and the players' gender as the history last saw them (a
 women's match when either side was) - the fields the model's cell, tournament
-term and decider book read. A fixture the model cannot price (best of five,
+term and decider book read; under ``epochs.TENNIS_ITF_DECIDER`` also its
+round (qualifying or main draw, from ``round_name`` / ``competition_name``),
+the decider book's key. A fixture the model cannot price (best of five,
 no player ids) gives None: SHEET then refuses the row (NOT_RATED), never
 falls back to the old estimator, because the curves of these keys describe
 this model only.
@@ -48,11 +50,13 @@ from bet.sofa.epochs import (
 )
 from bet.sofa.tennis_point_model import (
     NB_SHAPE,
+    DeciderBook,
     MarketSim,
     MatchForecast,
     PointMatch,
     PointModel,
     _serve_market,
+    is_qualifying,
     market_sim,
 )
 from bet.sofa.tennis_rating import surface_family, tier_group
@@ -85,9 +89,13 @@ def fixture_match(
     category_name: str | None, ground_type: str | None,
     competition_id: int | None, default_period_count: int | None,
     female_of: Mapping[int, bool],
+    round_name: str | None = None, competition_name: str | None = None,
 ) -> PointMatch | None:
     """The fixture as the model's forecast reads it; None = not priced
-    (best of five or unknown sides)."""
+    (best of five or unknown sides). ``round_name`` / ``competition_name``
+    (02_fixtures.json: Sofascore's roundInfo.name / tournament.name) mark a
+    qualifying match (tennis_point_model.is_qualifying), read only by the
+    decider book under epochs.TENNIS_ITF_DECIDER."""
     if home_id is None or away_id is None:
         return None
     if default_period_count != 3:
@@ -105,7 +113,14 @@ def fixture_match(
         tournament=competition_id if isinstance(competition_id, int) else None,
         home_id=int(home_id), away_id=int(away_id), home_won=False, sets=(),
         completed=False, best_of=None, match_tiebreak_decider=False,
+        qualifying=is_qualifying(round_name, competition_name),
     )
+
+
+def point_model(decider_by_round: bool = False) -> PointModel:
+    """A fresh model; ``decider_by_round`` = epochs.TENNIS_ITF_DECIDER (the
+    decider book keyed by tournament and qualifying round)."""
+    return PointModel(deciders=DeciderBook(by_round=decider_by_round))
 
 
 def forecast_fixtures(

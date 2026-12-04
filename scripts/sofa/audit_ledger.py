@@ -152,7 +152,8 @@ EPOCH_GROUPS = ("do 10-04", "10-05 rano", "stats_only", "od 10-09", "od 10-12",
                 "od 10-27", "od 10-28", "od 10-30", "10-30 mieszany", "od 10-31",
                 "od 11-02", "od 11-03", "11-05 mieszany", "od 11-06",
                 "11-06 mieszany", "od 11-07", "od 11-08",
-                "11-09 mieszany", "od 11-10", "od 11-22", "od 12-02")
+                "11-09 mieszany", "od 11-10", "od 11-22", "od 12-02",
+                "12-04 mieszany", "od 12-05")
 REFIT_EPOCH_FROM_DATE = "2026-10-09"
 PLAYER_EPOCH_FROM_DATE = "2026-10-12"
 REFIT_1013_MIXED_DATE = "2026-10-13"
@@ -336,10 +337,23 @@ NEW_MARKETS_EPOCH_FROM_DATE = "2026-11-22"
 # only a defect read / veto removes a leg, a judgement read stays on the
 # printed leg as `read_flag` - more legs print, a new epoch.
 READ_ANNOTATE_EPOCH_FROM_DATE = "2026-12-02"
+# The statistics-first run of 2026-12-04 (docs/sofa/history/
+# PLAN_STATYSTYKA_2026-12-04.md; operator "włączyć już dzisiaj"): the football
+# centre recipe for five team families (epochs.FOOTBALL_SAMPLE_WINDOW_FROM_UTC,
+# config/sofa_football_sample_window.json) and the NBA period shape
+# (epochs.BB_NBA_SHAPE_FROM_UTC) moved into the built day at an exact time -
+# legs printed before stay locked, so 12-04 is mixed, its own group; from
+# 12-05 a new epoch. (NBA player form, 12-04 14:45Z, prints no leg.)
+STATS_FIRST_1204_MIXED_DATE = "2026-12-04"
+STATS_FIRST_EPOCH_FROM_DATE = "2026-12-05"
 
 
 def epoch_group(row: dict[str, Any]) -> str:
     if row.get("epoch") == "stats_only":
+        if str(row.get("date", "")) >= STATS_FIRST_EPOCH_FROM_DATE:
+            return "od 12-05"
+        if str(row.get("date", "")) == STATS_FIRST_1204_MIXED_DATE:
+            return "12-04 mieszany"
         if str(row.get("date", "")) >= READ_ANNOTATE_EPOCH_FROM_DATE:
             return "od 12-02"
         if str(row.get("date", "")) >= NEW_MARKETS_EPOCH_FROM_DATE:

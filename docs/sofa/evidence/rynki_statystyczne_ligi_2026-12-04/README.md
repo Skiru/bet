@@ -329,6 +329,15 @@ ponad 3× szum w obu połowach okresu (10-31..11-16 i 11-17..12-03) i więcej ni
 4 koszykówki. Wpływ na główny kupon: strzały i rożne (pomiar odtworzeniem CONFIDENCE); reszta tylko
 przez osobny wybór.
 
+**Poprawka (2026-12-04, `docs/sofa/evidence/statystyka_2026-12-04/conf_info.md` §0-1).** Łączenie
+w `e0.py` gubiło w sportach wszystkie wiersze bez linii (w pandas `None` staje się NaN, a NaN ≠ None
+w kluczu słownika; dotyczy zwycięzcy, wygranego seta, 1X2, DC, dokładnych setów) i pomijało 10-31.
+Po poprawce połączonych wierszy sportów jest 465 014 zamiast 366 314 (siatkówka 39 985 zamiast 15 037).
+Poza próbą (dni 11-10..12-03) istotne są tylko dwie rodziny: spalone (surowe +4,77 [+1,26; +7,95],
+pewność +1,05) i faule zawodnika NBA (surowe +8,25, pewność zachowuje +7,55). Siatkówka zwycięzca:
+surowe +2,40 [−2,54; +7,65]. Przy p ≥ 0,70 żadna rodzina nie jest istotna. Wniosek bez zmian: pewność
+gubi informację w kubełku zbiorczym 0,00–0,60, gdzie nic się nie drukuje.
+
 ## Czego nie sprawdzono
 
 - Ruch ceny do zamknięcia dla typów reguły: zamknięcie jest zapisywane tylko dla nóg-kandydatów

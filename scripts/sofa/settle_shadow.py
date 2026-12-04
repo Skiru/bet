@@ -834,10 +834,13 @@ def _settle_time_model(
     db_path: str,
     box_ids: dict[str, int | None] | None,
 ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
+    from bet.sofa.comparability import competition_id
     from bet.sofa.player_model import (
         PLAYER_HISTORY_RULE,
         PLAYER_LISTS_RULE,
+        GameForm,
         PlayerProbability,
+        game_form,
         history_cutoff,
         load_appearances,
         model_fields,
@@ -866,6 +869,9 @@ def _settle_time_model(
         game_day, sport=sport.key)
     kinds = player_listing_kinds(game_day)
     both_sides = OPPONENT_KIND in kinds
+    # statistics-first run 2026-12-04: the NBA form, by the game's day and the
+    # clock now; the game's own competition decides the scope
+    form_on = sport.key == "basketball" and epochs.nba_player_form(game_day)
     extra: dict[str, Any] = {}
     if any_team:
         extra["any_team"] = True
@@ -887,9 +893,20 @@ def _settle_time_model(
                 team_from_side=from_side,
                 **extra,
             )
+            form: GameForm | None = None
+            if form_on:
+                form = game_form(
+                    conn,
+                    sport.key,
+                    teams,
+                    before,
+                    int(event["id"]),
+                    kinds,
+                    competition=competition_id(event),
+                )
         finally:
             conn.close()
-        scored = score_rows(rows, sport.key, apps, box_ids=box_ids)
+        scored = score_rows(rows, sport.key, apps, box_ids=box_ids, form=form)
     rule: dict[str, Any] = (
         {"player_team_rule": epochs.PLAYER_TEAM_RULE} if from_side else {})
     if any_team:

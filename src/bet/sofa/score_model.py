@@ -31,7 +31,7 @@ import math
 import random
 import sqlite3
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -105,6 +105,25 @@ ALPHA_BY_METRIC.update(SCORE_ALPHA)
 # sport reads a table; build_model(season_table=True) reads only these.
 SEASON_TABLE_W: dict[str, float] = {}
 SEASON_TABLE_SCALES: dict[str, TableScales] = {}
+
+# epochs.BB_NBA_SHAPE_FROM_UTC (statistics-first run 2026-12-04,
+# sports_models): an NBA game (uniqueTournament 132) splits its regulation
+# centre by the NBA's own quarter shares - the NBA games before the cut with
+# all four quarters, within BB_NBA_SHAPE_WINDOW_S of the newest of them,
+# home and away apart, read only when BB_NBA_SHAPE_MIN_GAMES such games
+# precede the cut - and simulates with BB_NBA_SHAPE_NOISE times the
+# freshness factor (ScoreModel.game_noise). The spread (period_sd, the bb_*
+# sds) stays the one fitted on the pooled shares; every other league is
+# untouched. fitted_from: walk-forward 2025-11-01..2026-12-04 (rebuild every
+# 30 days, 600 sims), arm `bb_nbak` of data/stat_2026-12-04/sports_models/
+# wf_dist.py (--nba-shares --nba-noise 1.1); the noise factor chosen on dev
+# < 2026-06-01 from {0.9 .. 1.3} (nba_k.txt); the window and the minimum are
+# the replay's, never scanned. Not an installed fitted file.
+# docs/sofa/evidence/statystyka_2026-12-04/sports_models.md section 2.
+BB_NBA_SHAPE_COMPETITION = 132
+BB_NBA_SHAPE_WINDOW_S = 365 * 86400
+BB_NBA_SHAPE_MIN_GAMES = 200
+BB_NBA_SHAPE_NOISE = 1.1
 
 
 # Audit 2026-10-13 B7 (epochs.BB_PACE_FROM_UTC): basketball's regulation
@@ -734,6 +753,13 @@ class ScoreModel:
     table: SeasonTable | None = None
     table_w: float = 0.0
     table_scales: TableScales | None = None
+    # epochs.BB_NBA_SHAPE_FROM_UTC: competition -> its own period shares
+    # (home, away), read by expected() instead of `shares`, and competition
+    # -> a noise factor on top of the freshness factor (game_noise). Empty
+    # (the default, the switch off): every competition as before.
+    comp_shares: dict[int, tuple[tuple[float, ...], tuple[float, ...]]] = \
+        field(default_factory=dict)
+    comp_noise: dict[int, float] = field(default_factory=dict)
 
     def note_game(self, r: FootballResult) -> None:
         """Record a learnt game's box score for the pace / shots freshness rule
@@ -875,6 +901,17 @@ class ScoreModel:
         le2, le9 = self.params.bb_fresh_mult
         return le2 if n <= 2 else (le9 if n <= 9 else 1.0)
 
+    def game_noise(self, competition: int | None, home: int, away: int,
+                   at_ts: int | None, freshness: bool) -> float:
+        """The noise factor `simulate` takes for one game: noise_mult when
+        `freshness` (epochs.bb_freshness_enabled), else 1.0, times the
+        competition's own factor (comp_noise, epochs.BB_NBA_SHAPE_FROM_UTC;
+        none: the factor unchanged)."""
+        base = self.noise_mult(home, away, at_ts) if freshness else 1.0
+        own = (None if competition is None
+               else self.comp_noise.get(competition))
+        return base if own is None else base * own
+
     def expected(
         self, competition: int, home: int, away: int, at_ts: int | None = None,
     ) -> tuple[list[float], list[float]] | None:
@@ -925,7 +962,7 @@ class ScoreModel:
                 competition, home, away, self.table_scales), self.table_w)
         if self.sport.regulation_periods is None:
             return [eh], [ea]
-        sh, sa = self.shares
+        sh, sa = self.comp_shares.get(competition, self.shares)
         return [eh * x for x in sh], [ea * x for x in sa]
 
     def simulate(
@@ -1340,7 +1377,8 @@ def build_model(history: Sequence[FootballResult], sport: ShadowSport,
                 set_scores: Mapping[int, tuple[Sequence[int], Sequence[int]]]
                 | None = None,
                 season_restart: bool = False,
-                season_table: bool = False) -> ScoreModel:
+                season_table: bool = False,
+                nba_shape: bool = False) -> ScoreModel:
     """The rating before the cut; the period shares and, for basketball, the
     quarter spread (one step ahead, before each game updates the book) from
     the last SPREAD_WINDOW_S before it. `shared_league_link` None = the
@@ -1363,7 +1401,11 @@ def build_model(history: Sequence[FootballResult], sport: ShadowSport,
     `season_table` (basketball, item 5 of the refit 2026-11-05): the centres
     move by the season table as of the cut (SEASON_TABLE_W / _SCALES, set
     before the spread is fitted, so the spread is the adjusted centre's);
-    the model's note_game keeps the table current between rebuilds."""
+    the model's note_game keeps the table current between rebuilds.
+    `nba_shape` (epochs.BB_NBA_SHAPE_FROM_UTC, basketball): an NBA game reads
+    the NBA's own period shares (nba_shares) and BB_NBA_SHAPE_NOISE on top
+    of the freshness factor (ScoreModel.game_noise), set after the spread is
+    fitted - the spread stays the pooled shares'. False: as before."""
     book = (RatingBook() if shared_league_link is None
             else RatingBook(shared_league_link=shared_league_link))
     book.season_restart = season_restart
@@ -1498,7 +1540,36 @@ def build_model(history: Sequence[FootballResult], sport: ShadowSport,
         for r in before:
             model.team_women[r.home_id] = r.women
             model.team_women[r.away_id] = r.women
+    if nba_shape and sport.key == "basketball" and k:
+        # after the spread is fitted: the spread stays the pooled shares'
+        own = nba_shares(before, k)
+        if own is not None:
+            model.comp_shares[BB_NBA_SHAPE_COMPETITION] = own
+        model.comp_noise[BB_NBA_SHAPE_COMPETITION] = BB_NBA_SHAPE_NOISE
     return model
+
+
+def nba_shares(before: Sequence[FootballResult], k: int
+               ) -> tuple[tuple[float, ...], tuple[float, ...]] | None:
+    """epochs.BB_NBA_SHAPE_FROM_UTC: the NBA's own period shares (home,
+    away) from the NBA games of `before` (the history before the cut, in its
+    order) with all `k` periods, within BB_NBA_SHAPE_WINDOW_S of the newest
+    of them; None below BB_NBA_SHAPE_MIN_GAMES such games (the pooled shares
+    then stay)."""
+    nba = [r for r in before if r.competition_id == BB_NBA_SHAPE_COMPETITION
+           and all(period_metric(i + 1) in r.values for i in range(k))]
+    if len(nba) < BB_NBA_SHAPE_MIN_GAMES:
+        return None
+    last = nba[-1].ts
+    th, ta = [0.0] * k, [0.0] * k
+    for r in nba:
+        if r.ts >= last - BB_NBA_SHAPE_WINDOW_S:
+            for i in range(k):
+                vh, va = r.values[period_metric(i + 1)]
+                th[i] += vh
+                ta[i] += va
+    sh, sa = sum(th) or 1.0, sum(ta) or 1.0
+    return tuple(x / sh for x in th), tuple(x / sa for x in ta)
 
 
 SPORT_KEYS = tuple(SPORTS)
