@@ -245,13 +245,19 @@ class FixtureDecider:
         observation's event id in the history; an observation the history
         does not split (absent, or its total disagreeing with the history's
         score) keeps its value."""
+        return self.recount_values([(o.sofascore_event_id, o.value) for o in obs])
+
+    def recount_values(self, pairs: Sequence[tuple[int, float]]) -> Recount:
+        """recount on ``(event id, value)`` pairs - the one rule, shared by
+        SHEET (recount) and the cache replay (calibrate_from_cache
+        --tennis-games-decider), whose samples are values."""
         values: list[float] = []
         recounted = unknown = 0
-        for o in obs:
-            split = self.splits.get(o.sofascore_event_id)
-            if split is None or split[2] != o.value:
+        for event_id, value in pairs:
+            split = self.splits.get(event_id)
+            if split is None or split[2] != value:
                 unknown += 1
-                values.append(o.value)
+                values.append(value)
                 continue
             base, decider, _ = split
             if decider:
@@ -326,3 +332,36 @@ def build(history: Iterable[TennisResult], cut_ts: int) -> GamesDecider:
         if r.ts < cut_ts:
             book.update(r)
     return GamesDecider(book, splits, female_of)
+
+
+class AsOfGamesDecider:
+    """``build(history, cut_ts)`` for every cut of a replay, one match at a
+    time (the cache replay, calibrate_from_cache --tennis-games-decider): the
+    book grows as the cut advances and the decider at a cut holds exactly the
+    matches ``build`` would count for it - the same order, the same counts.
+    The splits and each player's newest gender are read once off the whole
+    ``history``, as ``build`` reads them (a past match's score and a
+    player's gender are facts, not outcomes of the target). ``history`` is
+    tennis_rating.load_history's list (time order); the cuts asked for must
+    not decrease."""
+
+    def __init__(self, history: Sequence[TennisResult]) -> None:
+        self._history = history
+        self._next = 0
+        self._cut: int | None = None
+        # build() with a cut before every match: an empty book, every split
+        self.decider = build(history, cut_ts=_BEFORE_EVERY_MATCH)
+
+    def at(self, cut_ts: int) -> GamesDecider:
+        if self._cut is not None and cut_ts < self._cut:
+            raise ValueError(f"cut {cut_ts} is before the last cut {self._cut}")
+        self._cut = cut_ts
+        history, book = self._history, self.decider.book
+        while self._next < len(history) and history[self._next].ts < cut_ts:
+            book.update(history[self._next])
+            self._next += 1
+        return self.decider
+
+
+# A cut no match starts before (unix seconds are non-negative).
+_BEFORE_EVERY_MATCH = -(2 ** 62)

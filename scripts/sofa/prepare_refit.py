@@ -114,6 +114,8 @@ REPLAY_FLAG_KEYS: tuple[str, ...] = (
     "player_coverage", "awarded_excluded", "referee", "player_share",
     "tennis_score_winner", "sample_conflict_cut", "form_table",
     "form_table_per_family", "cards_closeness_off",
+    # statistics-first 2026-12-04 (REPLAY_FLAG_WARNED_SWITCHES)
+    "football_sample_window", "tennis_games_decider",
 )
 
 
@@ -591,6 +593,8 @@ def rebuild_cache_rows(
     form_table: bool = False,
     form_table_per_family: bool = False,
     cards_closeness_off: bool = False,
+    football_sample_window: bool = False,
+    tennis_games_decider: bool = False,
 ) -> dict[str, Any]:
     needs_rating = [name for name, on in (
         ("--rated-scope", rated_scope), ("--venue-prior", venue_prior),
@@ -617,6 +621,14 @@ def rebuild_cache_rows(
     if tennis_set_ratings and not tennis_rating:
         raise RefitError("--tennis-set-ratings rides on the tennis rating "
                          "(drop --no-tennis-rating)")
+    if tennis_games_decider and not tennis_rating:
+        raise RefitError("--tennis-games-decider reads the tennis rating's "
+                         "history (drop --no-tennis-rating)")
+    if football_sample_window and not (
+            paths.config_dir / "sofa_football_sample_window.json").exists():
+        raise RefitError(
+            f"{paths.config_dir / 'sofa_football_sample_window.json'} is "
+            "absent: --football-sample-window cannot be replayed")
     if game_state and not (paths.config_dir / "sofa_game_state.json").exists():
         raise RefitError(
             f"{paths.config_dir / 'sofa_game_state.json'} is absent: "
@@ -845,6 +857,12 @@ def rebuild_cache_rows(
         # epochs.CARDS_CLOSENESS_OFF (calibrate_from_cache
         # --cards-closeness-off: the cards markets out of the closeness term)
         "cards_closeness_off": cards_closeness_off,
+        # epochs.FOOTBALL_SAMPLE_WINDOW (calibrate_from_cache
+        # --football-sample-window: a listed family's centre from its window)
+        "football_sample_window": football_sample_window,
+        # epochs.TENNIS_GAMES_DECIDER_FORMAT (calibrate_from_cache
+        # --tennis-games-decider: the deciding set in the target's format)
+        "tennis_games_decider": tennis_games_decider,
     }
     for name, on in new_flags.items():
         if on:
@@ -2053,29 +2071,30 @@ UNREPLAYED_AUDIT_SWITCHES: tuple[tuple[str, Callable[..., bool], str], ...] = (
      "starts for other teams"),
     ("PLAYER_SLUG_NAME (P5)", epochs.player_slug_name,
      "the football player curves: no player is found by his slug"),
-    # statistics-first 2026-12-04 (tennis_games): calibrate_from_cache prices
-    # the tennis games rows on the old sample / tier prior / neighbours
-    ("TENNIS_GAMES_DECIDER_FORMAT", epochs.tennis_games_decider_format,
-     "the tennis games_total / games_won_for curves: every deciding set "
-     "counted as played (a match tiebreak = 1 game), SHEET recounts it by "
-     "the as-of match-tiebreak chance (bet.sofa.tennis_games_decider)"),
 )
 
-# Switches the cache replay (calibrate_from_cache) does not carry yet, but
-# whose variant has a replay flag reserved (bet.sofa.centre_replay carries
-# it): an install while one is on for the day after it, from a fit whose
+# Statistics-first switches (2026-12-04) the cache replay carries under its
+# own flag (calibrate_from_cache --football-sample-window /
+# --tennis-games-decider, since the key-limited refit of 2026-12-04): an
+# install while one is on for the day after it, from a fit whose
 # `fitted_from.replay_rules.flags` lacks the key, puts the named curves on
-# centres without it - warned like UNREPLAYED_AUDIT_SWITCHES, never refused
-# (the switch's measurement moved the >= 0.70 calibration through the
-# installed curve by <= 0.16 pp). (switch name, its is-on function, the
-# replay flag key, what the replay lacks)
+# centres without it - warned, never refused (each moves its own families'
+# curves only, and a key-limited refit may install some of them; the
+# switches' measurements moved the >= 0.70 calibration through the
+# installed curves by <= 0.16 pp). (switch name, its is-on function, the
+# replay flag key, what a replay without it lacks)
 REPLAY_FLAG_WARNED_SWITCHES: tuple[
     tuple[str, Callable[..., bool], str, str], ...] = (
     ("FOOTBALL_SAMPLE_WINDOW", epochs.football_sample_window,
      "football_sample_window",
      "the curves of config/sofa_football_sample_window.json's families: the "
-     "replay prices their newest-10 equal-weight sample, SHEET the "
+     "replay priced their newest-10 equal-weight sample, SHEET the "
      "half-life-weighted window"),
+    ("TENNIS_GAMES_DECIDER_FORMAT", epochs.tennis_games_decider_format,
+     "tennis_games_decider",
+     "the tennis games_total / games_won_for curves: every deciding set "
+     "counted as played (a match tiebreak = 1 game), SHEET recounts it by "
+     "the as-of match-tiebreak chance (bet.sofa.tennis_games_decider)"),
 )
 
 
@@ -2153,9 +2172,9 @@ def replay_switch_gaps(
         if _on_through_next_day(is_on, at) and not flags.get(key):
             warnings.append(
                 f"{name} is on and the replay lacks "
-                f"--{key.replace('_', '-')} (a reserved key of "
-                f"fitted_from.replay_rules.flags - bet.sofa.centre_replay "
-                f"carries it, no curve fitter does yet): {what}")
+                f"--{key.replace('_', '-')} (fitted_from.replay_rules.flags; "
+                f"calibrate_from_cache --{key.replace('_', '-')} carries "
+                f"it): {what}")
     if _on_through_next_day(epochs.awarded_excluded, at):
         for key, cfg, by in AWARDED_FITTED_CONFIGS:
             if not flags.get(key) or not (config_dir / cfg).exists():
@@ -2516,6 +2535,19 @@ def build_parser() -> argparse.ArgumentParser:
         "--cards-closeness-off). A refit after the switch is on must carry it",
     )
     r.add_argument(
+        "--football-sample-window", action="store_true",
+        help="epochs.FOOTBALL_SAMPLE_WINDOW (calibrate_from_cache "
+        "--football-sample-window; reads sofa_football_sample_window.json of "
+        "the refit's config dir). A refit after the switch is on should "
+        "carry it",
+    )
+    r.add_argument(
+        "--tennis-games-decider", action="store_true",
+        help="epochs.TENNIS_GAMES_DECIDER_FORMAT (calibrate_from_cache "
+        "--tennis-games-decider). A refit after the switch is on should "
+        "carry it",
+    )
+    r.add_argument(
         "--referee", action="store_true",
         help="with --football-rating: epochs.FOOTBALL_REFEREE "
         "(calibrate_from_cache --referee; needs sofa_referee_effect.json in "
@@ -2762,6 +2794,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     form_table=args.form_table,
                     form_table_per_family=args.form_table_per_family,
                     cards_closeness_off=args.cards_closeness_off,
+                    football_sample_window=args.football_sample_window,
+                    tennis_games_decider=args.tennis_games_decider,
                 )["exit"]
             )
         if args.command == "fit":

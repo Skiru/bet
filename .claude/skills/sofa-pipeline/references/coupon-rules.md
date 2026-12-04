@@ -818,9 +818,23 @@ measurement of Superbet's price and feed nothing else.
   `POSTPONED`, pending). SHADOW_SETTLE / CS2_SETTLE read the same deadline. An
   abandoned match (5.D.5) is not graded yet.
 - Football grading: decided on penalties without extra time = whole-match
-  statistics (`metrics.played_extra_time`); after extra time non-goal counts
-  stay `EVENT_NOT_FINISHED`; goals always `normaltime`; samples and ratings
-  still skip both (changing that changes what prints). A card shown to a player
+  statistics (`metrics.played_extra_time`); after extra time (operator
+  2026-12-04, a correctness fix: Superbet settles on the 90 minutes) a count
+  (corners, fouls, offsides, shots, shots on target, saves, throw-ins, goal
+  kicks, tackles; halves read their own period) is 1ST + 2ND - only where the
+  payload names ET1 / ET2 and 1ST + 2ND + ET equals ALL for that key
+  (`metrics.regulation_statistic`; otherwise `INTERNAL_INCONSISTENT`; ALL only,
+  ~85% of such payloads before 10-28, stays `EVENT_NOT_FINISHED`); card points,
+  red cards and penalties count regulation-time incidents only (`time` <= 90,
+  90+N included; a counted card with no time = `CARD_HALF_UNKNOWN`;
+  `metrics.regulation_cards_points`); xG stays `EVENT_NOT_FINISHED`; player
+  props are graded on the whole match as before (no per-period player
+  statistic); goals always `normaltime`. Backfill:
+  `regrade_settled.py --extra-time [--from --to]` (09-01..12-03: 2,078 rows,
+  171 printed legs 134 W / 37 L; `runs/sofa/regrade_20261204T181025Z.json`).
+  Samples and ratings still skip both (changing that changes what prints;
+  the cache replay reads ALL - 1.0% of matches since 06-01, not switched,
+  `docs/sofa/evidence/statystyka_2026-12-04/extra_time.md`). A card shown to a player
   on the bench does not count in SETTLE / regrade (`metrics.drop_bench_cards`;
   samples keep every card). A half whose `period1` contradicts the HT marker
   or the goal incidents' own first half (`metrics.goal_incidents_half_time`,

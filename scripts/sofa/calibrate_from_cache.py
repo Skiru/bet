@@ -64,14 +64,24 @@ targets;
 `--tennis-set-ratings` adds the per-set games and sets_total rows, priced
 off the tennis rating's neighbours (tennis_rating.SET_RATING_PRICED_MARKETS).
 
-Not carried yet: epochs.TENNIS_GAMES_DECIDER_FORMAT (statistics-first
-2026-12-04, bet.sofa.tennis_games_decider - SHEET recounts each deciding set
-of the tennis games_total sample, tier prior and neighbours, and the
-games_won_for neighbours, by the as-of chance of a match tiebreak). This
-replay prices those rows as played; while the switch is on it says so on
-stderr and prepare_refit warns (UNREPLAYED_AUDIT_SWITCHES). The next refit
-of those curves should learn the rule first (docs/sofa/evidence/
-statystyka_2026-12-04/tennis_games.md, implementation sketch).
+Statistics-first 2026-12-04, both opt-in (off = the rows as before, byte
+for byte): `--football-sample-window` (epochs.FOOTBALL_SAMPLE_WINDOW,
+bet.sofa.sample_window) prices the sample part of a listed family's centre
+from its window - each side's newest `n` values of the history before the
+match, half-life weighted (sample_window.pooled_mean, opponent-corrected as
+the ten are), shrunk with the Kish n_eff into the family's own K toward the
+replay's prior, blended with the rating at the family's own W - while the
+row's sample_* fields, its spread and the joints / player shares fed by it
+keep the ten (as SHEET keeps them); `--tennis-games-decider`
+(epochs.TENNIS_GAMES_DECIDER_FORMAT, bet.sofa.tennis_games_decider) counts
+each deciding set of a best-of-three tennis games_total sample in the
+target's format by the as-of chance of a match tiebreak (the book strictly
+before the match's UTC day, tennis_games_decider.AsOfGamesDecider), moves
+the replay's prior by the tier population's shift and reads the rating's
+games_total / games_won_for neighbours with the decider
+(MatchForecast.with_games_decider). `--markets` limits the rows written to
+the listed markets (a key-limited refit; every match still builds every
+history and book) - an upsert: delete those markets' replay rows first.
 
 Football player markets (F54, since 2026-10-03) are replayed beside the team
 markets, from the cached `/lineups` - see `build_player_rows`. Their rows
@@ -84,6 +94,7 @@ from __future__ import annotations
 import argparse
 import collections
 import dataclasses
+import functools
 import json
 import math
 import sqlite3
@@ -98,7 +109,9 @@ from typing import Any, NamedTuple
 from bet.sofa import epochs
 from bet.sofa import player_share as psh
 from bet.sofa import referees as referee_terms
+from bet.sofa import sample_window as swin
 from bet.sofa import tennis_aces_opponent as aces_opp
+from bet.sofa import tennis_games_decider as tgd
 from bet.sofa.atomic import write_atomic
 from bet.sofa.closeness_stretch import ClosenessStretchTable
 from bet.sofa.closeness_stretch import load_table as load_closeness_stretch_table
@@ -196,7 +209,7 @@ from bet.sofa.season_phase import load_table as load_season_phase_table
 from bet.sofa.settle import is_completed_event, settle, surfaces_comparable
 from bet.sofa.supremacy_stretch import stretch_supremacy as side_or_home_supremacy
 from bet.sofa.tennis_aces_opponent import ACES_MARKETS
-from bet.sofa.tennis_prior import load_tier_baselines, tier_prior
+from bet.sofa.tennis_prior import load_tier_baselines, tier_key, tier_prior
 from bet.sofa.tennis_rating import (
     RATING_PRICED_MARKETS,
     SET_RATING_PRICED_MARKETS,
@@ -460,6 +473,11 @@ class TennisContext:
     # metrics.infer_best_of (3 / 5 / None): what --tennis-sample-scope
     # matches a past match's format against, as SAMPLES does
     best_of: int | None = None
+    # roundInfo.name and tournament.name (02_fixtures round_name /
+    # competition_name): what --tennis-games-decider reads the qualifying
+    # round off (tennis_rating.is_qualifying), as SHEET does
+    round_name: str | None = None
+    competition_name: str | None = None
 
 
 def match_values(
@@ -734,6 +752,10 @@ def load_cache(
                             # best-of-five has a winner with 3 sets.
                             best_of_five=infer_best_of(event) == 5,
                             best_of=infer_best_of(event),
+                            round_name=_str_or_none(
+                                (event.get("roundInfo") or {}).get("name")),
+                            competition_name=_str_or_none(
+                                (event.get("tournament") or {}).get("name")),
                         )
                         if sport == "tennis" else None
                     ),
@@ -742,6 +764,10 @@ def load_cache(
 
     played.sort(key=lambda p: p.timestamp)
     return played
+
+
+def _str_or_none(value: object) -> str | None:
+    return value if isinstance(value, str) else None
 
 
 def without_halves(played: list[Played]) -> list[Played]:
@@ -928,6 +954,7 @@ class RatingReplay:
         names: tuple[str, ...],
         scoped: bool = False,
         tier_start: Mapping[str, float] | None = None,
+        games_decider: bool = False,
     ) -> None:
         # scoped / tier_start: epochs.TENNIS_SCOPED_TABLE (default off). The
         # rating is built in memory from the history on every run, never
@@ -935,10 +962,17 @@ class RatingReplay:
         self._rating = AsOfRating(history, coefficients, names, scoped, tier_start)
         self.forecasts = 0
         self.unrated = 0
+        # --tennis-games-decider (epochs.TENNIS_GAMES_DECIDER_FORMAT): the
+        # decider book over the same history, as SHEET builds it from the
+        # rating's history (run_sheet: tgd.build(tennis_history, the day))
+        self._decider = (tgd.AsOfGamesDecider(history) if games_decider
+                         else None)
+        self.deciders = 0
 
     @classmethod
     def from_db(cls, db_path: Path, scoped: bool = False,
-                score_winner: bool = False) -> RatingReplay | None:
+                score_winner: bool = False,
+                games_decider: bool = False) -> RatingReplay | None:
         """``score_winner`` (--tennis-score-winner, epochs.
         TENNIS_RATING_SCORE_WINNER, audit 2026-10-23 P14): the history as
         SHEET loads it from the switch - an Ended match with no winnerCode
@@ -953,7 +987,8 @@ class RatingReplay:
         return cls(
             history, coefficients, tuple(meta["features"]),
             scoped, start_for_rule(
-                meta["features"], meta.get("tier_start"), scoped))
+                meta["features"], meta.get("tier_start"), scoped),
+            games_decider=games_decider)
 
     def forecast(self, match: Played) -> MatchForecast | None:
         ctx = match.tennis
@@ -969,6 +1004,25 @@ class RatingReplay:
         else:
             self.forecasts += 1
         return found
+
+    def fixture_decider(self, match: Played) -> tgd.FixtureDecider | None:
+        """--tennis-games-decider: the match's deciding-set format chance as
+        SHEET reads it for the fixture (GamesDecider.for_fixture on the book
+        strictly before the match's UTC day; its unique tournament, the
+        qualifying round off roundInfo / the tournament's name, tier, the
+        players' gender); None with the flag off or for a best of five (run_sheet:
+        default_period_count in (None, 3))."""
+        ctx = match.tennis
+        if self._decider is None or ctx is None or ctx.best_of_five:
+            return None
+        day = match.timestamp - match.timestamp % 86400
+        self.deciders += 1
+        return self._decider.at(day).for_fixture(
+            home_id=match.home_id, away_id=match.away_id,
+            category_name=ctx.category_name,
+            competition_id=match.competition_id,
+            round_name=ctx.round_name,
+            competition_name=ctx.competition_name)
 
 
 def rating_reader(forecast: MatchForecast, side: str) -> RatingP:
@@ -1183,6 +1237,86 @@ SHARE_TEAM_CENTRES: dict[int, dict[tuple[str, bool], float]] | None = None
 # (admitted_football_event). The team replay builds its histories from
 # Played and applies no one-squad rule, so there is nothing to cut there.
 SAMPLE_CONFLICT_CUT = False
+# --football-sample-window (epochs.FOOTBALL_SAMPLE_WINDOW, bet.sofa.
+# sample_window): the families whose centre's sample part is their window
+# (None = off: every centre from the newest ten, as before).
+SAMPLE_WINDOW: swin.SampleWindow | None = None
+# --markets (a key-limited refit): only rows of these markets are written
+# (None = every market). Every match still enters every history and book.
+EMIT_MARKETS: frozenset[str] | None = None
+
+# A row's window: the family's recipe and what its window held.
+RowWindow = tuple[swin.WindowCell, swin.WindowMean]
+
+
+def window_cell(match: Played, market: str) -> swin.WindowCell | None:
+    """--football-sample-window: the family's recipe for a football team
+    row of a listed market (run_sheet: never a player metric); None
+    otherwise or with the flag off."""
+    if (SAMPLE_WINDOW is None or match.sport != "football"
+            or is_player_metric(market)):
+        return None
+    return SAMPLE_WINDOW.cell(market)
+
+
+def _newest_pairs(past: Sequence[Past], values: Sequence[float]
+                  ) -> list[tuple[int, float]]:
+    """(event id, value) of a side's window, newest first (the history is
+    oldest first) - sample_window.pooled_mean_of's input."""
+    return [(p.event_id, v) for p, v in zip(reversed(past), reversed(values),
+                                             strict=True)]
+
+
+def side_window(
+    cell: swin.WindowCell, history: Sequence[Past], market: str, team: int,
+    today_opponent: int, opponent: ReplayOpponentCorrection | None,
+) -> RowWindow | None:
+    """A ``*_for`` row's window (run_sheet.window_sample_mean for a side):
+    the side's newest ``cell.n`` matches of the history before the match -
+    SAMPLES' sample grown by the older matches, merge_side's newest ``n`` -
+    corrected as the ten are (ReplayOpponentCorrection.side), then
+    sample_window.pooled_mean_of. None when the window holds nothing."""
+    past = history[-cell.n:]
+    values = ([p.own for p in past] if opponent is None
+              else opponent.side(past, market, team, today_opponent))
+    wm = swin.pooled_mean_of([_newest_pairs(past, values)], cell)
+    return None if wm is None else (cell, wm)
+
+
+def total_window(
+    cell: swin.WindowCell, home_history: Sequence[Past],
+    away_history: Sequence[Past], market: str, home: int, away: int,
+    opponent: ReplayOpponentCorrection | None,
+) -> RowWindow | None:
+    """A ``*_total`` row's window (run_sheet.window_sample_mean for a
+    total): both sides' newest ``cell.n`` match totals, a shared match once
+    at the home side's rank, corrected per side as correct_total corrects
+    them (ReplayOpponentCorrection.total_sides)."""
+    home_past, away_past = home_history[-cell.n:], away_history[-cell.n:]
+    if opponent is None:
+        home_values = [p.total for p in home_past]
+        away_values = [p.total for p in away_past]
+    else:
+        home_values, away_values = opponent.total_sides(
+            home_past, away_past, market, home, away)
+    wm = swin.pooled_mean_of([_newest_pairs(home_past, home_values),
+                              _newest_pairs(away_past, away_values)], cell)
+    return None if wm is None else (cell, wm)
+
+
+def pooled_total_pairs(
+    home_recent: list[Past], away_recent: list[Past]
+) -> list[tuple[int, float]]:
+    """pooled_total_sample with each value's event id (same pool, same
+    order): what --tennis-games-decider recounts."""
+    seen: set[int] = set()
+    out: list[tuple[int, float]] = []
+    for past in (*home_recent, *away_recent):
+        if past.event_id in seen:
+            continue
+        seen.add(past.event_id)
+        out.append((past.event_id, past.total))
+    return out
 
 
 def day_start(ts: int) -> int:
@@ -1301,6 +1435,7 @@ def live_centre(
     rules: CentreRules | None = None,
     phase: str | None = None,
     referee_reads: Mapping[str, RefereeRead] | None = None,
+    rating_w: float | None = None,
 ) -> float:
     """THE hook: the centre SHEET prices a football marginal row with, from
     the replay's shrunk sample centre - every live centre term is applied
@@ -1325,8 +1460,9 @@ def live_centre(
       4. --season-phase: x exp(c[market][phase]), the phase as of the
          match's kickoff (``phase``).
 
-    The blend's W is the market's fitted one under --rating-weight
-    (rating_weight.blend), else W_FOOTBALL_RATING.
+    The blend's W is ``rating_w`` when given (--football-sample-window: the
+    family's own W, run_sheet.sample_centre), else the market's fitted one
+    under --rating-weight (rating_weight.blend), else W_FOOTBALL_RATING.
 
     ``side`` is "side_a" (home) / "side_b" (away) / None for a total. No
     forecast (rating off, another sport, no competition) or a player market:
@@ -1338,7 +1474,9 @@ def live_centre(
     centre = sample_centre
     rated = forecast.centre(market, side)
     if rated is not None:
-        centre = (rating_blend(rated[0], centre, market, rules.rating_weights)
+        centre = (rating_w * rated[0] + (1 - rating_w) * centre
+                  if rating_w is not None else
+                  rating_blend(rated[0], centre, market, rules.rating_weights)
                   if rules.rating_weights is not None else
                   W_FOOTBALL_RATING * rated[0] + (1 - W_FOOTBALL_RATING) * centre)
     if (rules.venue_prior and rated is None and side is not None
@@ -1444,6 +1582,29 @@ class ReplayOpponentCorrection:
                 out.append(p.total if f is None
                            else p.own * f[0] + (p.total - p.own) * f[1])
         return out
+
+    def total_sides(
+        self, home_recent: Sequence[Past], away_recent: Sequence[Past],
+        market: str, home: int, away: int,
+    ) -> tuple[list[float], list[float]]:
+        """A ``*_total`` window's two sides corrected as correct_total
+        corrects them (``total``'s arithmetic, per side and not pooled: a
+        shared match is pooled once later, by sample_window.pooled_mean_of,
+        at the home side's rank) - --football-sample-window."""
+        metric = corrected_metric(market)
+        sides: list[list[float]] = []
+        for recent, team, other in ((home_recent, home, away),
+                                    (away_recent, away, home)):
+            values: list[float] = []
+            for p in recent:
+                f = (None if metric is None or p.opponent is None else
+                     self.corrector.factors(team, p.opponent, other, metric,
+                                            p.competition_id,
+                                            self.today_competition))
+                values.append(p.total if f is None
+                              else p.own * f[0] + (p.total - p.own) * f[1])
+            sides.append(values)
+        return sides[0], sides[1]
 
 
 # Football joints (both_over_ / most_ / handicap_) of the bases measured out of
@@ -1629,6 +1790,16 @@ def iter_rows(
             )
 
 
+def emitted(rows: Iterable[SettledRow]) -> Iterator[SettledRow]:
+    """``rows`` of the markets --markets lists (every row without it)."""
+    if EMIT_MARKETS is None:
+        yield from rows
+        return
+    for row in rows:
+        if row.market in EMIT_MARKETS:
+            yield row
+
+
 def _match_rows(
     match: Played,
     history: dict[tuple[int, str], list[Past]],
@@ -1653,6 +1824,15 @@ def _match_rows(
             and any(b in match.values for b in SET_BASE_MARKETS)))
         else None
     )
+    # --tennis-games-decider (epochs.TENNIS_GAMES_DECIDER_FORMAT): the
+    # fixture's deciding-set format chance, for its games_total sample /
+    # prior and the rating's games neighbours (run_sheet: forecast.
+    # with_games_decider when both exist)
+    decider = (rating.fixture_decider(match)
+               if rating is not None and match.sport == "tennis"
+               and "games" in match.values else None)
+    if forecast is not None and decider is not None:
+        forecast = forecast.with_games_decider(decider.q, decider.full_weights)
     football_fc = (
         football.forecast(match)
         if football is not None and match.sport == "football" else None
@@ -1678,7 +1858,23 @@ def _match_rows(
     def settle_rows(
         market: str, subject: str, actual: float, sample: list[float],
         rating_p: RatingP | None, side: str | None, recent: Sequence[Past],
+        window_of: Callable[[], RowWindow | None] | None = None,
+        recount_pairs: list[tuple[int, float]] | None = None,
     ) -> list[SettledRow]:
+        # --markets: a key-limited refit writes the listed markets only
+        if EMIT_MARKETS is not None and market not in EMIT_MARKETS:
+            return []
+        # --football-sample-window: a listed family's window (None: the ten)
+        window = window_of() if window_of is not None else None
+        # --tennis-games-decider: a games_total sample with each decider
+        # counted in this match's format (the centre's mean and spread read
+        # it; the row's sample_* fields stay as played)
+        row_decider = (decider if decider is not None
+                       and recount_pairs is not None
+                       and market in tgd.SAMPLE_MARKETS else None)
+        recounted = (row_decider.recount_values(recount_pairs).values
+                     if row_decider is not None and recount_pairs is not None
+                     else None)
         # --tennis-aces-opponent: the aces centre x today's returner's factor
         # (bet.sofa.tennis_aces_opponent), as run_sheet applies it
         aces_mult = (
@@ -1693,26 +1889,49 @@ def _match_rows(
         # Without a football forecast: _settle_sample, the call before A6
         # argument for argument (a measurement swaps a collector in for it).
         if football_fc is None:
-            return _settle_sample(match, market, subject, actual, sample,
-                                  baselines, engine_constants, rating_p)
+            if window is None and row_decider is None:
+                return _settle_sample(match, market, subject, actual, sample,
+                                      baselines, engine_constants, rating_p)
+            return _settle_centred(
+                match, market, subject, actual, sample, baselines,
+                engine_constants, rating_p, window=window,
+                recounted=recounted, decider=row_decider)
         venues = tuple(p.venue for p in recent)
+        if window is not None and SHARE_TEAM_CENTRES is not None:
+            # the players' share reads the side's team centre on the newest
+            # ten (run_sheet's feed_centre: the window is measured on the
+            # team's own count only)
+            cents = SHARE_TEAM_CENTRES.setdefault(match.event_id, {})
+            if side is not None and market in psh.TEAM_METRIC_KEYS:
+                cents[(market, side == "side_a")] = live_centre(
+                    match, market, side,
+                    shrunk_centre(match, market, sample, baselines,
+                                  engine_constants),
+                    football_fc, venues, phase=match_phase,
+                    referee_reads=ref_reads)
 
         def hook(c: float) -> float:
             centre = live_centre(match, market, side, c, football_fc, venues,
-                                 phase=match_phase, referee_reads=ref_reads)
+                                 phase=match_phase, referee_reads=ref_reads,
+                                 rating_w=(window[0].w if window is not None
+                                           else None))
             # --player-share: the side's team centre of a share team metric,
             # for its footballers' rows (SHEET's team_centres)
             # (every match the team replay prices is listed, so a player
             # replay knows which matches it priced at all)
-            if SHARE_TEAM_CENTRES is not None:
+            if SHARE_TEAM_CENTRES is not None and window is None:
                 cents = SHARE_TEAM_CENTRES.setdefault(match.event_id, {})
                 if side is not None and market in psh.TEAM_METRIC_KEYS:
                     cents[(market, side == "side_a")] = centre
             return centre
 
+        if window is None:
+            return _settle_centred(
+                match, market, subject, actual, sample, baselines,
+                engine_constants, rating_p, hook)
         return _settle_centred(
             match, market, subject, actual, sample, baselines,
-            engine_constants, rating_p, hook)
+            engine_constants, rating_p, hook, window=window)
 
     for base, (home_value, away_value) in match.values.items():
         total = home_value + away_value
@@ -1743,6 +1962,7 @@ def _match_rows(
             if set_markets is not None and "for" not in set_markets:
                 break
             if len(recent) >= MIN_SAMPLE:
+                cell = window_cell(match, for_market)
                 yield from settle_rows(
                     for_market, str(team), own,
                     [p.own for p in recent] if opponent is None
@@ -1752,6 +1972,10 @@ def _match_rows(
                     rating_reader(forecast, side)
                     if forecast is not None and rated_base else None,
                     side, recent,
+                    window_of=None if cell is None else functools.partial(
+                        side_window, cell, history[(team, base)], for_market,
+                        team, match.away_id if side == "side_a"
+                        else match.home_id, opponent),
                 )
 
         if set_markets is not None and "total" not in set_markets:
@@ -1779,6 +2003,7 @@ def _match_rows(
             match.tennis,
         )
         if len(home_total) >= MIN_SAMPLE and len(away_total) >= MIN_SAMPLE:
+            total_cell = window_cell(match, total_market)
             yield from settle_rows(
                 total_market, "", total,
                 pooled_total_sample(home_total, away_total) if opponent is None
@@ -1787,15 +2012,23 @@ def _match_rows(
                 rating_reader(forecast, "side_a")
                 if forecast is not None and rated_base else None,
                 None, (),
+                window_of=None if total_cell is None else functools.partial(
+                    total_window, total_cell, history[(match.home_id, base)],
+                    history[(match.away_id, base)], total_market,
+                    match.home_id, match.away_id, opponent),
+                recount_pairs=(pooled_total_pairs(home_total, away_total)
+                               if decider is not None
+                               and total_market in tgd.SAMPLE_MARKETS
+                               else None),
             )
             # SHEET prices a derived row of a fixture whose two sides both
             # have a sample (derived.price_derived_rungs: n >= min_sample).
             if forecast is not None and base == "games":
-                yield from rating_derived_rows(
+                yield from emitted(rating_derived_rows(
                     match, forecast,
                     [p.own for p in home_recent],
                     [p.own for p in away_recent],
-                )
+                ))
         # SHEET prices a joint of a fixture whose two sides both have a
         # sample (derived.price_derived_rungs: n >= min_sample), neither
         # all zero together.
@@ -1827,11 +2060,11 @@ def _match_rows(
                 for rec, side, team, other in (
                     (home_recent, "side_a", match.home_id, match.away_id),
                     (away_recent, "side_b", match.away_id, match.home_id))]
-            yield from football_joint_rows(
+            yield from emitted(football_joint_rows(
                 match, base, [p.own for p in home_recent],
                 [p.own for p in away_recent],
                 (joint_centres[0], joint_centres[1]),
-                correlations.get(base) or 0.0)
+                correlations.get(base) or 0.0))
 
 
 # epochs.TENNIS_ACES_OPPONENT in the replay (--tennis-aces-opponent): the
@@ -1907,6 +2140,44 @@ def shrunk_centre(
     return weight * mean + (1.0 - weight) * prior
 
 
+def rule_centre(
+    match: Played,
+    market: str,
+    n: int,
+    mean: float,
+    baselines: dict[str, Any],
+    engine_constants: dict[str, Any],
+    window: RowWindow | None = None,
+    decider: tgd.FixtureDecider | None = None,
+) -> float:
+    """shrunk_centre under the statistics-first rules (run_sheet.
+    sample_centre): with ``window`` (--football-sample-window) the window's
+    weighted mean at its Kish n_eff, shrunk with the family's own K; with
+    ``decider`` (--tennis-games-decider, a games_total row) the prior moved
+    by the tier population's deciding-set shift (FixtureDecider.prior on
+    the fixture's tier key; the replay's prior is the league baseline, which
+    stands in for SHEET's tier prior - the residual shrunk_centre's callers
+    name); otherwise ``mean`` at ``n`` with K_CENTRE, as shrunk_centre."""
+    prior = prior_for(baselines, market, match.competition_id)
+    if decider is not None and prior is not None and match.tennis is not None:
+        moved = decider.prior(prior, tier_key(match.tennis.category_name,
+                                              match.tennis.ground_type))
+        if moved is not None:
+            prior = moved
+    if window is not None:
+        cell, wm = window
+        n_used, mean_used, k = wm.n_eff, wm.mean, cell.k
+    else:
+        n_used, mean_used = float(n), mean
+        k = k_centre_for(match.sport, engine_constants)
+        if PER_MARKET_K:
+            k = k_for_market(engine_constants, match.sport, market, k)
+    if prior is None:
+        return mean_used
+    weight = n_used / (n_used + k)
+    return weight * mean_used + (1.0 - weight) * prior
+
+
 # The fitted football count dispersion (bet.sofa.count_dispersion), set by
 # main() from --count-dispersion; None = the replay as it was (the sample's
 # variance). Module state like the measurements' monkey-patch of _settle_sample.
@@ -1949,7 +2220,16 @@ def _settle_centred(
     engine_constants: dict[str, Any],
     rating_p: RatingP | None = None,
     centre_hook: Callable[[float], float] | None = None,
+    window: RowWindow | None = None,
+    recounted: list[float] | None = None,
+    decider: tgd.FixtureDecider | None = None,
 ) -> list[SettledRow]:
+    """``window`` (--football-sample-window): the centre's sample part is
+    the family's window, shrunk with its n_eff into its own K (rule_centre);
+    ``recounted`` / ``decider`` (--tennis-games-decider): a games_total
+    centre's mean and spread read the recounted sample and its prior moves
+    by the tier population's shift. The row's sample_* fields stay the
+    sample's either way, as SHEET keeps them. None of the three: as before."""
     out: list[SettledRow] = []
     n = len(sample)
     if n < MIN_SAMPLE or all(v == 0.0 for v in sample):
@@ -1957,7 +2237,17 @@ def _settle_centred(
     mean = statistics.mean(sample)
     variance = statistics.variance(sample) if n > 1 else 0.0
     sample_sd = statistics.stdev(sample) if n > 1 else 0.0
-    centre = shrunk_centre(match, market, sample, baselines, engine_constants)
+    # run_sheet's centre_mean / centre_var: the sample's, or under the
+    # decider the recounted sample's
+    centre_mean, centre_var = mean, variance
+    if recounted is not None:
+        centre_mean = statistics.mean(recounted)
+        centre_var = statistics.variance(recounted) if n > 1 else 0.0
+    if window is None and recounted is None and decider is None:
+        centre = shrunk_centre(match, market, sample, baselines, engine_constants)
+    else:
+        centre = rule_centre(match, market, n, centre_mean, baselines,
+                             engine_constants, window, decider)
     if centre_hook is not None:
         # --football-rating: SHEET's live centre (live_centre, audit A6)
         centre = centre_hook(centre)
@@ -1978,7 +2268,7 @@ def _settle_centred(
         if COUNT_DISPERSION is not None else None
     )
     spread = sheet_predictive_sd(
-        market, match.sport, mean, variance, n, centre, dispersion)
+        market, match.sport, centre_mean, centre_var, n, centre, dispersion)
     empirical = uses_empirical_frequency(market)
 
     for line in lines_for(centre):
@@ -3419,6 +3709,44 @@ def main() -> int:
         "tennis_rating.load_history(score_winner=True))",
     )
     parser.add_argument(
+        "--football-sample-window", nargs="?", const="", default=None,
+        metavar="CONFIG",
+        help="a football team row of a family of the sample window (epochs."
+        "FOOTBALL_SAMPLE_WINDOW, bet.sofa.sample_window; CONFIG defaults to "
+        "config/sofa_football_sample_window.json, every family of it) takes "
+        "its centre's sample part from the family's window: each side's "
+        "newest n values before the match, half-life weighted, corrected as "
+        "the ten are, shrunk with the Kish n_eff into the family's K toward "
+        "the replay's prior and blended with the rating at the family's W. "
+        "The row's sample_* fields, its spread, the joints and the players' "
+        "shares keep the ten, as in SHEET. Default off",
+    )
+    parser.add_argument(
+        "--tennis-games-decider", action="store_true",
+        help="the tennis games_total / games_won_for rows as SHEET prices them "
+        "under epochs.TENNIS_GAMES_DECIDER_FORMAT (bet.sofa."
+        "tennis_games_decider): each deciding set of a best-of-three "
+        "games_total sample counted by the as-of chance of a match tiebreak "
+        "(the book strictly before the match's UTC day), the prior moved by "
+        "the tier population's shift, the rating's games neighbours read with "
+        "the decider. Needs --tennis-rating include. Default off: every "
+        "deciding set as played",
+    )
+    parser.add_argument(
+        "--markets", default=None, metavar="LIST",
+        help="comma list: write only these markets' rows (a key-limited "
+        "refit; every match still builds every history and book). An "
+        "upsert - delete those markets' cache-calibration rows first, or a "
+        "line the new centre no longer reaches keeps its old row. Needs "
+        "--players skip",
+    )
+    parser.add_argument(
+        "--sports", default=None, metavar="LIST",
+        help=f"comma list of {', '.join(REPLAYED_SPORTS)}: hold only these "
+        "sports' matches (a side's history is keyed by team, so one sport's "
+        "replay is the same replay). Default: every replayed sport",
+    )
+    parser.add_argument(
         "--sample-conflict-cut", action="store_true",
         help="a footballer's side history cut at an ENTITY_CONFLICT clash "
         "instead of emptied, and samples.CONFLICT_CUT_FRIENDLY_IDS out of "
@@ -3459,6 +3787,22 @@ def main() -> int:
     if args.tennis_set_ratings and args.tennis_rating != "include":
         # rides on the rating prices (epochs.tennis_set_rating_prices)
         parser.error("--tennis-set-ratings needs --tennis-rating include")
+    if args.tennis_games_decider and args.tennis_rating != "include":
+        # the decider book is built from the rating's history (as in SHEET)
+        parser.error("--tennis-games-decider needs --tennis-rating include")
+    emit_markets = (frozenset(m.strip() for m in args.markets.split(",")
+                              if m.strip())
+                    if args.markets is not None else None)
+    if emit_markets is not None and not emit_markets:
+        parser.error("--markets: no market listed")
+    if emit_markets is not None and args.players != "skip":
+        # the player rows and the share's team centres are not filtered
+        parser.error("--markets needs --players skip")
+    sports = (tuple(s.strip() for s in args.sports.split(",") if s.strip())
+              if args.sports is not None else ())
+    if set(sports) - set(REPLAYED_SPORTS) or (args.sports is not None
+                                               and not sports):
+        parser.error(f"--sports: one or more of {', '.join(REPLAYED_SPORTS)}")
     if args.history_from is not None and not args.no_write:
         # a cut history is a smoke: its rows would describe thinner samples
         parser.error("--history-from needs --no-write")
@@ -3471,8 +3815,19 @@ def main() -> int:
     global COUNT_DISPERSION, CARDS_CORRELATION, PER_MARKET_K
     global CENTRE_RULES, TENNIS_SET_RATINGS, TENNIS_SAMPLE_SCOPE
     global TENNIS_ACES_OPPONENT, TENNIS_ACES_TIERS, AWARDED_EXCLUDED
-    global SHARE_TEAM_CENTRES, SAMPLE_CONFLICT_CUT
+    global SHARE_TEAM_CENTRES, SAMPLE_CONFLICT_CUT, SAMPLE_WINDOW, EMIT_MARKETS
     AWARDED_EXCLUDED = bool(args.awarded_excluded)
+    EMIT_MARKETS = emit_markets
+    if args.football_sample_window is not None:
+        # every family of the file: the rule as it ships for the day the
+        # curves fitted on these rows first price (a family's from_utc is a
+        # live build's, not a replayed match's)
+        window_path = (Path(args.football_sample_window)
+                       if args.football_sample_window
+                       else config_path(swin.CONFIG_FILE))
+        SAMPLE_WINDOW = swin.parse(
+            json.loads(window_path.read_text(encoding="utf-8")),
+            str(window_path))
     SAMPLE_CONFLICT_CUT = bool(args.sample_conflict_cut)
     share_table: psh.ShareTable | None = (
         psh.load_table(Path(args.player_share) if args.player_share else None)
@@ -3556,15 +3911,18 @@ def main() -> int:
         raise SystemExit(f"--derived: {sorted(joint_bases - JOINT_BASES)} "
                          f"not in {sorted(JOINT_BASES)}")
     rating: RatingReplay | None = None
-    if args.tennis_rating == "include" and args.players != "only":
-        if epochs.tennis_games_decider_format(
+    if (args.tennis_rating == "include" and args.players != "only"
+            and (not sports or "tennis" in sports)):
+        if not args.tennis_games_decider and epochs.tennis_games_decider_format(
                 datetime.now(UTC).strftime("%Y-%m-%d")):
             print("WARNING: epochs.TENNIS_GAMES_DECIDER_FORMAT is on and this "
-                  "replay does not carry it - the tennis games_total / "
-                  "games_won_for rows are priced with every deciding set as "
-                  "played (bet.sofa.tennis_games_decider)", file=sys.stderr)
+                  "replay does not carry it (--tennis-games-decider) - the "
+                  "tennis games_total / games_won_for rows are priced with "
+                  "every deciding set as played (bet.sofa."
+                  "tennis_games_decider)", file=sys.stderr)
         rating = RatingReplay.from_db(db_path, args.tennis_scoped_table,
-                                      score_winner=args.tennis_score_winner)
+                                      score_winner=args.tennis_score_winner,
+                                      games_decider=args.tennis_games_decider)
         if rating is None:
             # A replay that silently reverts to the sample estimator would
             # fit a curve for a model that no longer ships.
@@ -3583,6 +3941,8 @@ def main() -> int:
             load_kw["tennis_sets"] = True
         if AWARDED_EXCLUDED:
             load_kw["awarded_out"] = True
+        if sports:
+            load_kw["sports"] = sports
         if args.history_from is not None:
             # a light smoke: the held history starts here, nothing after --to
             load_kw["since_ts"] = day_ts(args.history_from)
@@ -3598,7 +3958,9 @@ def main() -> int:
                          and args.players != "skip")
     football_history: list[FootballResult] | None = None
     football_seconds: float | None = None
-    if CENTRE_RULES.football_rating and (played or player_stretch_on):
+    if CENTRE_RULES.football_rating and (
+            (played and (not sports or "football" in sports))
+            or player_stretch_on):
         t_hist = datetime.now(UTC)
         football_history = load_football_history(db_path, db_path.parent / "cache")
         if AWARDED_EXCLUDED:
@@ -3767,7 +4129,19 @@ def main() -> int:
                                  else share_table.path or "in-memory"),
                 "tennis_score_winner": bool(args.tennis_score_winner),
                 "sample_conflict_cut": SAMPLE_CONFLICT_CUT,
+                "football_sample_window": (
+                    None if SAMPLE_WINDOW is None else {
+                        "path": SAMPLE_WINDOW.path,
+                        "families": sorted(SAMPLE_WINDOW.families),
+                        "rule": epochs.FOOTBALL_SAMPLE_WINDOW}),
+                "tennis_games_decider": (
+                    epochs.TENNIS_GAMES_DECIDER_FORMAT
+                    if args.tennis_games_decider else None),
+                "markets": (None if EMIT_MARKETS is None
+                            else sorted(EMIT_MARKETS)),
+                "sports": list(sports) or None,
             },
+            "tennis_games_deciders": rating.deciders if rating else None,
             "football_rating_forecasts": football.forecasts if football else None,
             "football_history_results": football.seen if football else None,
             "football_history_seconds": football_seconds,

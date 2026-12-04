@@ -18,10 +18,10 @@ match by match after it is read) and a SHEET-like centre is rebuilt per row:
   * the side's expected goal difference (``FootballForecast.supremacy``);
   * the venue multiplier (``FootballForecast.venue_multiplier``) from the
     venues the sample was earned at;
-  * with ``sample_window`` (epochs.FOOTBALL_SAMPLE_WINDOW; the reserved
-    replay key ``football_sample_window`` of prepare_refit's
-    REPLAY_FLAG_WARNED_SWITCHES - no curve fitter passes it yet, so a refit
-    warns while the switch is on): a listed family's sample is the
+  * with ``sample_window`` (epochs.FOOTBALL_SAMPLE_WINDOW; the replay key
+    ``football_sample_window`` of prepare_refit's REPLAY_FLAG_WARNED_SWITCHES,
+    carried by calibrate_from_cache --football-sample-window since the
+    key-limited refit of 2026-12-04): a listed family's sample is the
     half-life-weighted mean of each side's newest ``n`` values with the Kish
     effective n into the family's own K (bet.sofa.sample_window), and the
     row carries the family's W (``CentreRow.w``; None: the installed one).

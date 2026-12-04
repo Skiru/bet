@@ -3364,9 +3364,19 @@ bo konkuruje z nim o most.
   `extra1` / `extra2` / `overtime` w wyniku, `current` = `normaltime` +
   `penalties`; np. faza grupowa EFL Trophy) SETTLE rozlicza ze statystyk
   całego meczu - grał 90 minut (od 2026-10-12, `metrics.played_extra_time`).
-  Po dogrywce rożne / kartki / faule / strzały zostają `EVENT_NOT_FINISHED`;
-  gole zawsze z `normaltime`. Próbki i ratingi nadal pomijają oba rodzaje
-  meczów (zmiana tam zmieniłaby to, co się drukuje).
+  Po dogrywce (od 2026-12-04, poprawka; Superbet rozlicza statystyki za 90
+  minut) licznik (rożne, faule, spalone, strzały, strzały celne, obrony,
+  wrzuty, wybicia od bramki, odbiory; połowa ze swojego okresu) to 1ST + 2ND -
+  tylko gdy statystyki mają okresy ET1 / ET2 i 1ST + 2ND + ET = ALL dla tego
+  klucza (`metrics.regulation_statistic`; inaczej `INTERNAL_INCONSISTENT`);
+  same ALL (bez połów) zostaje `EVENT_NOT_FINISHED`. Kartki (punkty, czerwone)
+  i karne tylko z czasu regulaminowego (`time` <= 90, z doliczonym 90+N;
+  kartka bez minuty = `CARD_HALF_UNKNOWN`). xG zostaje `EVENT_NOT_FINISHED`,
+  zakłady na zawodników jak dotąd z całego meczu (brak statystyk zawodnika
+  na okres). Gole zawsze z `normaltime`. Zaległe wiersze: `regrade_settled.py
+  --extra-time` (`docs/sofa/evidence/statystyka_2026-12-04/extra_time.md`).
+  Próbki i ratingi nadal pomijają oba rodzaje meczów (zmiana tam zmieniłaby
+  to, co się drukuje).
 - **Wynik do przerwy przepisany po meczu** (od 2026-11-24, poprawka): Sofascore
   dni po meczu potrafi wyzerować pierwszą połowę (`period1` 0:0 albo brak,
   `period2` = cały mecz, znacznik HT w zdarzeniach też 0:0), choć lista goli

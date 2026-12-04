@@ -4374,8 +4374,10 @@ def nba_player_form(date: str, build_at: datetime | None = None) -> bool:
 # docs/sofa/evidence/statystyka_2026-12-04/sports_models.md section 2.
 # SPORT_CONFIDENCE's basketball leg of an NBA game (score model, not a
 # player line) carries `bb_nba_shape_rule`. The sport refit's history
-# replay does not carry it: fit_sport_confidence warns and names it in
-# fitted_from.unreplayed_switches. By the day being built (SPORT_CONFIDENCE's
+# replay carries it from the NBA refit 2026-12-04 (fit_sport_confidence
+# --bb-nba-shape auto|on|off, fitted_from.bb_nba_shape; a fit that does not
+# carry it on a day it is on warns and names it in
+# fitted_from.unreplayed_switches). By the day being built (SPORT_CONFIDENCE's
 # --date, the sport day to D+1 05:00Z) and the build clock.
 BB_NBA_SHAPE = "bb_nba_shape_v1"
 BB_NBA_SHAPE_LEG_FIELD = "bb_nba_shape_rule"

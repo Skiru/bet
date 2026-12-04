@@ -17,7 +17,8 @@ from bet.sofa.tennis_score import match_tiebreak_sets, set_games
 #
 # So these events are admitted to the sample and refused per metric in
 # extract_metric: goals read normaltime, everything else gets
-# EVENT_NOT_FINISHED.
+# EVENT_NOT_FINISHED. SETTLE alone grades the counts on the 90 minutes
+# (1ST + 2ND, regulation_statistic; 2026-12-04), as Superbet settles them.
 EXTRA_TIME_STATUS_CODES = frozenset({110, 120})
 
 
@@ -60,6 +61,84 @@ def played_extra_time(event: dict[str, Any]) -> bool:
         if cur != nt + pens:  # type: ignore[operator]
             return True
     return False
+
+
+# SETTLE after extra time (operator 2026-12-04; docs/sofa/evidence/
+# statystyka_2026-12-04/extra_time.md). Superbet settles a football
+# statistics market on the 90 minutes. Sofascore splits an extra-time match's
+# /statistics into 1ST, 2ND and the extra periods ET1 / ET2, ALL being all of
+# them: measured on the 77 cached played-extra-time payloads with halves
+# (since 2026-06-01), ALL == 1ST + 2ND + ET1 + ET2 per side for corners
+# 153/154, fouls 154/154, shots 153/154, shots on target 147/154, offsides
+# 153/154, throw-ins 153/154, goal kicks 154/154, saves 144/154, tackles
+# 152/154; no such payload had halves without an extra period. So the 90
+# minutes of a count is 1ST + 2ND, read only where the payload names its
+# extra periods (proof that 2ND holds no extra time) and its periods add up
+# to ALL for that key. A payload with ALL only (434 of 1,951) has no 90-minute
+# source and stays EVENT_NOT_FINISHED. Expected goals is no count and stays
+# out. Samples, ratings and replays still refuse these matches.
+EXTRA_TIME_STAT_PERIODS = ("ET1", "ET2")
+REGULATION_COUNT_KEYS = frozenset({
+    "cornerKicks", "fouls", "offsides", "totalShotsOnGoal", "shotsOnGoal",
+    "goalkeeperSaves", "throwIns", "goalKicks", "totalTackle",
+})
+
+
+def regulation_statistic(
+    flat_stats: dict[str, dict[str, tuple[float, float]]], key: str
+) -> tuple[float, float] | GapReason:
+    """Home and away ``key`` over the 90 minutes of a match that played extra
+    time: 1ST + 2ND. EVENT_NOT_FINISHED without both halves or without an
+    extra period in the payload; STAT_KEY_ABSENT without ALL;
+    INTERNAL_INCONSISTENT when 1ST + 2ND + the extra periods is not ALL."""
+    first = flat_stats.get("1ST", {}).get(key)
+    second = flat_stats.get("2ND", {}).get(key)
+    extra = [flat_stats[p] for p in EXTRA_TIME_STAT_PERIODS if p in flat_stats]
+    if first is None or second is None or not extra:
+        return GapReason.EVENT_NOT_FINISHED
+    whole = flat_stats.get("ALL", {}).get(key)
+    if whole is None:
+        return GapReason.STAT_KEY_ABSENT
+    ninety = (first[0] + second[0], first[1] + second[1])
+    for side in (0, 1):
+        added = sum(p[key][side] for p in extra if key in p)
+        if abs(whole[side] - ninety[side] - added) > 1e-9:
+            return GapReason.INTERNAL_INCONSISTENT
+    return ninety
+
+
+def regulation_flat_statistics(
+    flat_stats: dict[str, dict[str, tuple[float, float]]],
+) -> dict[str, dict[str, tuple[float, float]]]:
+    """The payload as a 90-minute match: ALL holds 1ST + 2ND for every key
+    both halves carry (other ALL keys as sent), the extra periods dropped."""
+    first = flat_stats.get("1ST", {})
+    second = flat_stats.get("2ND", {})
+    whole = dict(flat_stats.get("ALL", {}))
+    for key, (h1, a1) in first.items():
+        if key in second:
+            h2, a2 = second[key]
+            whole[key] = (h1 + h2, a1 + a2)
+    out = {p: v for p, v in flat_stats.items()
+           if p not in EXTRA_TIME_STAT_PERIODS}
+    out["ALL"] = whole
+    return out
+
+
+def regulation_cards_points(
+    incidents: dict[str, Any] | None,
+    all_stats: dict[str, tuple[float, float]] | None = None,
+) -> tuple[float, float] | GapReason:
+    """Card points shown in regulation time (both halves with their added
+    time) - komunikat 06/2022: cards after regulation time do not count. The
+    sum of calculate_cards_points_by_half, which leaves an extra-time card
+    (``time`` > 90) in neither half and refuses a counted card with no match
+    time (CARD_HALF_UNKNOWN): it cannot be placed before or after 90'."""
+    halves = calculate_cards_points_by_half(incidents, all_stats)
+    if isinstance(halves, GapReason):
+        return halves
+    (h1, a1), (h2, a2) = halves
+    return h1 + h2, a1 + a2
 
 
 def goal_score_inconsistent(event: dict[str, Any]) -> bool:
@@ -1605,7 +1684,11 @@ def extract_metric(
 
     ``settling``: SETTLE grading a printed / sheet row. A match that went
     from 90 minutes straight to penalties (played_extra_time False) is then
-    graded on its whole-match statistics - 90 minutes is all it played.
+    graded on its whole-match statistics - 90 minutes is all it played. A
+    match that played extra time is graded on its 90 minutes, as Superbet
+    settles it (2026-12-04): a count from 1ST + 2ND (regulation_statistic),
+    card points, red cards and penalties from the regulation-time incidents;
+    anything else stays EVENT_NOT_FINISHED.
     Samples, ratings and the replays keep the default and refuse every code
     110 / 120 event's non-goal counts: admitting them there changes what
     prints and needs a switch in bet.sofa.epochs.
@@ -1617,10 +1700,10 @@ def extract_metric(
 
     if scoped:
         # epochs.FOOTBALL_CARD_HALVES: card points by half, red cards and
-        # penalties by side / half (a row exists only while it is on)
-        if is_extra_time_event(listing_event) and (
-            not settling or played_extra_time(listing_event)
-        ):
+        # penalties by side / half (a row exists only while it is on). Each
+        # reads regulation-time incidents only (card_half, read_incidents),
+        # so SETTLE grades them after extra time too (2026-12-04).
+        if is_extra_time_event(listing_event) and not settling:
             return GapReason.EVENT_NOT_FINISHED
         return card_incident_value(
             metric_name, flat_stats, incidents, listing_event, is_home)
@@ -1637,12 +1720,30 @@ def extract_metric(
     # When settling, only a match that really played extra time is refused
     # (2026-10-12: six printed EFL Trophy corner legs of 10-06 sat
     # EVENT_NOT_FINISHED for good - a shootout after 90 minutes).
+    # A match that played extra time is graded on its 90 minutes when
+    # settling (2026-12-04): a count off 1ST + 2ND, card points off the
+    # regulation-time cards; every other key stays refused.
     if (
         is_extra_time_event(listing_event)
         and not str(sofascore_key).startswith("goals")
         and (not settling or played_extra_time(listing_event))
     ):
-        return GapReason.EVENT_NOT_FINISHED
+        if not settling:
+            return GapReason.EVENT_NOT_FINISHED
+        if sofascore_key == "cards_points_from_incidents":
+            regulation = regulation_cards_points(incidents, flat_stats.get("ALL"))
+            if isinstance(regulation, GapReason):
+                return regulation
+            h, a = regulation
+            return float(h + a) if is_total else float(h if is_home else a)
+        if sofascore_key not in REGULATION_COUNT_KEYS:
+            return GapReason.EVENT_NOT_FINISHED
+        ninety = regulation_statistic(flat_stats, str(sofascore_key))
+        if isinstance(ninety, GapReason):
+            return ninety
+        # The rest reads the 90 minutes: ALL is 1ST + 2ND from here on, so
+        # the partial-feed guards and a half's own check see the 90 minutes.
+        flat_stats = regulation_flat_statistics(flat_stats)
 
     if str(sofascore_key).startswith("goals") and goal_score_inconsistent(
         listing_event

@@ -541,12 +541,29 @@ def test_observe_sees_the_unmarked_open_fixture(
 
 
 def test_a_refit_install_warns_while_the_replay_lacks_the_rule(
-        monkeypatch: pytest.MonkeyPatch) -> None:
-    names = [n for n, _, _ in pr.UNREPLAYED_AUDIT_SWITCHES]
-    assert "TENNIS_GAMES_DECIDER_FORMAT" in names
-    entry = next(e for e in pr.UNREPLAYED_AUDIT_SWITCHES
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The replay carries the rule from the key-limited refit of 2026-12-04
+    (calibrate_from_cache --tennis-games-decider): an install warns only
+    while the staged fit's replay flags lack ``tennis_games_decider``."""
+    assert "TENNIS_GAMES_DECIDER_FORMAT" not in [
+        n for n, _, _ in pr.UNREPLAYED_AUDIT_SWITCHES]
+    entry = next(e for e in pr.REPLAY_FLAG_WARNED_SWITCHES
                  if e[0] == "TENNIS_GAMES_DECIDER_FORMAT")
     assert entry[1] is epochs.tennis_games_decider_format
+    assert entry[2] == "tennis_games_decider"
+    assert "tennis_games_decider" in pr.REPLAY_FLAG_KEYS
+    monkeypatch.setattr(epochs, "TENNIS_GAMES_DECIDER_FORMAT_FROM_UTC", ON)
+    at = ON - timedelta(hours=6)
+
+    def warned(flags: dict[str, bool]) -> bool:
+        doc = {"fitted_from": {"replay_rules": {"flags": flags}}}
+        refusals, warnings = pr.replay_switch_gaps(doc, at=at,
+                                                   config_dir=tmp_path)
+        return any(w.startswith("TENNIS_GAMES_DECIDER_FORMAT")
+                   for w in warnings)
+
+    assert warned({})
+    assert not warned({"tennis_games_decider": True})
     src = Path(pr.__file__).parent.joinpath(
         "calibrate_from_cache.py").read_text(encoding="utf-8")
     assert "epochs.tennis_games_decider_format(" in src

@@ -154,6 +154,14 @@ wszystkie wiersze `measure:*`, nie tylko kod wyjścia. Po późnym rozliczeniu
 albo `regrade_settled.py` powtórz `record_results.py --from <D-8> --to <D-1>`
 — zastępuje wiersze tych dat.
 
+**Mecz piłkarski z dogrywką** (od 2026-12-04): SETTLE rozlicza liczniki za 90
+minut (1ST + 2ND, kartki i karne z czasu regulaminowego), jak Superbet; same
+ALL bez połów zostaje `EVENT_NOT_FINISHED`, zawodnicy jak dotąd z całego meczu.
+Wiersze dni rozliczonych wcześniej (pominięte jako `EVENT_NOT_FINISHED`)
+dokłada `regrade_settled.py --extra-time --from <d> --to <d>` (najpierw bez
+`--apply`; offline, z cache), potem `record_results.py` dla dni z nowymi
+nogami kuponu.
+
 Wiersze dziennika `wariant` / `multi` / `sport:<sport>` / `rule:<sport>` to
 wycofane warianty dni do 2026-10-05; czyta się je, nigdy nie łączy.
 

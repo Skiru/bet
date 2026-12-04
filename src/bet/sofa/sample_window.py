@@ -24,8 +24,10 @@ corrects the sample (opponent_correction) and reads ``pooled_mean``.
 What it is not. CONFIDENCE's gates, the dossier, the leg forecast and the
 row's ``sample_*`` fields keep reading the newest-10 sample; the prior, the
 dispersion and every term after the sample centre are SHEET's own. The cache
-replay the curves are fitted on (calibrate_from_cache) prices the newest-10
-centre: prepare_refit warns on install while the switch is on.
+replay the curves are fitted on carries the rule under calibrate_from_cache
+--football-sample-window (flag key ``football_sample_window``, pooled_mean_of
+on the history's values); prepare_refit warns on install while the switch is
+on and the staged fit's replay lacks it.
 
 A family added after the switch went live carries its own ``from_utc``: it
 is in force only from that day and build clock (read like epochs' switches,
@@ -241,18 +243,29 @@ def pooled_mean(sides: Sequence[Sequence[Observation]],
     match already read from an earlier side counts once, at that side's rank
     (a match total: the shared match of both histories, an h2h match). The
     measured estimator (trends_football analyze.wmean)."""
+    return pooled_mean_of(
+        [[(o.sofascore_event_id, o.value) for o in _newest_first(side)[: cell.n]]
+         for side in sides], cell)
+
+
+def pooled_mean_of(sides: Sequence[Sequence[tuple[int, float]]],
+                   cell: WindowCell) -> WindowMean | None:
+    """pooled_mean on ``(event id, value)`` pairs, each side already newest
+    first - the one estimator, shared by SHEET (pooled_mean) and the cache
+    replay (calibrate_from_cache --football-sample-window), whose histories
+    are values, not Observations."""
     seen: set[int] = set()
     sw = sw2 = sx = 0.0
     used = 0
     for side in sides:
-        for rank, o in enumerate(_newest_first(side)[: cell.n]):
-            if o.sofascore_event_id in seen:
+        for rank, (event_id, value) in enumerate(side[: cell.n]):
+            if event_id in seen:
                 continue
-            seen.add(o.sofascore_event_id)
+            seen.add(event_id)
             w = cell.weight(rank)
             sw += w
             sw2 += w * w
-            sx += w * o.value
+            sx += w * value
             used += 1
     if used == 0 or sw <= 0 or not math.isfinite(sx):
         return None

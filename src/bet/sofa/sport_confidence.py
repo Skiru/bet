@@ -1056,7 +1056,8 @@ def score_game(sport: ShadowSport, model: ScoreModel, game: HistoryGame,
                market: MarketLines | None = None,
                market_only: bool = False,
                markets: Sequence[int] | None = None,
-               period_market_lines: bool = False) -> list[Row]:
+               period_market_lines: bool = False,
+               nba_shape: bool = False) -> list[Row]:
     """The rows of one historical game, from the model as it stands.
     `markets`: score these market ids instead of history_markets (the
     derived markets' measurement, DERIVED_HISTORY_MARKETS); None: as before.
@@ -1070,17 +1071,24 @@ def score_game(sport: ShadowSport, model: ScoreModel, game: HistoryGame,
     the thinned sample). Off: the synthetic lines, byte for byte.
     `period_market_lines` (epochs.BB_PERIOD_MARKET_LINES, with
     `market_lines_on`): the PERIOD_MARKET_LINE_MARKETS families too, on
-    period_position_lines."""
+    period_position_lines.
+    `nba_shape` (epochs.BB_NBA_SHAPE_FROM_UTC, a model built with it): the
+    game simulates with ScoreModel.game_noise (the NBA's own factor on top
+    of the freshness one); False: the noise as before."""
     if game.result is None:
         return []
     r = game.rating
     exp = model.expected(r.competition_id, r.home_id, r.away_id, r.ts)
     if exp is None:
         return []
+    # epochs.BB_NBA_SHAPE: the competition's own factor on top of the
+    # freshness one (ScoreModel.game_noise); off: the old call, as before
     sims = model.simulate(
         exp[0], exp[1], seed=r.event_id, n=n_sims,
-        noise_mult=(model.noise_mult(r.home_id, r.away_id, r.ts)
-                    if freshness else 1.0),
+        noise_mult=(model.game_noise(r.competition_id, r.home_id, r.away_id,
+                                     r.ts, freshness) if nba_shape
+                    else (model.noise_mult(r.home_id, r.away_id, r.ts)
+                          if freshness else 1.0)),
         quarter_minutes=overtime_minutes(r.competition_id, sport.key, overtime),
         **({"women": model.women_of(r.home_id, r.away_id)}
            if model.set_length is not None else {}))
@@ -1145,6 +1153,7 @@ def walk_forward_rows(history: Sequence[HistoryGame], sport: ShadowSport,
                       season_restart: bool = False,
                       late_in_mean: bool | None = None,
                       period_market_lines: bool = False,
+                      nba_shape: bool = False,
                      ) -> list[Row]:
     """Rows for the games in [start_ts, end_ts), each forecast from a model
     built only from games that started strictly before it. `markets`: the
@@ -1186,6 +1195,10 @@ def walk_forward_rows(history: Sequence[HistoryGame], sport: ShadowSport,
     `period_market_lines` (epochs.BB_PERIOD_MARKET_LINES, with
     `market_lines`): the period families on market-positioned lines too
     (score_game's).
+    `nba_shape` (epochs.BB_NBA_SHAPE_FROM_UTC, basketball): every rebuild
+    reads the NBA's own quarter shares and noise factor as of its cut
+    (score_model.build_model nba_shape), an NBA game simulates with them
+    (ScoreModel.game_noise); False: the replay as before, byte for byte.
     """
     ratings = [g.rating for g in history]
     vb_len = set_length and sport.key == "volleyball"
@@ -1215,7 +1228,7 @@ def walk_forward_rows(history: Sequence[HistoryGame], sport: ShadowSport,
                                 strict_league_rate=strict_league_rate,
                                 pace=pace, pace_level=pace_level,
                                shots=hk_shots, season_restart=season_restart,
-                               **length_kw)
+                               nba_shape=nba_shape, **length_kw)
             next_rebuild = ts + REBUILD_DAYS * 86400
             if freshness and model.recent is None:
                 model.recent = {}  # build_model leaves an empty book None
@@ -1224,7 +1237,7 @@ def walk_forward_rows(history: Sequence[HistoryGame], sport: ShadowSport,
                 if id(g) in scored:
                     rows += score_game(sport, model, g, n_sims, source,
                                        freshness, overtime, set_history,
-                                       markets=markets)
+                                       markets=markets, nba_shape=nba_shape)
                 continue
             ml = market_lines.get(g.rating.event_id)
             if id(g) in scored or ml is not None:
@@ -1233,7 +1246,8 @@ def walk_forward_rows(history: Sequence[HistoryGame], sport: ShadowSport,
                                    market_lines_on=True, market=ml,
                                    market_only=id(g) not in scored,
                                    markets=markets,
-                                   period_market_lines=period_market_lines)
+                                   period_market_lines=period_market_lines,
+                                   nba_shape=nba_shape)
         for g in batch:
             model.book.update(_rated_values(g.rating, sport))
             model.note_game(g.rating)
@@ -1268,7 +1282,8 @@ def settled_shadow_rows(runs_dir: str, sport: ShadowSport, dates: Sequence[str],
                        hk_empty_net: bool | None = None,
                        set_length: bool | None = None,
                        season_restart: bool | None = None,
-                       late_in_mean: bool | None = None) -> list[Row]:
+                       late_in_mean: bool | None = None,
+                       nba_shape: bool | None = None) -> list[Row]:
     """Superbet's settled lines of `dates` (runs/sofa/shadow/<sport>/<d>/
     settled.json), each with the model's probability from a model built
     strictly before the day - measure_score_model.py's reading. Only allowed
@@ -1281,7 +1296,10 @@ def settled_shadow_rows(runs_dir: str, sport: ShadowSport, dates: Sequence[str],
     epochs.vb_set_length (audit B9); `season_restart` None: the day's own
     epochs.league_season_restart; `late_in_mean` None: the day's own
     epochs.hk_late_goal_in_mean (review 2026-10-27 R3, forced into the
-    hockey params either way so the clock never decides a replayed day)."""
+    hockey params either way so the clock never decides a replayed day);
+    `nba_shape` None: the day's own epochs.bb_nba_shape at its last second
+    (an NBA game with the NBA's own quarter shares and noise factor,
+    score_model.build_model nba_shape), True / False forced."""
     ratings = [g.rating for g in history]
     scores: dict[int, tuple[Sequence[int], Sequence[int]]] | None = None
     rows: list[Row] = []
@@ -1325,10 +1343,15 @@ def settled_shadow_rows(runs_dir: str, sport: ShadowSport, dates: Sequence[str],
                 params, sport.key,
                 epochs.hk_late_goal_in_mean(date, _day_end(date))
                 if late_in_mean is None else late_in_mean)
+        # epochs.BB_NBA_SHAPE: the day's own rule (built at its last second,
+        # never the wall clock), or forced by a fit
+        day_nba = sport.key == "basketball" and (
+            epochs.bb_nba_shape(date, _day_end(date)) if nba_shape is None
+            else nba_shape)
         model = build_model(ratings, sport, day_ts(date), params,
                             strict_league_rate=strict, pace=day_pace,
                             pace_level=day_level, shots=day_shots,
-                            season_restart=day_restart,
+                            season_restart=day_restart, nba_shape=day_nba,
                             **length_kw)
         for sb_id, entry in (doc.get("events") or {}).items():
             if entry.get("state") != "SETTLED" or entry.get("orientation_unclear"):
@@ -1347,11 +1370,16 @@ def settled_shadow_rows(runs_dir: str, sport: ShadowSport, dates: Sequence[str],
                 continue
             mh, ma = exp
             mu1, mu2 = (mh, ma) if entry.get("home_is_team1") else (ma, mh)
+            # epochs.BB_NBA_SHAPE: the competition's own factor on top
+            # (ScoreModel.game_noise); off: the old call, as before
+            home, away = int(event["homeTeam"]["id"]), int(event["awayTeam"]["id"])
             games = model.simulate(
                 mu1, mu2, seed=int(entry["sofascore_event_id"]), n=n_sims,
-                noise_mult=(model.noise_mult(
-                    int(event["homeTeam"]["id"]), int(event["awayTeam"]["id"]),
-                    int(event["startTimestamp"])) if freshness else 1.0),
+                noise_mult=(model.game_noise(
+                    comp, home, away, int(event["startTimestamp"]), freshness)
+                    if day_nba else (model.noise_mult(
+                        home, away, int(event["startTimestamp"]))
+                        if freshness else 1.0)),
                 quarter_minutes=overtime_minutes(comp, sport.key, day_overtime),
                 **({"women": model.women_of(int(event["homeTeam"]["id"]),
                                             int(event["awayTeam"]["id"]))}

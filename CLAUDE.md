@@ -196,8 +196,11 @@ identity rules and grading per sport: `coupon-rules.md` "Measured sports".
   after the offered start, local time at the venue (`settle.void_deadline`),
   brought forward > 48 h, awarded, retired, walkover, cancelled. An abandoned
   match is not graded yet.
-- Football: goals on `normaltime`; after extra time other counts stay
-  `EVENT_NOT_FINISHED`; bench cards do not count; a finished `/event` re-fetch
+- Football: goals on `normaltime`; after extra time (2026-12-04) a count is
+  1ST + 2ND where the payload splits ET1 / ET2 and its periods add up
+  (`metrics.regulation_statistic`; ALL only stays `EVENT_NOT_FINISHED`), cards
+  regulation-time only, player props still the whole match; samples still skip
+  these matches; bench cards do not count; a finished `/event` re-fetch
   never degrades a cached score (`bet.sofa.detail_guard`). Player props grade
   from the player's own squad; did-not-play / not-started legs are refunds.
 - Sport legs grade at the printed price against the pinned id; statistic gaps

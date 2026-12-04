@@ -40,7 +40,7 @@ import json
 import pickle
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -136,12 +136,13 @@ UNREPLAYED_AUDIT_SWITCHES: tuple[tuple[str, str, Callable[..., bool], str], ...]
     ("cs2", "CS2_LINEUP_ELO_UNRATED (P7)", epochs.cs2_lineup_elo_unrated,
      "the walk-forward rows read no lineup rating for unrated team ids "
      "(cs2_engine.fit_unrated)"),
-    # statistics-first run 2026-12-04 (sports_models): measured through the
-    # installed curve, which stays (it only lowers NBA confidence)
+    # statistics-first run 2026-12-04 (sports_models): replayed from the NBA
+    # refit 2026-12-04 by --bb-nba-shape (auto: the --before day's rule); a
+    # fit that does not carry it (--bb-nba-shape off on a day it is on) warns
     ("basketball", "BB_NBA_SHAPE", epochs.bb_nba_shape,
      "the walk-forward and settled rows simulate an NBA game with the pooled "
-     "quarter shares and the freshness noise alone (score_model.build_model "
-     "nba_shape)"),
+     "quarter shares and the freshness noise alone (--bb-nba-shape off; "
+     "score_model.build_model nba_shape)"),
 )
 # VB_GOLDEN_SET (P13) is replayed from 2026-11-05: parse_history(golden_set=)
 # by the fit's day (fitted_from.vb_golden_set).
@@ -182,20 +183,36 @@ def burn_in_start(fit_start: int, first_map_ts: int | None, days: int) -> int:
     return max(fit_start, first_map_ts + days * 86400)
 
 
-def unreplayed_switches(sport: str, before: str) -> list[str]:
+def unreplayed_switches(sport: str, before: str,
+                        replayed: Collection[str] = ()) -> list[str]:
     """The UNREPLAYED_AUDIT_SWITCHES of `sport` on for `before` (its first
-    build, 00:00Z), each as a warning line."""
+    build, 00:00Z) that this fit does not carry (`replayed`: the names it
+    does, e.g. BB_NBA_SHAPE under --bb-nba-shape), each as a warning line."""
     first = datetime.strptime(before, "%Y-%m-%d").replace(tzinfo=UTC)
-    return [f"{name} is on for {before} and the replay cannot carry it: {what}"
+    return [f"{name} is on for {before} and the replay does not carry it: "
+            f"{what}"
             for s, name, is_on, what in UNREPLAYED_AUDIT_SWITCHES
-            if s == sport and is_on(before, first)]
+            if s == sport and name not in replayed and is_on(before, first)]
+
+
+def bb_nba_shape_on(sport: str, before: str, mode: str) -> bool:
+    """epochs.BB_NBA_SHAPE in the replay (NBA refit 2026-12-04): `auto` =
+    the rule of the --before day's first build (00:00Z), `on` / `off`
+    forced; one value for the walk-forward and every settled day (as
+    --bb-freshness), so the curve - and the line evidence's rows - are read
+    on the p the day being fitted for prices with. False for any sport but
+    basketball."""
+    return switch_mode(mode, sport, "basketball", before, epochs.bb_nba_shape)
 
 
 def fit_sport(sport: str, before: str, args: argparse.Namespace,
               db_path: str, runs_dir: str) -> tuple[dict[str, Any],
                                                      dict[str, list[scf.Row]]]:
     before_ts = scf.day_ts(before)
-    unreplayed = unreplayed_switches(sport, before)
+    # epochs.BB_NBA_SHAPE: the NBA's own quarter shares and noise factor
+    nba = bb_nba_shape_on(sport, before, args.bb_nba_shape)
+    unreplayed = unreplayed_switches(
+        sport, before, replayed=("BB_NBA_SHAPE",) if nba else ())
     for line in unreplayed:
         print(f"WARNING: {sport}: {line}", file=sys.stderr)
     fresh = sport == "basketball" and bb_freshness_on(before, args.bb_freshness)
@@ -300,14 +317,14 @@ def fit_sport(sport: str, before: str, args: argparse.Namespace,
             "history_fit", fresh, overtime, strict, pace, level, hk_shots, hk_en,
             vb_length, vb_sets, market, season_restart=restart,
             late_in_mean=hk_late if sport == "hockey" else None,
-            period_market_lines=period_lines)
+            period_market_lines=period_lines, nba_shape=nba)
         rows["history_holdout"] = scf.walk_forward_rows(
             history, shadow_sport, hold_ts, before_ts, args.sims,
             args.max_holdout_games, "history_holdout", fresh, overtime, strict,
             pace, level, hk_shots, hk_en, vb_length, vb_sets, market,
             season_restart=restart,
             late_in_mean=hk_late if sport == "hockey" else None,
-            period_market_lines=period_lines)
+            period_market_lines=period_lines, nba_shape=nba)
         # an explicit flag: the fit's estimator on every settled day too, so the
         # curve is checked on the p it was fitted for (else the day's rule)
         settled = scf.settled_shadow_rows(
@@ -321,7 +338,8 @@ def fit_sport(sport: str, before: str, args: argparse.Namespace,
             set_length=True if args.vb_set_length else None,
             season_restart=True if args.league_season_restart else None,
             # R3 forced by the flag on every settled day, else the day's own
-            late_in_mean={"on": True, "off": False}.get(args.hk_late_in_mean))
+            late_in_mean={"on": True, "off": False}.get(args.hk_late_in_mean),
+            nba_shape=nba)
         only = scf.settled_only_families(sport, vb_sets)
         half = len(dates) // 2
         fit_dates, oos_dates = dates[:half], dates[half:]
@@ -371,6 +389,8 @@ def fit_sport(sport: str, before: str, args: argparse.Namespace,
             **burn_in,
             **({"unreplayed_switches": unreplayed} if unreplayed else {}),
             **({"league_season_restart": True} if restart else {}),
+            # epochs.BB_NBA_SHAPE carried (the history and every settled day)
+            **({"bb_nba_shape": True} if nba else {}),
             **({"bb_pace": True} if pace else {}),
             **({"bb_pace_level": True} if level else {}),
             **({"hk_shots": hk_shots} if hk_shots else {}),
@@ -552,6 +572,12 @@ def main() -> int:
                     help="default: config/" + scf.CALIBRATION_FILE)
     ap.add_argument("--rows-out", default=None,
                     help="directory for every row (JSONL) and the summary")
+    ap.add_argument("--bb-nba-shape", choices=("auto", "on", "off"),
+                    default="auto",
+                    help="basketball: replay epochs.BB_NBA_SHAPE (an NBA game "
+                    "with the NBA's own quarter shares and noise x1.1) in "
+                    "the history and on every settled day; auto = as live on "
+                    "--before's first build")
     ap.add_argument("--bb-freshness", choices=("auto", "on", "off"),
                     default="auto",
                     help="basketball: replay the noise by games played in the "

@@ -42,6 +42,19 @@ Two back-data modes of 2026-10-05 (plan, part 4A):
                 for the event, so 7c and the ledger read the printed legs as
                 a refund. Every printed leg changed is listed.
 
+  --extra-time  (2026-12-04) rows SETTLE left EVENT_NOT_FINISHED on a
+                football match that played extra time, now graded on its 90
+                minutes (metrics.regulation_statistic). Never written, so the
+                fetched_at test cannot see them: for each day in
+                [--from, --to] the sheet rows and A4 printed / read-removed
+                legs of the events its 07_settle_skips.json lists with an
+                EVENT_NOT_FINISHED reason are graded from the cache through
+                grade_live and inserted as SETTLE inserts them
+                (sofa_settled_row + 07_settled.json; A4 legs into
+                07_settled_printed.json). A card row without cached lineups
+                is left (no bench card counted unverified); the skips file
+                is not rewritten. Every printed leg graded is listed.
+
 Without --apply (or with --dry-run) nothing is written.
 
 Exit 0 OK (or nothing to do), 1 when rows were left alone, 2 on failure.
@@ -59,6 +72,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from bet.sofa import schedule_term_view
+from bet.sofa.atomic import write_atomic
 from bet.sofa.config import SofaConfig
 from bet.sofa.contracts import GapReason
 from bet.sofa.db import RetryingConnection
@@ -69,7 +84,7 @@ from bet.sofa.football_result import DOUBLE_CHANCE
 from bet.sofa.football_score_markets import MARKETS as SCORE_MARKETS
 from bet.sofa.football_sim_markets import MARKETS as SIM_MARKETS
 from bet.sofa.listing_index import listed_events_by_id
-from bet.sofa.locked_print import kickoff_clocks
+from bet.sofa.locked_print import kickoff_clocks, leg_key
 from bet.sofa.market_mapper import DERIVED_BASE_TO_SIDE_METRIC, derived_base, is_derived
 from bet.sofa.metrics import (
     FOOTBALL_METRICS,
@@ -77,14 +92,22 @@ from bet.sofa.metrics import (
     drop_bench_cards,
     extract_flat_statistics,
     extract_metric,
+    played_extra_time,
 )
 from bet.sofa.players import is_player_metric, player_sample_key, squad_statistics
-from bet.sofa.settle import MOVED_BEYOND_VOID, moved_beyond_void, settle
+from bet.sofa.settle import (
+    MOVED_BEYOND_VOID,
+    PRINTED_SETTLED_FILE,
+    insert_settled_rows,
+    moved_beyond_void,
+    settle,
+)
 from bet.sofa.shot_detail import METRICS as SHOT_DETAIL_METRICS
 from bet.sofa.tennis_score import match_tiebreak_sets
 from bet.sofa.tennis_sets import SET_MARKETS
 from scripts.sofa.calibrate_from_cache import market_name, match_values
 from scripts.sofa.run_settle import (
+    PRINTED_ONLY,
     _settle_derived,
     _settle_double_chance,
     _settle_incident,
@@ -93,13 +116,21 @@ from scripts.sofa.run_settle import (
     _settle_score_market,
     _settle_set_market,
     _settle_sim_market,
+    _settled,
     _subject_is_home,
     load_player_sample_names,
     load_player_sides,
     load_player_token_names,
+    merge_settled,
     player_own_home,
     printed_keys,
+    printed_legs,
+    printed_settled_row,
+    printed_without_sheet_row,
+    reconstructed_extra_legs,
+    rows_to_consider,
     seen_kickoffs,
+    sheet_from_settled,
     skip_totals,
 )
 
@@ -906,6 +937,204 @@ def printed_lines(actions: list[dict[str, Any]]) -> list[str]:
     return out
 
 
+_ET_REASON = ":" + GapReason.EVENT_NOT_FINISHED.value
+
+
+def _enf_events(runs_dir: Path, day: str) -> set[int]:
+    """Events the day's SETTLE skipped with an EVENT_NOT_FINISHED reason."""
+    doc = _day_json(runs_dir, day, "07_settle_skips.json")
+    if not isinstance(doc, dict):
+        return set()
+    return {
+        int(e["sofascore_event_id"])
+        for e in doc.get("skipped_events") or []
+        if isinstance(e, dict)
+        and any(str(r).endswith(_ET_REASON) for r in (e.get("skipped") or {}))
+    }
+
+
+def extra_time_plan(
+    conn: sqlite3.Connection, runs_dir: Path, days: list[str]
+) -> tuple[list[dict[str, Any]], Counter[str]]:
+    """--extra-time: the never-graded rows of each day's EVENT_NOT_FINISHED
+    events that the cache grades now (one action each; see the docstring)."""
+    actions: list[dict[str, Any]] = []
+    tally: Counter[str] = Counter()
+    plans: list[tuple[str, dict[int, dict[str, Any]], list[dict[str, Any]],
+                      set[Any]]] = []
+    wanted: set[int] = set()
+    for day in days:
+        enf = _enf_events(runs_dir, day)
+        if not enf:
+            continue
+        run_dir = runs_dir / day
+        fixtures = _fixtures(runs_dir, day)
+        sheet_doc = _day_json(runs_dir, day, "05_sheet.json")
+        reconstructed = not isinstance(sheet_doc, list)
+        sheet = (sheet_from_settled(run_dir) if reconstructed else sheet_doc) or []
+        skips = _day_json(runs_dir, day, "07_settle_skips.json") or {}
+        printed = printed_keys(run_dir)
+        considered = rows_to_consider(
+            sheet, include_unpriced=bool(skips.get("include_unpriced")),
+            printed=printed)
+        legs = printed_legs(run_dir)
+        removed: set[Any] = set()
+        for key, leg in reconstructed_extra_legs(run_dir).items():
+            removed.add(key)
+            if reconstructed:
+                legs.setdefault(key, leg)
+        printed_only = printed_without_sheet_row(legs, sheet, fixtures)
+        a4_done = {
+            _key(r) for r in _day_json(runs_dir, day, PRINTED_SETTLED_FILE) or []
+            if isinstance(r, dict)
+        }
+        rows = []
+        for r in considered + printed_only:
+            if int(r["sofascore_event_id"]) not in enf:
+                continue
+            if r.get(PRINTED_ONLY):
+                if _key(r) in a4_done:
+                    tally["already_graded"] += 1
+                    continue
+            elif conn.execute(
+                "SELECT 1 FROM sofa_settled_row WHERE sofascore_event_id = ?"
+                " AND market = ? AND subject = ? AND line = ? AND direction = ?",
+                _key(r),
+            ).fetchone():
+                tally["already_graded"] += 1
+                continue
+            rows.append(r)
+        wanted |= {int(r["sofascore_event_id"]) for r in rows}
+        plans.append((day, fixtures, rows, printed | removed))
+    cached = {
+        int(eid): (sj, ij, lj)
+        for eid, sj, ij, lj in conn.execute(
+            "SELECT sofascore_event_id, statistics_json, incidents_json,"
+            " lineups_json FROM sofa_event_stats"
+        )
+        if eid in wanted
+    }
+    details = detail_events(conn, wanted)
+    for day, fixtures, rows, shown in plans:
+        for row in rows:
+            eid = int(row["sofascore_event_id"])
+            event = details.get(eid)
+            sj, ij, lj = cached.get(eid, (None, None, None))
+            is_printed = leg_key(row) in shown
+
+            def left(reason: str) -> None:
+                tally[f"left:{reason}"] += 1
+                if is_printed:
+                    tally[f"printed_left:{reason}"] += 1
+
+            if is_player_metric(row["market"]):
+                # graded by SETTLE's squad path, never refused for extra time
+                left("PLAYER_PROP")
+                continue
+            if event is None:
+                left("NO_EVENT")
+                continue
+            if "cards" in row["market"] and not lj:
+                # run_settle waits rather than count a bench player's card
+                left("NO_LINEUPS")
+                continue
+            graded = grade_live(row, event, fixtures.get(eid), sj, ij, lj)
+            if isinstance(graded, str):
+                left(graded.split(":")[-1])
+                continue
+            actual, outcome = graded
+            if outcome not in ("WIN", "LOSS"):
+                left("PUSH")
+                continue
+            competition = (
+                (event.get("tournament") or {}).get("uniqueTournament") or {}
+            ).get("id")
+            tally["graded"] += 1
+            actions.append({
+                "run_date": day,
+                "event_id": eid,
+                "market": row["market"],
+                "subject": row.get("subject") or "",
+                "line": float(row["line"]),
+                "direction": row["direction"],
+                "actual": actual,
+                "outcome": outcome,
+                "competition_id": competition if isinstance(competition, int)
+                else None,
+                "played_extra_time": played_extra_time(event),
+                "a4": bool(row.get(PRINTED_ONLY)),
+                "printed": is_printed,
+                "row": row,
+            })
+    return actions, tally
+
+
+def _apply_extra_time(
+    conn: sqlite3.Connection,
+    runs_dir: Path,
+    actions: list[dict[str, Any]],
+    at: datetime,
+) -> dict[str, Any]:
+    """Write the undo copy first (every file it touches, as it was), then
+    07_settled.json / 07_settled_printed.json, then the database."""
+    log = runs_dir / f"regrade_{at:%Y%m%dT%H%M%SZ}.json"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    stamp = at.isoformat()
+    days = sorted({a["run_date"] for a in actions})
+    before = {
+        day: {name: _day_json(runs_dir, day, name)
+              for name in ("07_settled.json", PRINTED_SETTLED_FILE)}
+        for day in days
+    }
+    log.write_text(json.dumps(
+        {"mode": "extra-time",
+         "actions": [{k: v for k, v in a.items() if k != "row"} for a in actions],
+         "files_before": before},
+        indent=1, ensure_ascii=False, default=str) + "\n")
+    files: list[str] = []
+    rows = []
+    for day in days:
+        day_actions = [a for a in actions if a["run_date"] == day]
+        sheet_actions = [a for a in day_actions if not a["a4"]]
+        sheet_rows = [
+            _settled(a["row"], day, a["event_id"], a["competition_id"],
+                     float(a["actual"]), a["outcome"], stamp)
+            for a in sheet_actions
+        ]
+        a4_rows = [
+            printed_settled_row(a["row"], day, a["competition_id"],
+                                float(a["actual"]), a["outcome"], stamp)
+            for a in day_actions if a["a4"]
+        ]
+        rows.extend(sheet_rows)
+        settled_json = [
+            {**vars(r), **schedule_term_view.leg_fields(a["row"])}
+            for r, a in zip(sheet_rows, sheet_actions, strict=True)
+        ]
+        for name, current in (("07_settled.json", settled_json),
+                              (PRINTED_SETTLED_FILE, a4_rows)):
+            if not current:
+                continue
+            previous = before[day][name]
+            merged = merge_settled(
+                [r for r in previous or [] if isinstance(r, dict)], current)
+            path = runs_dir / day / name
+            write_atomic(path, json.dumps(merged, indent=2))
+            files.append(str(path))
+    inserted = insert_settled_rows(conn, rows)
+    return {"log": str(log), "files": files, "rows_inserted": inserted}
+
+
+def extra_time_lines(actions: list[dict[str, Any]]) -> list[str]:
+    """The printed / read-removed legs --extra-time grades, one line each."""
+    return [
+        f"PRINTED {a['run_date']} event={a['event_id']} {a['market']} "
+        f"{a['subject']} {a['direction']} {a['line']:g}: {a['outcome']} "
+        f"({a['actual']:g}){' A4' if a['a4'] else ''}"
+        for a in actions if a["printed"]
+    ]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
@@ -955,6 +1184,17 @@ def main() -> int:
         help="delete live player-prop rows of a footballer who came off the "
         "bench: Superbet voids those bets (PLAYER_NOT_STARTED, 2026-10-11)",
     )
+    kind.add_argument(
+        "--extra-time",
+        action="store_true",
+        help="grade the rows SETTLE left EVENT_NOT_FINISHED on a football match "
+        "that played extra time on its 90 minutes, days --from..--to "
+        "(2026-12-04)",
+    )
+    parser.add_argument("--from", dest="date_from", default="2026-09-01",
+                        help="--extra-time: first day (default 2026-09-01)")
+    parser.add_argument("--to", dest="date_to", default=None,
+                        help="--extra-time: last day (default yesterday, UTC)")
     args = parser.parse_args()
     config = SofaConfig.from_env()
     runs_dir = Path(config.runs_dir)
@@ -967,7 +1207,14 @@ def main() -> int:
         conn = sqlite3.connect(
             config.db_path, timeout=30.0, factory=RetryingConnection
         )
-        if args.moved_void:
+        if args.extra_time:
+            first = datetime.fromisoformat(args.date_from).date()
+            last = (datetime.fromisoformat(args.date_to).date() if args.date_to
+                    else at.date() - timedelta(days=1))
+            days = [str(first + timedelta(days=i))
+                    for i in range((last - first).days + 1)]
+            actions, tally = extra_time_plan(conn, runs_dir, days)
+        elif args.moved_void:
             actions, tally = moved_void_plan(conn, runs_dir)
         elif args.player_not_started:
             actions, tally = not_started_plan(conn, runs_dir)
@@ -986,7 +1233,21 @@ def main() -> int:
         return 2
 
     metrics: dict[str, Any] = {"applied": args.apply, "tally": dict(tally)}
-    if args.player_not_started:
+    if args.extra_time:
+        by = Counter((a["run_date"], a["outcome"]) for a in actions)
+        metrics["by_day"] = {f"{d}:{o}": n for (d, o), n in sorted(by.items())}
+        printed = extra_time_lines(actions)
+        metrics["printed_graded"] = len(printed)
+        metrics["printed_outcomes"] = dict(Counter(
+            a["outcome"] for a in actions if a["printed"]))
+        metrics["by_market"] = dict(Counter(a["market"] for a in actions))
+        metrics["shootout_only_rows"] = sum(
+            1 for a in actions if not a["played_extra_time"])
+        for line in printed:
+            print(line)
+        if args.apply and actions:
+            metrics.update(_apply_extra_time(conn, runs_dir, actions, at))
+    elif args.player_not_started:
         by = Counter((a["run_date"], a["market"]) for a in actions)
         metrics["by_day"] = {f"{d}:{m}": n for (d, m), n in sorted(by.items())}
         printed = printed_lines(actions)
