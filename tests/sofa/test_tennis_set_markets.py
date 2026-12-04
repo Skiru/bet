@@ -50,6 +50,7 @@ from bet.sofa.tennis_winner import RATING_ONLY_MARKETS
 from scripts.sofa.run_settle import _settle_set_market
 from scripts.sofa.run_sheet import process_fixture, set_market_rows, sheet_row_json
 from tests.sofa.calibration_without import calibration_without
+from tests.sofa.evidence_without import evidence_without
 from tests.sofa.offer_mappable_scenarios import (
     FROZEN,
     GOLDEN_DIR,
@@ -519,8 +520,12 @@ def test_confidence_refuses_the_leg_no_line_evidence(
         )
     )
     monkeypatch.setenv("SOFA_NOW", z(t0))
-    # without the set-1 curve (installed 2026-10-15): no curve, no lines
+    # without the set-1 curve (installed 2026-10-15): no curve, no lines -
+    # and no settled lines either, whatever the morning refresh wrote into the
+    # installed line evidence (2026-12-04: it gave set1_won_for its own lines
+    # and the leg fell to BELOW_CONFIDENCE_FLOOR instead)
     cal = calibration_without(tmp_path, [SET1_WON_FOR])
+    evidence_without(tmp_path / "evidence", monkeypatch, [SET1_WON_FOR])
     monkeypatch.setattr(
         sys,
         "argv",
