@@ -139,3 +139,10 @@ table.compact td { padding: 3px 8px; }
 .b-DOWN .dot, .l-DEAD .dot, .l-STOPPED .dot { color: var(--broken); }
 .l-DONE .dot { color: var(--nc); }
 .l-ABSENT .dot { color: transparent; border: 1px solid var(--nc); }
+
+/* actions & jobs */
+.actions { display: flex; flex-direction: column; gap: 6px; }
+.action { display: flex; gap: 8px; align-items: center; }
+.tag { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; border-radius: 4px; padding: 1px 5px; border: 1px solid; }
+.tag-READ { color: var(--ok); } .tag-WRITE { color: var(--broken); } .tag-AGENT { color: var(--accent); }
+.j-RUNNING { color: var(--run); } .j-DONE { color: var(--ok); } .j-LOST, .j-ABORTED { color: var(--broken); } .j-ENDED { color: var(--muted); }

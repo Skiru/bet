@@ -447,3 +447,12 @@ bez przystanków); akcje piszące i tryb "wykonuj" `day_runner` za flagą w konf
 domyślnie **wyłączoną** - panel startuje w Fazie A / B; prawdziwa przebudowa (K7) razem
 z operatorem. Agenci: **wariant B'** (cienki dyspozytor na Opusie → jeden podagent).
 K13: tylko pliki (plist, `.app`, install / uninstall), bez instalacji w systemie.
+
+**K5 - rozbieżność planu z kodem (`read_set --unread`).** Plan (pkt 10, K5) liczy
+`read_set --unread` do akcji tylko-do-odczytu, ale `read_set.py` w zwykłej formie kasuje i
+pisze `runs/sofa/<D>/read_set/read_set_*.json` (`read_set.py:412-416, 443`), a bez
+`--no-dossier` pyta Sofascore o h2h i składy (`:424-429`, `h2h.json`, `lineups_prematch.json`
+w katalogu dnia). Panel uruchamia go więc jako
+`read_set.py --date D --unread --no-dossier --no-forecast --out-dir <katalog joba>/read_set`:
+ta sama lista nóg bez odczytu, zero zapisu w dniu, zero mostka (sprawdzone na 12-07: katalog
+dnia bez zmian). Pełny `read_set` (z dossier) zostaje krokiem `/sofa-analyze` (K12).

@@ -1,0 +1,17 @@
+<div class="actions">
+{% for r in rows %}
+  <form class="action" hx-post="/actions/{{ r.cmd.id }}" hx-target="#action-msg" hx-swap="innerHTML">
+    <input type="hidden" name="date" value="{{ date }}">
+    <button class="btn {% if r.cmd.effect == 'WRITE' %}btn-danger{% endif %}" {% if r.blocked %}disabled title="{{ r.blocked }}"{% else %}title="{{ r.cmd.description }}"{% endif %}>
+      {{ r.cmd.title }}</button>
+    <span class="tag tag-{{ r.cmd.effect }}">{{ {'READ': 'CZYTA', 'WRITE': 'PISZE', 'AGENT': 'AGENT'}[r.cmd.effect] }}</span>
+    {% if r.blocked %}<span class="muted small">{{ r.blocked }}</span>{% endif %}
+  </form>
+{% endfor %}
+</div>
+<div id="action-msg"></div>
+{% if holders %}<p class="small"><b>Zajęte zasoby:</b> {% for h in holders %}{{ h.resource }} ← {{ h.who }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+{% if recent %}
+<h3>Ostatnie zadania dnia</h3>
+<table class="t compact">{% for j in recent %}<tr><td><a href="/jobs/{{ j.id }}">{{ j.title }}</a></td><td class="j-{{ j.status }}">{{ j.status }}{% if j.exit_code is not none %} (exit {{ j.exit_code }}){% endif %}</td><td class="muted">{{ j.started_utc }}</td><td class="muted">{{ j.origin }}</td></tr>{% endfor %}</table>
+{% endif %}

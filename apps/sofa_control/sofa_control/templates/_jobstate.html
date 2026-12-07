@@ -1,0 +1,14 @@
+<table class="t compact">
+  <tr><td>stan</td><td class="j-{{ job.status }}"><b>{{ job.status }}</b>{% if job.exit_code is not none %} · exit {{ job.exit_code }}{% endif %}{% if job.note %} · {{ job.note }}{% endif %}</td></tr>
+  <tr><td>komenda</td><td class="mono small">{{ job.argv|join(' ') }}</td></tr>
+  <tr><td>start / koniec (UTC)</td><td>{{ job.started_utc }} / {{ job.ended_utc or '—' }}</td></tr>
+  <tr><td>pid dziecka</td><td>{{ job.child_pid or '—' }}{% if job.runner_pid %} · nadzorca {{ job.runner_pid }}{% endif %}</td></tr>
+  <tr><td>zasoby</td><td>{{ job.resources|join(', ') or '—' }}</td></tr>
+  <tr><td>log</td><td class="mono small">{{ job.log_path or '—' }}</td></tr>
+</table>
+{% if job.status == 'RUNNING' and job.origin == 'panel' %}
+  {% if cmd and cmd.abortable %}
+  <button class="btn" hx-post="/jobs/{{ job.id }}/abort" hx-target="#abort-msg" hx-confirm="Przerwać to zadanie (SIGTERM do jego grupy procesów)?">Przerwij</button>
+  {% else %}<p class="muted">Zadanie piszące - bez guzika „Przerwij”. Przerwij z terminala, jeśli musisz (plan D5; cichy SHEET 10 min to norma).</p>{% endif %}
+  <span id="abort-msg"></span>
+{% endif %}

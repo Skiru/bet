@@ -21,6 +21,10 @@
     <div id="coupon" hx-get="/day/{{ date }}/coupon" hx-trigger="load, every 60s" hx-swap="innerHTML"><p class="muted">Czytam kupon (sonda, ~1 s)…</p></div>
   </section>
   <section class="card">
+    <div class="card-head"><h2>Akcje</h2><span class="muted small">CZYTA = bez zapisu w dniu, bez mostka; PISZE wymaga execute_enabled</span></div>
+    <div id="actions" hx-get="/day/{{ date }}/actions" hx-trigger="load, every 10s" hx-swap="innerHTML"></div>
+  </section>
+  <section class="card">
     <div class="card-head"><h2>Logi dnia</h2></div>
     <div hx-get="/day/{{ date }}/logs" hx-trigger="load" hx-swap="innerHTML"></div>
   </section>

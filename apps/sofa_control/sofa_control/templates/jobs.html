@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Zadania · Sofa Control{% endblock %}
+{% block main %}
+<h1>Zadania {% if date %}<small>dzień {{ date }}</small>{% endif %}</h1>
+<section class="card">
+  <h2>Zajęte zasoby teraz</h2>
+  {% if holders %}<table class="t compact">{% for h in holders %}<tr><td>{{ h.resource }}</td><td>{{ h.who }}</td></tr>{% endfor %}</table>
+  {% else %}<p class="muted">Nic nie trzyma DZIEŃ / MOSTEK+DB / CIĘŻKI / LEDGER. Pętle nie blokują z założenia.</p>{% endif %}
+</section>
+<section class="card">
+  <table class="t">
+    <tr><th>start (UTC)</th><th>zadanie</th><th>dzień</th><th>rodzaj</th><th>stan</th><th>skąd</th><th>zasoby</th></tr>
+    {% for j in items %}<tr>
+      <td class="mono small">{{ j.started_utc }}</td><td><a href="/jobs/{{ j.id }}">{{ j.title }}</a></td><td>{{ j.date or '' }}</td>
+      <td>{{ j.effect }}</td><td class="j-{{ j.status }}">{{ j.status }}{% if j.exit_code is not none %} (exit {{ j.exit_code }}){% endif %}</td>
+      <td>{{ 'panel' if j.origin == 'panel' else 'poza panelem' }}</td><td class="small">{{ j.resources|join(', ') }}</td></tr>
+    {% else %}<tr><td colspan="7" class="muted">Brak zadań.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

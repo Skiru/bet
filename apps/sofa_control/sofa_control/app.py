@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import coupon, dates, daystate, diagram, live, logstream, status
+from . import commands, coupon, dates, daystate, diagram, jobs, live, logstream, status
 from .config import Settings, load_settings, panel_token
 from .security import LocalGuard
 
@@ -27,10 +30,24 @@ LOOP_LABELS = {
 }
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> FastAPI:
     settings = settings or load_settings()
     token = panel_token(settings)
-    app = FastAPI(title="Sofa Control", docs_url=None, redoc_url=None, openapi_url=None)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        task = asyncio.create_task(scan_loop()) if scan_interval > 0 else None
+        yield
+        if task:
+            task.cancel()
+
+    async def scan_loop() -> None:
+        while True:
+            with contextlib.suppress(Exception):
+                await asyncio.to_thread(jobs.record_external, settings)
+            await asyncio.sleep(scan_interval)
+
+    app = FastAPI(title="Sofa Control", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.add_middleware(LocalGuard, settings=settings, token=token)
     app.mount("/static", StaticFiles(directory=PKG_DIR / "static"), name="static")
     templates = Jinja2Templates(directory=PKG_DIR / "templates")
@@ -113,6 +130,74 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def day_live(request: Request, date: str) -> HTMLResponse:
         check_date(date)
         return page(request, "_live.html", date=date, bridge=live.bridge(settings), loops=live.loops(settings, date))
+
+    def redirect(request: Request, url: str) -> Response:
+        if request.headers.get("hx-request"):
+            return Response(status_code=204, headers={"HX-Redirect": url})
+        return RedirectResponse(url, status_code=303)
+
+    @app.get("/day/{date}/actions", response_class=HTMLResponse)
+    def day_actions(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        holders = jobs.all_holders(settings)
+        rows = []
+        for cmd in commands.REGISTRY.values():
+            blocked = commands_blocked(cmd, {"date": date}, holders)
+            rows.append({"cmd": cmd, "blocked": blocked})
+        recent = jobs.list_jobs(settings, date=date, limit=12)
+        return page(request, "_actions.html", date=date, rows=rows, recent=recent, holders=holders)
+
+    def commands_blocked(cmd: commands.Command, params: dict[str, str], holders: list[Any]) -> str | None:
+        if cmd.effect == commands.WRITE and not settings.execute_enabled:
+            return "Akcje piszące wyłączone (execute_enabled=false)."
+        from .locks import conflicts, refusal_text
+
+        hit = conflicts(cmd.resources(params), holders)
+        return refusal_text(hit) if hit else None
+
+    @app.post("/actions/{command_id}")
+    def start_action(request: Request, command_id: str, date: str = Form("")) -> Response:
+        cmd = commands.get(command_id)
+        if cmd is None:
+            raise HTTPException(status_code=404, detail="Nieznana komenda.")
+        if cmd.needs_date:
+            check_date(date)
+        try:
+            started = jobs.start(settings, command_id, {"date": date})
+        except jobs.JobRefused as exc:
+            return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
+        return redirect(request, f"/jobs/{started.job_id}")
+
+    @app.get("/jobs", response_class=HTMLResponse)
+    def jobs_page(request: Request, date: str = "") -> HTMLResponse:
+        jobs.refresh(settings)
+        items = jobs.list_jobs(settings, date=date or None)
+        return page(request, "jobs.html", items=items, holders=jobs.all_holders(settings), date=date)
+
+    @app.get("/jobs/{job_id}", response_class=HTMLResponse)
+    def job_page(request: Request, job_id: str) -> HTMLResponse:
+        jobs.refresh(settings)
+        job = jobs.get_job(settings, job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail="Nie ma takiego joba.")
+        cmd = commands.get(job["command_id"])
+        return page(request, "job.html", job=job, cmd=cmd)
+
+    @app.get("/jobs/{job_id}/state", response_class=HTMLResponse)
+    def job_state(request: Request, job_id: str) -> HTMLResponse:
+        jobs.refresh(settings)
+        job = jobs.get_job(settings, job_id)
+        if job is None:
+            raise HTTPException(status_code=404)
+        return page(request, "_jobstate.html", job=job, cmd=commands.get(job["command_id"]))
+
+    @app.post("/jobs/{job_id}/abort")
+    def job_abort(request: Request, job_id: str) -> Response:
+        try:
+            msg = jobs.abort(settings, job_id)
+        except jobs.JobRefused as exc:
+            return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
+        return HTMLResponse(f'<p class="muted">{msg}</p>')
 
     def log_path_or_404(path: str) -> str:
         try:
