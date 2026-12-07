@@ -1,0 +1,12 @@
+<div class="logview" data-src="/logs/stream?path={{ log_path|urlencode }}{% if not follow %}&follow=0{% endif %}">
+  <div class="lv-bar">
+    <button class="btn on" data-filter="all">wszystko</button>
+    <button class="btn" data-filter="error">błędy</button>
+    <button class="btn" data-filter="summary">SOFA_SUMMARY</button>
+    <label class="muted"><input type="checkbox" class="lv-auto" checked> auto-scroll</label>
+    <span class="muted mono small">log: {{ log_path }}</span>
+    <span class="lv-status muted small"></span>
+  </div>
+  <div class="lv-out" data-filter="all"></div>
+  <p class="muted small">Czas po lewej = chwila odczytu przez panel (logi run_pipeline nie mają czasu); dla historii to czas otwarcia.</p>
+</div>

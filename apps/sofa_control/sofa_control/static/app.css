@@ -110,3 +110,22 @@ table.compact td { padding: 3px 8px; }
 .legend .l-FAILED::before { background: var(--broken-bg); border-color: var(--broken); }
 .legend .l-RUNNING::before { background: var(--run-bg); border-color: var(--run); }
 .legend .l-PENDING::before { background: var(--panel); border-color: var(--line); }
+
+/* log viewer */
+.lv-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.lv-bar .btn.on { border-color: var(--accent); color: var(--accent); }
+.lv-out { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 7px; height: 520px; overflow: auto; padding: 6px 8px; }
+.lv-line { white-space: pre-wrap; word-break: break-word; padding: 1px 0; }
+.lv-ts { color: var(--muted); margin-right: 8px; user-select: none; }
+.lv-line.k-error { color: var(--broken); }
+.lv-line.k-stage { color: var(--accent); font-weight: 600; }
+.lv-out[data-filter="error"] .lv-line:not(.k-error) { display: none; }
+.lv-out[data-filter="summary"] .lv-line:not(.k-summary) { display: none; }
+.lv-raw { display: none; }
+.sumcard { display: inline-block; vertical-align: top; border: 1px solid var(--line); border-left: 4px solid var(--nc);
+  border-radius: 7px; padding: 4px 8px; margin: 2px 0; background: var(--panel); max-width: calc(100% - 80px); }
+.sumcard.v-OK { border-left-color: var(--ok); } .sumcard.v-PARTIAL { border-left-color: var(--warn); }
+.sumcard.v-FAILED { border-left-color: var(--broken); }
+.sumcard-head { font-weight: 700; font-family: var(--sans); }
+.sumcard-body { color: var(--muted); }

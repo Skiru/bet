@@ -20,6 +20,10 @@
     <div id="coupon" hx-get="/day/{{ date }}/coupon" hx-trigger="load, every 60s" hx-swap="innerHTML"><p class="muted">Czytam kupon (sonda, ~1 s)…</p></div>
   </section>
   <section class="card">
+    <div class="card-head"><h2>Logi dnia</h2></div>
+    <div hx-get="/day/{{ date }}/logs" hx-trigger="load" hx-swap="innerHTML"></div>
+  </section>
+  <section class="card">
     <div class="card-head">
       <h2>Status dnia <small>day_status.py --date {{ date }}</small></h2>
       <button class="btn" hx-get="/day/{{ date }}/status?fresh=1" hx-target="#status" hx-indicator="#status-spin">Odśwież</button>

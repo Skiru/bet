@@ -1,0 +1,26 @@
+      (2.86 per window), and an idle burst pays a poll cycle. For the
+      real number:  PYTHONPATH=src:. .venv/bin/python \
+                      scripts/sofa/measure_bridge_capacity.py
+OK    fastest round trip 102 ms (timer not clamped)
+[2026-12-06T23:30:01+00:00] $ scripts/sofa/run_sport_identity.py --date 2026-12-06 --sport cs2
+SOFA_SUMMARY: {"stage": "SPORT_IDENTITY", "verdict": "PARTIAL", "sports": {"cs2": {"events": 60, "identified": 29, "refused": {"DUPLICATE_SUPERBET_TEAM": 28, "NO_MATCH_IN_LISTING": 1, "TEAM_UNRESOLVED": 2}}, "hockey": {"events": 139, "identified": 139, "refused": {}}, "basketball": {"events": 278, "identified": 273, "refused": {"DUPLICATE_SUPERBET_TEAM": 2, "RESOLVED_ID_DISAGREES": 2, "TEAM_UNRESOLVED": 1}}, "volleyball": {"events": 129, "identified": 89, "refused": {"AMBIGUOUS": 1, "DUPLICATE_SUPERBET_TEAM": 4, "NOT_ON_SOFASCORE": 6, "NO_GAME_WITHIN_1H": 1, "TEAM_UNRESOLVED": 28}}}, "aborted": null, "entity_map": {"LEARNED": 0, "ALREADY_HELD": 0, "CONFLICT": 0, "CANDIDATE": 0, "tournaments": 0, "events": 0, "manual": {"aliases": 17, "rejected": 0, "skipped_before_switch": 0}}, "output_path": "runs/sofa/2026-12-06/sport_fixtures.json"}
+[2026-12-06T23:30:02+00:00] $ scripts/sofa/run_sport_identity.py --date 2026-12-07 --sport cs2 --if-snapshot
+SOFA_SUMMARY: {"stage": "SPORT_IDENTITY", "verdict": "OK", "sports": {"cs2": {"events": 0, "identified": 0, "refused": {}}, "hockey": {"events": 0, "identified": 0, "refused": {}}, "basketball": {"events": 0, "identified": 0, "refused": {}}, "volleyball": {"events": 0, "identified": 0, "refused": {}}}, "aborted": null, "entity_map": {"LEARNED": 0, "ALREADY_HELD": 0, "CONFLICT": 0, "CANDIDATE": 0, "tournaments": 0, "events": 0, "manual": {"aliases": 17, "rejected": 0, "skipped_before_switch": 0}}, "output_path": "runs/sofa/2026-12-07/sport_fixtures.json"}
+chained 2026-12-07: started pid 58441 (it exits 2 at once if a loop for that date is already running - see daily_2026-12-07.log)
+[2026-12-07T05:00:00+00:00] $ scripts/sofa/run_pipeline.py --date 2026-12-06 --only CS2_SETTLE
+--- CS2_SETTLE ---
+SOFA_SUMMARY: {"stage": "CS2_SETTLE", "date": "2026-12-06", "verdict": "OK", "metrics": {"events": 70, "too_early": 0, "kept": 1, "errors": 0, "graded_sides": 1658, "series_only_skipped": 68, "pending_sides": 68, "after_cutoff": 0, "states": {"NOT_ON_SOFASCORE": 39, "MOVED_TO:2026-12-05": 1, "SETTLED": 30}}, "output_path": "runs/sofa/cs2/2026-12-06/settled.json"}
+CS2_SETTLE: OK (exit 0)
+SOFA_SUMMARY: {"stage": "PIPELINE", "verdict": "OK", "run_id": "e05822516b2a", "metrics": {"stages": [{"stage": "CS2_SETTLE", "label": "CS2_SETTLE", "verdict": "OK"}], "fixtures_incomplete": null}, "output_path": "runs/sofa/2026-12-06"}
+[2026-12-07T05:03:37+00:00] $ scripts/sofa/run_pipeline.py --date 2026-12-05 --only CS2_SETTLE
+--- CS2_SETTLE ---
+SOFA_SUMMARY: {"stage": "CS2_SETTLE", "date": "2026-12-05", "verdict": "OK", "metrics": {"events": 63, "too_early": 0, "kept": 37, "errors": 0, "graded_sides": 126, "series_only_skipped": 34, "pending_sides": 34, "after_cutoff": 0, "states": {"SETTLED": 40, "NOT_ON_SOFASCORE": 22, "AWARDED": 1}}, "output_path": "runs/sofa/cs2/2026-12-05/settled.json"}
+CS2_SETTLE: OK (exit 0)
+SOFA_SUMMARY: {"stage": "PIPELINE", "verdict": "OK", "run_id": "ee1cee81ac83", "metrics": {"stages": [{"stage": "CS2_SETTLE", "label": "CS2_SETTLE", "verdict": "OK"}], "fixtures_incomplete": null}, "output_path": "runs/sofa/2026-12-05"}
+[2026-12-07T05:04:13+00:00] $ scripts/sofa/settle_cs2.py --date 2026-12-07 --kickoff-before 2026-12-07T05:00:00Z
+SOFA_SUMMARY: {"stage": "CS2_SETTLE", "date": "2026-12-07", "verdict": "OK", "metrics": {"events": 30, "too_early": 5, "kept": 0, "errors": 0, "graded_sides": 0, "series_only_skipped": 0, "pending_sides": 0, "after_cutoff": 24, "states": {"NOT_ON_SOFASCORE": 1}}, "output_path": "runs/sofa/cs2/2026-12-07/settled.json"}
+[2026-12-07T05:04:14+00:00] $ scripts/sofa/settle_cs2.py --sweep-from 2026-11-29 --sweep-to 2026-12-04
+SOFA_SUMMARY: {"stage": "CS2_SETTLE_SWEEP", "waiting_dates": ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"]}
+SOFA_SUMMARY: {"stage": "CS2_SETTLE", "date": "2026-11-29", "verdict": "OK", "metrics": {"events": 45, "too_early": 0, "kept": 21, "errors": 0, "graded_sides": 20, "series_only_skipped": 56, "pending_sides": 0, "after_cutoff": 0, "states": {"GAVE_UP": 32, "SETTLED": 13}}, "output_path": "runs/sofa/cs2/2026-11-29/settled.json"}
+SOFA_SUMMARY: {"stage": "CS2_SETTLE", "date": "2026-11-30", "verdict": "OK", "metrics": {"events": 48, "too_early": 0, "kept": 17, "errors": 0, "graded_sides": 24, "series_only_skipped": 66, "pending_sides": 66, "after_cutoff": 0, "states": {"GAVE_UP": 3, "SETTLED": 20, "NOT_ON_SOFASCORE": 23, "AWARDED": 1, "MOVED_TO:2026-12-01": 1}}, "output_path": "runs/sofa/cs2/2026-11-30/settled.json"}
+SOFA_SUMMARY: {"stage": "CS2_SETTLE", "date": "2026-12-01", "verdict": "OK", "metrics": {"events": 59, "too_early": 0, "kept": 13, "errors": 0, "graded_sides": 4, "series_only_skipped": 12, "pending_sides": 12, "after_cutoff": 0, "states": {"NOT_ON_SOFASCORE": 44, "SETTLED": 15}}, "output_path": "runs/sofa/cs2/2026-12-01/settled.json"}

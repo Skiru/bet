@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import coupon, dates, daystate, diagram, status
+from . import coupon, dates, daystate, diagram, logstream, status
 from .config import Settings, load_settings, panel_token
 from .security import LocalGuard
 
@@ -35,6 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         sport_pl=SPORT_PL,
         state_labels=diagram.STATE_LABELS,
     )
+    templates.env.filters["utc"] = lambda ts: datetime.fromtimestamp(float(ts), UTC).strftime("%Y-%m-%d %H:%M:%SZ")
     app.state.settings = settings
     app.state.templates = templates
 
@@ -100,5 +102,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if node_id not in st.nodes:
             raise HTTPException(status_code=404, detail="Nie ma takiego etapu.")
         return page(request, "stage.html", date=date, st=st, n=st.nodes[node_id])
+
+    def log_path_or_404(path: str) -> str:
+        try:
+            logstream.resolve_log(settings, path)
+        except logstream.LogPathError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return path
+
+    @app.get("/day/{date}/logs", response_class=HTMLResponse)
+    def day_logs(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        return page(request, "_daylogs.html", date=date, logs=logstream.day_logs(settings, date))
+
+    @app.get("/logs/view", response_class=HTMLResponse)
+    def log_view(request: Request, path: str, back: str = "") -> HTMLResponse:
+        log_path_or_404(path)
+        safe_back = back if back.startswith("/") and not back.startswith("//") else ""
+        return page(request, "log.html", log_path=path, follow=True, back=safe_back)
+
+    @app.get("/logs/stream")
+    def log_stream(request: Request, path: str, follow: int = 1) -> StreamingResponse:
+        target = logstream.resolve_log(settings, log_path_or_404(path))
+        last = request.headers.get("last-event-id")
+        return StreamingResponse(
+            logstream.stream(target, last, follow=bool(follow)),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     return app

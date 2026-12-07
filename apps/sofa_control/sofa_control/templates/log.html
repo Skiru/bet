@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ log_path }} · Sofa Control{% endblock %}
+{% block main %}
+{% if back %}<p><a href="{{ back }}">← wróć</a></p>{% endif %}
+<h1>Log <small class="mono">{{ log_path }}</small></h1>
+<section class="card">{% include "_logview.html" %}</section>
+{% endblock %}

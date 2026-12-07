@@ -12,7 +12,7 @@
     <tr><td>log</td><td>{% if n.log %}<code>{{ n.log }}</code>{% else %}—{% endif %}</td></tr>
   </table>
 </section>
-{% block stage_log %}{% endblock %}
+{% if n.log %}<section class="card"><div class="card-head"><h2>Log</h2></div>{% set log_path = n.log %}{% set follow = true %}{% include "_logview.html" %}</section>{% endif %}
 {% if n.summary %}
 <section class="card">
   <div class="card-head"><h2>Karta SOFA_SUMMARY · {{ n.summary.stage }} · {{ n.summary.verdict }}</h2></div>

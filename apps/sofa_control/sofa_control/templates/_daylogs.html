@@ -1,0 +1,5 @@
+{% if logs %}
+<table class="t compact">
+{% for path, size, mtime in logs %}<tr><td class="mono small"><a href="/logs/view?path={{ path|urlencode }}&back=/day/{{ date }}">{{ path }}</a></td><td class="num muted">{{ (size / 1024)|round(1) }} KB</td><td class="muted">{{ mtime|utc }}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="muted">Brak logów dnia.</p>{% endif %}
