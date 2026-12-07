@@ -418,18 +418,39 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
                 (started.job_id, agent, session_id, date, prompt, dates.utc_now_iso()))
         return redirect(request, f"/talk/{session_id}")
 
-    @app.get("/day/{date}/talk", response_class=HTMLResponse)
-    def talk_fragment(request: Request, date: str) -> HTMLResponse:
-        check_date(date)
+    def talk_session_rows(date: str) -> list[dict[str, Any]]:
         with db.connect(settings) as conn:
-            sessions = [dict(r) for r in conn.execute(
+            return [dict(r) for r in conn.execute(
                 "SELECT session_id, agent, MIN(created_utc) AS started, COUNT(*) AS turns, MIN(prompt) AS first"
                 " FROM agent_runs WHERE date=? AND agent IN ('kupon', 'sofa-analyze') GROUP BY session_id"
                 " ORDER BY started DESC", (date,))]
+
+    @app.get("/day/{date}/talk", response_class=HTMLResponse)
+    def talk_fragment(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        sessions = talk_session_rows(date)
         built = (settings.day_dir(date) / "11_coupon.json").exists()
         blocked = commands_blocked(commands.REGISTRY["talk_kupon"], {"date": date}, jobs.all_holders(settings))
         return page(request, "_talk.html", date=date, sessions=sessions, built=built, blocked=blocked,
                     budget=agents.CONVERSATION_BUDGET_USD)
+
+    @app.get("/day/{date}/talk/sessions", response_class=HTMLResponse)
+    def talk_sessions(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        return page(request, "_talk_sessions.html", date=date, sessions=talk_session_rows(date))
+
+    @app.get("/day/{date}/talk/hours", response_class=HTMLResponse)
+    def talk_hours(request: Request, date: str, target: str = "kupon") -> HTMLResponse:
+        """The coupon's printed legs per local kickoff hour, as a clickable strip for the window field."""
+        check_date(date)
+        if target not in ("kupon", "analyze"):
+            raise HTTPException(status_code=404)
+        c = coupon.coupon_summary(settings, date)
+        rows = (c or {}).get("by_hour_local") if isinstance(c, dict) else None
+        error = c.get("error") if isinstance(c, dict) else None
+        now_key = datetime.now(coupon.LOCAL_TZ).strftime("%Y-%m-%dT%H")
+        return page(request, "_hours.html", date=date, hours=coupon.hour_strip(rows or []), now_key=now_key,
+                    target=target, error=error)
 
     @app.post("/day/{date}/talk/{kind}")
     async def talk_start(request: Request, date: str, kind: str) -> Response:

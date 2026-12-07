@@ -1,0 +1,14 @@
+{% if error %}<p class="muted small">Pasek godzin niedostępny (sonda kuponu: {{ error }}). Wpisz okno ręcznie.</p>
+{% elif not hours %}<p class="muted small">Kupon nie ma nóg z godziną startu - wpisz okno ręcznie.</p>
+{% else %}
+<div class="hourstrip" data-hours>
+{% for h in hours %}<button type="button" class="hr{% if h.key < now_key %} past{% endif %}{% if h.key == now_key %} now{% endif %}{% if not h.legs %} empty{% endif %}"
+  data-h="{{ h.h }}" data-key="{{ h.key }}" data-legs="{{ h.legs }}" data-events="{{ h.events }}" data-builders="{{ h.builders }}"
+  title="{{ '%02d'|format(h.h) }}:00-{{ '%02d'|format((h.h + 1) % 24) }}:00{% if h.next_day %} (następnego dnia){% endif %} · {{ h.legs }} nóg, {{ h.events }} meczów{% if h.builders %}, {{ h.builders }} builderów{% endif %}{% for sp, n in h.sports.items() %}&#10;{{ sport_pl.get(sp, sp) }} {{ n }}{% endfor %}">
+  <span class="bar"><span style="height: {{ [h.pct, 4 if h.legs else 0]|max }}%"></span></span>
+  <span class="n">{{ h.legs or '' }}</span>
+  <span class="lbl">{{ '%02d'|format(h.h) }}</span>
+</button>{% endfor %}
+</div>
+<p class="muted small hours-legend">słupek = nogi kuponu dnia startujące w tej godzinie{% if now_key %} · <span class="now-mark"></span> teraz · szare = już zaczęte{% endif %}</p>
+{% endif %}

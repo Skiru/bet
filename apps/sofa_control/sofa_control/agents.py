@@ -253,7 +253,10 @@ def kupon_args(form: dict[str, str]) -> str:
     if not WINDOW_RE.match(window):
         raise ArgsError("Okno godzin: H-H albo H:MM-H:MM (czas lokalny), np. 11-13.")
     parts = [window]
-    target = (form.get("target") or "").strip().replace(",", ".")
+    target = (form.get("target") or "").strip()
+    if target == "inne":  # the form's "other" chip carries its value in target_custom
+        target = (form.get("target_custom") or "").strip()
+    target = target.replace(",", ".")
     if target:
         if not TARGET_RE.match(target):
             raise ArgsError("Cel: liczba, np. ~4 albo 5.5.")

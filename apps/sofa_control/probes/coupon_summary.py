@@ -14,6 +14,9 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
+
+LOCAL = ZoneInfo("Europe/Warsaw")  # the /kupon window is local time (kupon.md "Window")
 
 
 def _mtime(path: Path) -> str | None:
@@ -32,6 +35,34 @@ def _refusals(path: Path) -> dict[str, int] | None:
     idx = columns.index("reason")
     counts = Counter(row[idx] for row in doc.get("rows") or [] if row[idx] is not None)
     return dict(counts.most_common())
+
+
+def by_hour(singles: list[dict[str, Any]], builders: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Printed legs per local kickoff hour - what a /kupon window would see. Counts only."""
+    hours: dict[str, dict[str, Any]] = {}
+
+    def bucket(kickoff: object) -> dict[str, Any] | None:
+        if not isinstance(kickoff, str) or not kickoff:
+            return None
+        local = datetime.fromisoformat(kickoff.replace("Z", "+00:00")).astimezone(LOCAL)
+        key = local.strftime("%Y-%m-%dT%H")
+        return hours.setdefault(key, {"hour": key, "legs": 0, "events": set(), "builders": 0, "sports": Counter()})
+
+    for s in singles:
+        b = bucket(s.get("kickoff_utc"))
+        if b is not None:
+            b["legs"] += 1
+            b["events"].add(s.get("sofascore_event_id") or s.get("match"))
+            b["sports"][str(s.get("sport") or "football")] += 1
+    for bl in builders:
+        b = bucket(bl.get("kickoff_utc"))
+        if b is not None:
+            b["builders"] += 1
+    return [
+        {"hour": h["hour"], "legs": h["legs"], "events": len(h["events"]), "builders": h["builders"],
+         "sports": dict(h["sports"].most_common())}
+        for _, h in sorted(hours.items())
+    ]
 
 
 def summary(run_dir: Path, date: str) -> dict[str, Any]:
@@ -63,6 +94,7 @@ def summary(run_dir: Path, date: str) -> dict[str, Any]:
             "locked_singles": doc.get("locked_singles"),
             "locked_builders": doc.get("locked_builders"),
             "builders": len(doc.get("builders") or []),
+            "by_hour_local": by_hour(singles, doc.get("builders") or []),
             "removed_by_reads": len(doc.get("removed_by_reads") or []),
             "removed_as_same_event": len(doc.get("removed_as_same_event") or []),
             "read_requests": len(doc.get("read_requests") or []),

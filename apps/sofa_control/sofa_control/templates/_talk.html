@@ -1,33 +1,113 @@
-{# K12: /kupon and /sofa-analyze as conversations (claude -p, --resume) #}
-{% if not built %}<p class="muted">Brak 11_coupon.json - rozmowy działają na zbudowanym dniu.</p>{% endif %}
-<div class="talk-forms">
-<form class="argform" hx-post="/day/{{ date }}/talk/kupon" hx-target="#talk-msg"
-      hx-confirm="/kupon: sesja Claude'a (Opus) czyta nogi przez analityków, pisze slips/ i odczyty kuponu z czatu. Limit {{ budget['kupon'] }} USD. Kontynuować?">
-  <h3>/kupon</h3>
-  <label>okno (czas lokalny) <input type="text" name="window" placeholder="11-13" required pattern="\d{1,2}(:\d{2})?-\d{1,2}(:\d{2})?"></label>
-  <label>cel <input type="text" name="target" placeholder="~2" size="5"></label>
-  <label>kupony <input type="number" name="slips" min="1" max="5" value="1"></label>
-  <label>max nóg <input type="number" name="max_legs" min="1" max="20" placeholder="bez limitu"></label>
-  <label><input type="checkbox" name="builders"> buildery</label>
-  <label><input type="checkbox" name="safest"> pewny</label>
-  <label><input type="checkbox" name="no_shaky"> bez chwiejnych</label>
-  <button class="btn btn-danger" {% if blocked or not built %}disabled title="{{ blocked or 'brak kuponu dnia' }}"{% endif %}>Zacznij /kupon</button>
-</form>
-<form class="argform" hx-post="/day/{{ date }}/talk/analyze" hx-target="#talk-msg"
-      hx-confirm="/sofa-analyze: analitycy czytają zestaw, merge do reads.json / vetoes.json i przebudowa dnia (sofa-analyze.md). Limit {{ budget['sofa-analyze'] }} USD. Kontynuować?">
-  <h3>/sofa-analyze {{ date }}</h3>
-  <label>okno <input type="text" name="window" placeholder="14-17" pattern="\d{1,2}(:\d{2})?-\d{1,2}(:\d{2})?"></label>
-  <label>dodatkowo (pozycje) <input type="text" name="extra" placeholder="12, 40"></label>
-  <label><input type="checkbox" name="section"> sekcja</label>
-  <label>N <input type="number" name="section_n" min="1" max="60" size="3"></label>
-  <button class="btn btn-danger" {% if blocked or not built %}disabled title="{{ blocked or 'brak kuponu dnia' }}"{% endif %}>Zacznij /sofa-analyze</button>
-</form>
+{# K12: /kupon and /sofa-analyze as conversations (claude -p, --resume). Loaded once: the forms keep what
+   you typed; only the session list below refreshes. #}
+{% if not built %}<p class="warnbox">Brak 11_coupon.json - rozmowy działają na zbudowanym dniu (/sofa-day lub przebudowa).</p>{% endif %}
+{% if blocked %}<p class="warnbox">{{ blocked }}</p>{% endif %}
+<div class="talk" data-talk>
+  <div class="talk-tabs" role="tablist">
+    <button type="button" class="talk-tab on" data-tab="kupon" role="tab">
+      <b>/kupon</b><span>kupon z czatu na okno godzin</span></button>
+    <button type="button" class="talk-tab" data-tab="analyze" role="tab">
+      <b>/sofa-analyze</b><span>analitycy czytają nogi kuponu dnia</span></button>
+  </div>
+
+  <form class="talk-pane on" data-pane="kupon" data-cmd="/kupon" hx-post="/day/{{ date }}/talk/kupon" hx-target="#talk-msg"
+        hx-confirm="/kupon: sesja Claude'a (Opus) czyta nogi przez analityków, pisze slips/ i odczyty kuponu z czatu. Limit {{ budget['kupon'] }} USD. Kontynuować?">
+    <div class="step">
+      <div class="step-head"><span class="step-n">1</span><h3>Okno godzin</h3>
+        <span class="muted small">czas lokalny · kliknij godzinę początku, potem końca</span></div>
+      <div class="hours" hx-get="/day/{{ date }}/talk/hours?target=kupon" hx-trigger="load" hx-swap="innerHTML">
+        <p class="muted small">Liczę nogi kuponu na godziny…</p></div>
+      <div class="window-row">
+        <div class="chips" data-quick>
+          <button type="button" class="chip" data-quick-span="2">najbliższe 2 h</button>
+          <button type="button" class="chip" data-quick-span="3">najbliższe 3 h</button>
+          <button type="button" class="chip" data-quick-span="midnight">do północy</button>
+        </div>
+        <label class="window-input">okno <input type="text" name="window" placeholder="np. 11-13" required
+          pattern="\d{1,2}(:\d{2})?-\d{1,2}(:\d{2})?" autocomplete="off" data-window></label>
+      </div>
+      <p class="window-sum muted small" data-window-sum>Nie wybrano okna.</p>
+    </div>
+
+    <div class="step">
+      <div class="step-head"><span class="step-n">2</span><h3>Kurs i liczba nóg</h3></div>
+      <div class="opt-grid">
+        <fieldset class="seg-field"><legend>cel kursu</legend>
+          <div class="seg">
+            <label><input type="radio" name="target" value="" checked><span>bez celu</span></label>
+            {% for t in ["~2", "~3", "~5", "~10"] %}<label><input type="radio" name="target" value="{{ t }}"><span>{{ t }}</span></label>{% endfor %}
+            <label><input type="radio" name="target" value="inne"><span>inny</span></label>
+          </div>
+          <input class="seg-custom" type="text" name="target_custom" placeholder="np. 4,5" size="6" data-custom-for="target">
+        </fieldset>
+        <fieldset class="seg-field"><legend>ile kuponów</legend>
+          <div class="seg">{% for n in range(1, 6) %}<label><input type="radio" name="slips" value="{{ n }}"{% if n == 1 %} checked{% endif %}><span>{{ n }}</span></label>{% endfor %}</div>
+        </fieldset>
+        <fieldset class="seg-field"><legend>najwięcej nóg</legend>
+          <div class="seg">
+            <label><input type="radio" name="max_legs" value="" checked><span>bez limitu</span></label>
+            {% for n in range(2, 7) %}<label><input type="radio" name="max_legs" value="{{ n }}"><span>{{ n }}</span></label>{% endfor %}
+          </div>
+        </fieldset>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head"><span class="step-n">3</span><h3>Opcje</h3></div>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" name="builders"><span class="sw"></span>
+          <span><b>buildery</b><small>wolno brać Bet Buildery dnia (bez ceny - kurs na ekranie Superbetu)</small></span></label>
+        <label class="toggle"><input type="checkbox" name="safest"><span class="sw"></span>
+          <span><b>pewny</b><small>najpewniejsze nogi (--safest, kurs nogi od 1.14)</small></span></label>
+        <label class="toggle"><input type="checkbox" name="no_shaky"><span class="sw"></span>
+          <span><b>bez chwiejnych</b><small>pomija nogi z etykietą odczytu „chwiejna”</small></span></label>
+      </div>
+    </div>
+
+    <div class="talk-foot">
+      <div><span class="muted small">wyśle do Claude'a</span><code class="cmd-preview" data-preview>/kupon</code></div>
+      <span class="muted small">limit {{ budget['kupon'] }} USD · stawka jest Twoja</span>
+      <button class="btn btn-primary btn-lg" {% if blocked or not built %}disabled title="{{ blocked or 'brak kuponu dnia' }}"{% endif %}>Zacznij /kupon</button>
+    </div>
+  </form>
+
+  <form class="talk-pane" data-pane="analyze" data-cmd="/sofa-analyze {{ date }}" hx-post="/day/{{ date }}/talk/analyze" hx-target="#talk-msg"
+        hx-confirm="/sofa-analyze: analitycy czytają zestaw, merge do reads.json / vetoes.json i przebudowa dnia (sofa-analyze.md). Limit {{ budget['sofa-analyze'] }} USD. Kontynuować?">
+    <div class="step">
+      <div class="step-head"><span class="step-n">1</span><h3>Okno godzin</h3>
+        <span class="muted small">puste = 20 najlepszych meczów dnia; z oknem: 20 najlepszych w oknie na świeżych cenach</span></div>
+      <div class="hours" hx-get="/day/{{ date }}/talk/hours?target=analyze" hx-trigger="load" hx-swap="innerHTML">
+        <p class="muted small">Liczę nogi kuponu na godziny…</p></div>
+      <div class="window-row">
+        <div class="chips" data-quick>
+          <button type="button" class="chip" data-quick-span="3">najbliższe 3 h</button>
+          <button type="button" class="chip" data-quick-span="midnight">do północy</button>
+          <button type="button" class="chip" data-quick-span="clear">cały dzień</button>
+        </div>
+        <label class="window-input">okno <input type="text" name="window" placeholder="cały dzień"
+          pattern="\d{1,2}(:\d{2})?-\d{1,2}(:\d{2})?" autocomplete="off" data-window></label>
+      </div>
+      <p class="window-sum muted small" data-window-sum>Cały dzień.</p>
+    </div>
+    <div class="step">
+      <div class="step-head"><span class="step-n">2</span><h3>Co jeszcze przeczytać</h3></div>
+      <div class="opt-grid">
+        <label class="field">dodatkowo - numery pozycji kuponu <input type="text" name="extra" placeholder="np. 12, 40"></label>
+        <div class="field-row">
+          <label class="toggle"><input type="checkbox" name="section"><span class="sw"></span>
+            <span><b>sekcja</b><small>sekcja rynków statystycznych</small></span></label>
+          <label class="field small-field">meczów <input type="number" name="section_n" min="1" max="60" placeholder="N"></label>
+        </div>
+      </div>
+    </div>
+    <div class="talk-foot">
+      <div><span class="muted small">wyśle do Claude'a</span><code class="cmd-preview" data-preview>/sofa-analyze {{ date }}</code></div>
+      <span class="muted small">limit {{ budget['sofa-analyze'] }} USD · zmienia reads.json i przebudowuje dzień</span>
+      <button class="btn btn-danger btn-lg" {% if blocked or not built %}disabled title="{{ blocked or 'brak kuponu dnia' }}"{% endif %}>Zacznij /sofa-analyze</button>
+    </div>
+  </form>
+  <div id="talk-msg"></div>
 </div>
-{% if blocked %}<p class="muted small">{{ blocked }}</p>{% endif %}
-<div id="talk-msg"></div>
-{% if sessions %}
-<h3>Rozmowy dnia</h3>
-<table class="t compact">{% for s in sessions %}
-  <tr><td class="mono small">{{ s.started|hm }}</td><td>{{ s.agent }}</td><td><a href="/talk/{{ s.session_id }}">{{ s.first }}</a></td><td class="muted">{{ s.turns }} tur</td></tr>
-{% endfor %}</table>
-{% endif %}
+<div class="talk-sessions" hx-get="/day/{{ date }}/talk/sessions" hx-trigger="every 30s" hx-swap="innerHTML">
+{% include "_talk_sessions.html" %}
+</div>

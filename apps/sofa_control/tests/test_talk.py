@@ -96,3 +96,39 @@ def _wait_page(c: TestClient, url: str, timeout: float = 15.0) -> str:
             return text
         time.sleep(0.2)
     raise AssertionError("turn still running")
+
+
+def test_kupon_custom_target() -> None:
+    assert agents.kupon_args({"window": "11-13", "target": "inne", "target_custom": "4,5"}) == "11-13 ~4.5"
+    assert agents.kupon_args({"window": "11-13", "target": "inne", "target_custom": ""}) == "11-13"
+    with pytest.raises(agents.ArgsError):
+        agents.kupon_args({"window": "11-13", "target": "inne", "target_custom": "dużo"})
+
+
+def test_hour_strip_fills_gaps_across_midnight() -> None:
+    from sofa_control import coupon
+
+    rows = [{"hour": "2026-12-07T22", "legs": 10, "events": 2, "builders": 1, "sports": {"hockey": 10}},
+            {"hour": "2026-12-08T01", "legs": 5, "events": 1, "builders": 0, "sports": {"basketball": 5}}]
+    strip = coupon.hour_strip(rows)
+    assert [h["h"] for h in strip] == [22, 23, 0, 1]
+    assert [h["legs"] for h in strip] == [10, 0, 0, 5] and strip[0]["pct"] == 100 and strip[3]["pct"] == 50
+    assert [h["next_day"] for h in strip] == [False, False, True, True]
+    assert coupon.hour_strip([]) == []
+
+
+def test_talk_hours_and_sessions_fragments(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sofa_control import coupon
+
+    on = _claude(settings)
+    (on.day_dir(D) / "11_coupon.json").write_text("{}", encoding="utf-8")
+    probe = {"by_hour_local": [{"hour": f"{D}T11", "legs": 49, "events": 11, "builders": 0, "sports": {"tennis": 49}}]}
+    monkeypatch.setattr(coupon, "run_probe", lambda *a, **k: probe)
+    coupon._cache.clear()
+    c, _ = _client(on)
+    r = c.get(f"/day/{D}/talk/hours?target=kupon")
+    assert r.status_code == 200 and 'data-legs="49"' in r.text and "tenis 49" in r.text
+    assert c.get(f"/day/{D}/talk/hours?target=nope").status_code == 404
+    page = c.get(f"/day/{D}/talk").text
+    assert 'name="target_custom"' in page and "/talk/sessions" in page and "every 30s" in page
+    assert "Dziś jeszcze żadnej rozmowy" in c.get(f"/day/{D}/talk/sessions").text

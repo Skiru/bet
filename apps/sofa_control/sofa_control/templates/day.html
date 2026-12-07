@@ -20,6 +20,10 @@
         <div class="card-head"><h2>Start dnia</h2><span class="muted small">kolejność z sofa-day: co zrobione, co następne, co stoi</span></div>
         <div id="runner" hx-get="/day/{{ date }}/runner" hx-trigger="load, every 15s" hx-swap="innerHTML"><p class="muted">Liczę plan dnia…</p></div>
       </section>
+      <section class="card card-talk">
+        <div class="card-head"><h2>Kupon z czatu i odczyty</h2><span class="muted small">rozmowa z Claude'em: /kupon i /sofa-analyze</span></div>
+        <div hx-get="/day/{{ date }}/talk" hx-trigger="load" hx-swap="innerHTML"><p class="muted">Ładuję…</p></div>
+      </section>
       <section class="card">
         <div class="card-head"><h2>Przebieg etapów</h2></div>
         <div id="board" hx-get="/day/{{ date }}/board" hx-trigger="load, every 15s" hx-swap="innerHTML"><p class="muted">Czytam logi…</p></div>
@@ -27,10 +31,6 @@
       <section class="card">
         <div class="card-head"><h2>Kupon</h2></div>
         <div id="coupon" hx-get="/day/{{ date }}/coupon" hx-trigger="load, every 60s" hx-swap="innerHTML"><p class="muted">Czytam kupon…</p></div>
-      </section>
-      <section class="card">
-        <div class="card-head"><h2>Rozmowy z Claude'em</h2><span class="muted small">/kupon i /sofa-analyze</span></div>
-        <div hx-get="/day/{{ date }}/talk" hx-trigger="load, every 30s" hx-swap="innerHTML"></div>
       </section>
     </div>
     <aside class="day-rail">

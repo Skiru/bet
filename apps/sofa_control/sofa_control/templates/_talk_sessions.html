@@ -1,0 +1,7 @@
+{% if sessions %}
+<h3>Rozmowy dnia</h3>
+<div class="sessions">{% for s in sessions %}
+  <a class="session" href="/talk/{{ s.session_id }}"><span class="tag {{ 'tag-AGENT' if s.agent == 'kupon' else 'tag-k-PISZE' }}">{{ s.agent }}</span>
+    <span class="mono">{{ s.first }}</span><span class="when">{{ s.started|hm }} · {{ s.turns }} tur</span></a>
+{% endfor %}</div>
+{% else %}<p class="muted small">Dziś jeszcze żadnej rozmowy.</p>{% endif %}
