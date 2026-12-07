@@ -1,0 +1,4 @@
+#!/bin/sh
+# Start the Sofa Control panel (127.0.0.1:8790) with its own uv environment.
+cd "$(dirname "$0")/.." || exit 2
+exec ./.venv/bin/python -m sofa_control "$@"

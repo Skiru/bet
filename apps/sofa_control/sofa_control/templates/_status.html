@@ -1,0 +1,22 @@
+{% set s = result.status %}
+<div class="status-head">
+  <span class="verdict st-{{ s.verdict or 'BROKEN' }}">{{ status_labels.get(s.verdict, s.verdict or 'BRAK WERDYKTU') }}</span>
+  <span class="muted">exit {{ result.exit_code }} · stan na {{ s.at_utc or '?' }}</span>
+</div>
+{% if result.stderr.strip() %}<pre class="log err">{{ result.stderr[-4000:] }}</pre>{% endif %}
+<div class="tiles-groups">
+{% for title, items in groups %}
+  <div class="tile-group">
+    <h3>{{ title }}</h3>
+    <div class="tiles">
+    {% for c in items %}
+      <div class="tile st-{{ c.status }}" x-data="{open:false}" @click="open=!open">
+        <div class="tile-top"><span class="dot"></span><b>{{ c.name }}</b><span class="tile-st">{{ status_labels.get(c.status, c.status) }}</span></div>
+        <div class="tile-detail" :class="open ? 'open' : ''">{{ c.detail }}</div>
+      </div>
+    {% endfor %}
+    </div>
+  </div>
+{% endfor %}
+</div>
+{% if s.other_lines %}<details><summary class="muted">Pozostałe linie wyjścia ({{ s.other_lines|length }})</summary><pre class="log">{{ s.other_lines|join('\n') }}</pre></details>{% endif %}

@@ -1,0 +1,4 @@
+--- BOARD ---
+SOFA_SUMMARY: {"stage": "BOARD", "verdict": "OK", "metrics": {"total_fixtures": 888, "football_fixtures": 710, "tennis_fixtures": 178, "elapsed_s": 0.42}, "output_path": "runs/sofa/2026-12-06/01_board.json"}
+BOARD: OK (exit 0)
+SOFA_SUMMARY: {"stage": "PIPELINE", "verdict": "OK", "run_id": "3da19bfc7fea", "metrics": {"stages": [{"stage": "BOARD", "label": "BOARD", "verdict": "OK"}], "fixtures_incomplete": null}, "output_path": "runs/sofa/2026-12-06"}

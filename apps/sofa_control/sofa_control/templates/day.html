@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ date }} · Sofa Control{% endblock %}
+{% block topright %}
+  <form class="datepick" onsubmit="location.href='/day/'+this.d.value; return false;">
+    <a class="btn btn-ghost" href="/day/{{ prev }}" title="dzień wcześniej">◀</a>
+    <input type="date" name="d" value="{{ date }}" onchange="this.form.requestSubmit()">
+    <a class="btn btn-ghost" href="/day/{{ next }}" title="dzień później">▶</a>
+    {% if date != today %}<a class="btn btn-ghost" href="/day/{{ today }}">dziś</a>{% endif %}
+  </form>
+{% endblock %}
+{% block main %}
+  <h1>Dzień {{ date }}{% if date == today %} <small>(dziś, UTC)</small>{% endif %}</h1>
+  {% if not day_exists %}<p class="muted">Brak katalogu <code>runs/sofa/{{ date }}/</code> - dzień nie był budowany.</p>{% endif %}
+  {% block day_extra %}{% endblock %}
+  <section class="card">
+    <div class="card-head">
+      <h2>Status dnia <small>day_status.py --date {{ date }}</small></h2>
+      <button class="btn" hx-get="/day/{{ date }}/status?fresh=1" hx-target="#status" hx-indicator="#status-spin">Odśwież</button>
+      <span id="status-spin" class="htmx-indicator muted">liczę…</span>
+    </div>
+    <div id="status" hx-get="/day/{{ date }}/status" hx-trigger="load" hx-swap="innerHTML">
+      <p class="muted">Uruchamiam day_status.py (offline, ~3 s)…</p>
+    </div>
+  </section>
+{% endblock %}

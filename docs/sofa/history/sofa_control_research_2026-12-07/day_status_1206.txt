@@ -1,0 +1,24 @@
+# day status 2026-12-06 at 2026-12-07T09:15:14Z (read-only, no network)
+OK          offer                  newest 2026-12-06T09:15:24Z (24.0 h ago), oldest 2026-12-06T08:40:46Z (24.6 h ago), 830 offers; a rebuild needs <= 45 min
+OK          sport:hockey           newest snapshot 2026-12-07T09:05:00Z (10 min ago)
+OK          sport:basketball       newest snapshot 2026-12-07T09:05:01Z (10 min ago)
+OK          sport:volleyball       newest snapshot 2026-12-07T08:34:25Z (41 min ago)
+OK          sport:cs2              newest snapshot 2026-12-07T09:01:13Z (14 min ago)
+OK          loop:capture_closing   not running; no printed official leg left to close
+OK          loop:paper_capture     not running; nothing left to capture
+OK          loop:shadow_daily      done; last step 2026-12-07T05:27:34Z (3.8 h ago)
+OK          loop:cs2_daily         done; last step 2026-12-07T05:15:03Z (4.0 h ago)
+NOT_CHECKED bridge                 no network here and no stored check result (check_bridge.py writes none) - last FIXTURE_CHECK 2026-12-06T09:34:27.076790Z: 1060 read through it, 47 UNVERIFIED
+OK          backfill               no driver left stopped by a STOP in the last 12 h
+OK          ledger                 491 rows; MISMATCH 0; D-1 2026-12-05: 6 variant(s) recorded
+WARN        clv                    5235/5315 printed official legs past their window have a close (7298 printed; 1983 one-sided, no devig); closing.jsonl present
+OK          coupon                 11_coupon.json 2026-12-06T09:40:48.319879Z (23.6 h ago), not older than its sources (08_confidence.json 2026-12-06T09:34:29.884312Z, 08_confidence_sports.json 2026-12-06T09:34:36.422118Z)
+OK          start                  first print 2026-12-06T09:22:42Z: 75 of 697 football fixtures (11%) had started
+OK          icloud                 /Users/mkoziol/Library/Mobile Documents/com~apple~CloudDocs/Kupony/06.12.2026: pdf + html equal to the local render
+OK          settleability          sofa_settleability.2026-12-06.json
+NOT_CHECKED line_evidence          refitted since for 2026-12-07 (at 2026-12-07T08:04:06+00:00)
+WARN        fixtures               1107 checked, UNVERIFIED 47 (16346594, 16356411, 16356416, 16603975, 16614259, 16650797, 16670844, 16679810, 16729587, 16748305)
+OK          identity               basketball 273/278 (98%); cs2 29/32 (91%); hockey 139/139 (100%); volleyball 89/129 (69%)
+OK          sport_history          2026-12-05: 891/897 pinned games finished in the history (99%); below 80% run refresh_sport_history.py
+
+verdict: WARN
