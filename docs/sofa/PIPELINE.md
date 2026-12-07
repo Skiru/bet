@@ -2176,6 +2176,15 @@ test 10-22..10-29): kalibracja wydrukowanych piłka +1,3 pp, tenis +1,0, hokej
 kalibracji, nie przewaga. Koszykówka, siatkówka, CS2 zostają przy jednym
 offsecie klucza. Raport: `docs/sofa/history/OFFSET_WG_ODLEGLOSCI_OD_CENY_2026-10-30.md`.
 
+**Waga ściągania K = 800 od 2026-12-08 00:00Z** (`epochs.PRICE_GAP_SHRINK_K_800_FROM_UTC`,
+zgoda operatora 2026-12-07, grupa ledgera „od 12-08”): średnia luka klucza w przedziale d
+jest ściągana do puli sportu z wagą 800 linii zamiast 200. K wynika z budowanego dnia
+i zegara budowy (`epochs.price_gap_shrink_k`), nie z pliku - przebudowa 12-07 po
+porannym dopasowaniu 12-08 dalej czyta 200. Pomiar pre-rejestrowany, poza próbą
+(1,98 mln linii 11-07..12-06): log loss −0,00014 [−0,00017; −0,00012], drugi split
+tak samo, żaden sport gorszy, kalibracja drukowanych bez zmian; ok. 57 nóg dziennie
+wymienia się w każdą stronę. Raport: `docs/sofa/history/POMIAR_OFFSET_GAP_K_2026-12-07.md`.
+
 COUPON pyta „czy to warte ceny". CONFIDENCE pyta **inne pytanie**: „jak często
 to się w ogóle zdarza". Na 6187 wierszach z realną ceną model **przegrywa**
 pierwszy spór z samą ceną (Brier 0,2067 wobec 0,1845), a na 1 868 474

@@ -3706,6 +3706,32 @@ def price_gap_offset_sports(date: str,
     return PRICE_GAP_OFFSET_SPORTS
 
 
+# The line-evidence gap offset's shrink weight K (bet.sofa.line_evidence.
+# LineEvidence.gap_offset: a key's mean gap in its d bucket shrunk toward the
+# sport's with K lines): 200 before, 800 from this switch, by the day being
+# built and the build clock - read at CONFIDENCE / SPORT_CONFIDENCE time, so
+# a rebuild of an earlier day keeps 200 whatever the morning's evidence file
+# says. Pre-registered out-of-sample measurement 2026-12-07 (docs/sofa/
+# history/POMIAR_OFFSET_GAP_K_2026-12-07.md, V1g; K chosen inside the
+# training window, edge of the grid 0..800): log loss on 1.98 M settled
+# Superbet lines 11-07..12-06 -0.00014 [-0.00017, -0.00012], split from
+# 11-21 -0.00013 [-0.00016, -0.00011]; no sport worse, printed calibration
+# unchanged. Operator go 2026-12-07 ("install if better than current").
+# K stays in line_evidence.UNFITTED_CONSTANTS (chosen on a grid).
+PRICE_GAP_SHRINK_K_800_FROM_UTC: datetime | None = datetime(
+    2026, 12, 8, 0, 0, 0, tzinfo=UTC)
+PRICE_GAP_SHRINK_K_BEFORE = 200  # == line_evidence.PRICE_GAP_SHRINK_K (test)
+PRICE_GAP_SHRINK_K_800 = 800
+
+
+def price_gap_shrink_k(date: str, build_at: datetime | None = None) -> int:
+    """The gap offset's shrink weight K on the day being built and the build
+    clock (PRICE_GAP_SHRINK_K_800_FROM_UTC)."""
+    if _audit_1023_on(PRICE_GAP_SHRINK_K_800_FROM_UTC, date, build_at):
+        return PRICE_GAP_SHRINK_K_800
+    return PRICE_GAP_SHRINK_K_BEFORE
+
+
 # A football leg whose correctness depends on how strong the favourite is
 # (bet.sofa.rating_market_gap.DEPENDENT: favourite's team goals UNDER,
 # underdog's team goals OVER, the underdog's result, underdog / draw or under)

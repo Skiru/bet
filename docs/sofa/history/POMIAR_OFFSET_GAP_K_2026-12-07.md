@@ -275,6 +275,35 @@ przełącznik wyglądałby tak (**nie wdrożony**):
 Moja rekomendacja: nie włączać tylko dla tego wyniku. Zmienia ~57 nóg dziennie
 w każdą stronę bez różnicy w kalibracji.
 
+## Wdrożenie K = 800 (zgoda operatora 2026-12-07: „TAK!!!! WDROZ INSTALUJ”)
+
+Wbrew rekomendacji powyżej operator zdecydował się włączyć K = 800 na podstawie reguł
+„lepsze od zainstalowanego = instaluj” (11-06) i „najpierw statystyka” (12-04). V1g
+przechodzi na obu splitach, żaden sport nie wychodzi gorzej.
+
+- **Przełącznik:** `epochs.PRICE_GAP_SHRINK_K_800_FROM_UTC` = 2026-12-08 00:00Z,
+  `epochs.price_gap_shrink_k(date, build_at)` (200 przed, 800 od). Dzień 12-07 nie jest
+  ruszany.
+- **Skąd czytane K:** z budowanego dnia i zegara budowy. `LineEvidence.price_gap_shrink_k`
+  przekazują wszystkie miejsca ładowania (`run_confidence`, `run_sport_confidence`,
+  `verify_legs` ×2, `audit_variants`). Wartość z dnia wygrywa z polem pliku. Pole
+  `price_gap_shrink_k` w `config/sofa_superbet_line_evidence.json` jest tylko zapisem K
+  dnia `--before`. Przebudowa 12-07 po porannym refitcie 12-08 dalej czyta 200.
+- **Bez refitu:** K jest czytane, nie dopasowywane. `PRICE_GAP_SHRINK_K` zostaje w
+  `UNFITTED_CONSTANTS`.
+- **Ledger:** nowa grupa „od 12-08” (`audit_ledger.PRICE_GAP_K800_EPOCH_FROM_DATE`).
+- **E2E na kopii 12-07:** przebieg w scratchu, zegar budowy 08:51Z, przełącznik
+  przesunięty na 12-07 i porównany z wyłączonym.
+  - CONFIDENCE: zmienia się 1 045 pewności (912 piłka, 133 tenis), max |Δ| 3,5 pp.
+    Wypada 13 nóg (piłka), wchodzi 9 (6 piłka, 3 tenis).
+  - SPORT_CONFIDENCE: zmienia się tylko hokej (13 pewności, 1 noga wypada). Koszykówka,
+    siatkówka i CS2 bez zmian.
+  - Prawdziwe pliki 12-07 (08_confidence, 08_confidence_sports, 11_coupon, PDF) mają md5
+    identyczne jak przed próbą.
+- **Bramki:** pytest `tests/sofa` 7 287 passed / 3 skipped, ruff czysty, mypy --strict
+  418 plików bez uwag, rejestr testów 53 / 0. Test:
+  `tests/sofa/test_price_gap_shrink_k800.py`.
+
 ## Uboczne (nie badane głębiej)
 
 - Siatkówka: offset klucza (`points_handicap` −0,22, `points_total` −0,27)
@@ -287,8 +316,13 @@ w każdą stronę bez różnicy w kalibracji.
 
 ## Poza zakresem
 
-Kupon 12-05 ma 30 pozycji z meczu 16462494, mimo że `SAME_EVENT_DEDUP` jest
-aktywny. Nie badane tutaj.
+Kupon 12-05 ma 30 pozycji z meczu 16462494 (FC Barcelona – Celta Vigo).
+Sprawdzone 2026-12-07: **to nie jest błąd**. `SAME_EVENT_DEDUP` drukuje raz
+ten sam wynik zapisany pod dwiema nazwami rynku (`bet.sofa.leg_identity`,
+coupon-rules „One event, one leg”). Nie ogranicza meczu do jednej nogi.
+30 pozycji to 30 różnych rynków lub linii. Bloki innych meczów tego dnia
+mają do 75 pozycji. Reguła tego dnia działała: usunęła 91 duplikatów
+(`11_coupon.json` `same_event_dedup.removed`).
 
 ## Załącznik: PREREG (kopia 1:1 z data/refit_2026-12-07/PREREG.md)
 

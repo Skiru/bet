@@ -1000,6 +1000,8 @@ def build(date: str, runs_dir: str, calibration_path: Path, forecaster: Forecast
     evidence = (LineEvidence.load(path, v2=v2,
                                   bucket_deff=epochs.bucket_design_effect(date, at),
                                   price_gap_sports=epochs.price_gap_offset_sports(
+                                      date, at),
+                                  price_gap_shrink_k=epochs.price_gap_shrink_k(
                                       date, at))
                 if epochs.line_evidence(date, at) else None)
     fixture_status = fs.load(Path(runs_dir) / date)

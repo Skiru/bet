@@ -190,16 +190,22 @@ class LineEvidence:
     # epochs.price_gap_offset_sports: the sports whose offset is read by the
     # leg's d bucket (gap_offset) instead of the key's one number.
     price_gap_sports: frozenset[str] = frozenset()
+    # epochs.price_gap_shrink_k: the gap offset's shrink weight K of the day
+    # being built (it wins over the file's `price_gap_shrink_k`); None - the
+    # file's K, else PRICE_GAP_SHRINK_K.
+    price_gap_shrink_k: int | None = None
 
     @staticmethod
     def load(path: Path | str = DEFAULT_EVIDENCE, v2: bool = False,
              bucket_deff: bool = False,
-             price_gap_sports: frozenset[str] = frozenset()) -> LineEvidence:
+             price_gap_sports: frozenset[str] = frozenset(),
+             price_gap_shrink_k: int | None = None) -> LineEvidence:
         p = Path(path)
         if not p.exists():
-            return LineEvidence({}, v2, bucket_deff, price_gap_sports)
+            return LineEvidence({}, v2, bucket_deff, price_gap_sports,
+                                price_gap_shrink_k)
         return LineEvidence(json.loads(p.read_text(encoding="utf-8")), v2,
-                            bucket_deff, price_gap_sports)
+                            bucket_deff, price_gap_sports, price_gap_shrink_k)
 
     def deff_for(self, sport: str, key: str, p: float) -> float:
         """The design effect a no-curve key's bucket is divided by."""
@@ -263,7 +269,8 @@ class LineEvidence:
             return None
         cell = (self._entry(sport, key).get("printable_by_gap") or {}).get(label) or {}
         n = int(cell.get("n") or 0)
-        k = int(self.doc.get("price_gap_shrink_k", PRICE_GAP_SHRINK_K))
+        k = (self.price_gap_shrink_k if self.price_gap_shrink_k is not None
+             else int(self.doc.get("price_gap_shrink_k", PRICE_GAP_SHRINK_K)))
         mean = (float(cell.get("gap_sum") or 0.0) + k * float(pool["gap"])) / (n + k) \
             if n + k > 0 else float(pool["gap"])
         return round(min(mean, 0.0), 4), label

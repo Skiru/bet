@@ -664,6 +664,29 @@ key-limited the same evening and staged for 12-05 00:00Z only where the frozen A
 | partial-feed floors (correctness, no switch; commit 238eee92, `HISTORY_PARSER_VERSION` 2026-12-04.1) | at once | `metrics.PARTIAL_FEED_MIN_TOTAL`: on a payload without the full-feed marker a match total of fouls 1-5, throw-ins <= 16, goal kicks <= 4 (corners <= 1 as before) is a provider placeholder - not recorded in SAMPLES, the rating history, the cache replay and SETTLE (`zero_pair_not_recorded` clause c) | fouls 1-5 rose from <= 1.8% of partial payloads before 10-12 to 59-67% in 10-19..11-02 (21 competitions, ~27.5 -> 11.6 a match); negative binomial on both teams' other matches: 953 seen vs 0.8 genuine (fouls), 871 vs 3.0 (throw-ins), 1,113 vs 5.3 (goal kicks), precision >= 99%; shots on target no floor (best cut 80-87%). No settled row since 08-01 and no leg of 12-04 affected. `docs/sofa/evidence/fouls_partial_feed_2026-12-04.json`, `partial_feed_rest_2026-12-04.json` |
 | agents' forecast block (display) | reports of 12-05 (`report_check` PROGNOZA) | `bet.sofa.leg_forecast`: every read leg carries a code-computed block (expected count, the sample's distribution, the line's position) in `read_set` / `build_slip`; analysts quote it, never recompute; display only, never a gate (commit eeeab330) | core rule 12-04 |
 
+### Line-evidence gap offset K 800 (2026-12-08 00:00Z; operator's go 2026-12-07 "TAK!!!! WDROZ INSTALUJ"; ledger group "od 12-08")
+
+`PRICE_GAP_SHRINK_K_800_FROM_UTC` (`epochs.price_gap_shrink_k(date, build_at)`): the
+gap offset (`LineEvidence.gap_offset`, football / tennis / hockey) shrinks a key's
+mean gap in its d bucket toward the sport's with K = 800 lines instead of 200. K is
+taken by the day being built and the build clock (`LineEvidence.price_gap_shrink_k`,
+passed by every loader: `run_confidence`, `run_sport_confidence`, `verify_legs`,
+`audit_variants`) and wins over the file's `price_gap_shrink_k`, which
+`fit_line_evidence.py` now writes as a record of the --before day's K - a rebuild of
+12-07 after the 12-08 morning fit still reads 200. No refit (K is read, not fitted);
+`PRICE_GAP_SHRINK_K` stays in `UNFITTED_CONSTANTS` (grid choice). Evidence: the
+pre-registered measurement of 2026-12-07 (section (d), V1g; K chosen inside the
+training window, grid edge 0..800): log loss on 1.98 M settled Superbet lines
+11-07..12-06 -0.00014 [-0.00017, -0.00012], T2 from 11-21 -0.00013 [-0.00016,
+-0.00011]; no sport worse; printed calibration unchanged; ~57 legs a day swapped each
+way. Under the operator's rule "better than installed = install" (11-06) and the core
+rule "statistics first" (12-04). E2E on a scratch copy of 12-07 at its build clock
+(08:51Z), switch moved to 12-07 vs off: CONFIDENCE 1,045 football / tennis
+confidences moved (max |d| 3.5 pp), 13 legs out / 9 in; SPORT_CONFIDENCE only hockey
+moved (13 legs, 1 out), basketball / volleyball / CS2 identical; the real day's
+files unchanged (md5). Test `tests/sofa/test_price_gap_shrink_k800.py`. Report
+`docs/sofa/history/POMIAR_OFFSET_GAP_K_2026-12-07.md` ("Wdrożenie").
+
 ### Measured sports - other live facts
 
 - Basketball A7 hybrid (2026-10-15 11:29:38Z, operator "WŁĄCZ JUŻ DZISIAJ",
@@ -1350,8 +1373,8 @@ lenient of 252; no offset (V3) worse log loss in football / tennis / hockey, ent
 -6.8 pp [-7.7, -5.9]. The real under-statement is bucket 0 (d < -0.05, offset 0 by rule,
 +3.6..+4.2 pp) - raising it would let the price raise a confidence: not proposed. K = 800
 (V1, grid edge) PASSED formally, log loss -0.00014 [-0.00017, -0.00012], >= 0.70 lines ~0,
-~57 legs a day swapped each way at equal calibration - not switched on (operator's call;
-switch sketched in the report). Family pool (V2 / V2K) worse. Band cap off (V5) NOT_PASSED
+~57 legs a day swapped each way at equal calibration - switched on by the operator's go
+from 2026-12-08 00:00Z (section (a), "Line-evidence gap offset K 800"). Family pool (V2 / V2K) worse. Band cap off (V5) NOT_PASSED
 (bb / CS2 / vb entering legs -12..-16 pp); in football the capped legs realise at their
 confidence (-0.7 [-1.9, +0.6], T2 +0.3 [-1.1, +1.7]; ~200 legs a day) - a lead needing its
 own pre-registration. Cards OVER bucket 4 (Barcelona - Celta 12-05): 19 train / 29 test

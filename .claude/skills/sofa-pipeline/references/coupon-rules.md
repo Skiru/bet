@@ -121,7 +121,9 @@ and a miss recorded before a rule's switch never blocks that rule.
     `CONCENTRATION_MAX` 50% of the lines - which can raise another CS2 key;
     football / tennis / hockey from 2026-10-30 08:45Z read the offset by the
     leg's d = curve - 1/odds bucket instead, `PRICE_GAP_OFFSET`: the key's
-    printable lines in that bucket shrunk to the sport's, K 200, never above 0;
+    printable lines in that bucket shrunk to the sport's, K 200 (K 800 from
+    2026-12-08 00:00Z, `PRICE_GAP_SHRINK_K_800_FROM_UTC`, by the day and the
+    build clock, never by the file), never above 0;
     printed calibration +1-2 pp out of sample, ROI unchanged - 10-30 mixed), and
   - the **price-band cap** (`PRICE_BANDS` 1.30 / 1.60 / 2.20, cell
     `MIN_CAP_CELL` 20): what the key's lines at this `p` realised in this band,

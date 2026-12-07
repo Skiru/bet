@@ -153,7 +153,7 @@ EPOCH_GROUPS = ("do 10-04", "10-05 rano", "stats_only", "od 10-09", "od 10-12",
                 "od 11-02", "od 11-03", "11-05 mieszany", "od 11-06",
                 "11-06 mieszany", "od 11-07", "od 11-08",
                 "11-09 mieszany", "od 11-10", "od 11-22", "od 12-02",
-                "12-04 mieszany", "od 12-05")
+                "12-04 mieszany", "od 12-05", "od 12-08")
 REFIT_EPOCH_FROM_DATE = "2026-10-09"
 PLAYER_EPOCH_FROM_DATE = "2026-10-12"
 REFIT_1013_MIXED_DATE = "2026-10-13"
@@ -349,10 +349,17 @@ READ_ANNOTATE_EPOCH_FROM_DATE = "2026-12-02"
 # 14:45Z, prints no leg.)
 STATS_FIRST_1204_MIXED_DATE = "2026-12-04"
 STATS_FIRST_EPOCH_FROM_DATE = "2026-12-05"
+# epochs.PRICE_GAP_SHRINK_K_800_FROM_UTC (2026-12-08 00:00Z, measurement
+# docs/sofa/history/POMIAR_OFFSET_GAP_K_2026-12-07.md): the line-evidence gap
+# offset shrinks a key toward its sport with K 800 instead of 200 - legs of
+# football / tennis / hockey enter and leave, a new epoch.
+PRICE_GAP_K800_EPOCH_FROM_DATE = "2026-12-08"
 
 
 def epoch_group(row: dict[str, Any]) -> str:
     if row.get("epoch") == "stats_only":
+        if str(row.get("date", "")) >= PRICE_GAP_K800_EPOCH_FROM_DATE:
+            return "od 12-08"
         if str(row.get("date", "")) >= STATS_FIRST_EPOCH_FROM_DATE:
             return "od 12-05"
         if str(row.get("date", "")) == STATS_FIRST_1204_MIXED_DATE:

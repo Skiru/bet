@@ -528,7 +528,12 @@ def main() -> int:
         "price_bands": [list(b) for b in le.PRICE_BANDS],
         # epochs.PRICE_GAP_OFFSET: the d = curve - 1/odds buckets
         "price_gap_edges": list(le.PRICE_GAP_EDGES),
-        "price_gap_shrink_k": le.PRICE_GAP_SHRINK_K,
+        # epochs.price_gap_shrink_k: the K the --before day reads (a record -
+        # CONFIDENCE / SPORT_CONFIDENCE take K from the switch by the day
+        # being built and the build clock, never from this field)
+        "price_gap_shrink_k": epochs.price_gap_shrink_k(
+            args.before,
+            datetime.fromisoformat(args.before).replace(tzinfo=UTC)),
         "keys": keys,
         "bands": bands,
         "sport_printable": sport_printable,
