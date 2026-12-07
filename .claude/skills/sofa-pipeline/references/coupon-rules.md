@@ -123,7 +123,10 @@ and a miss recorded before a rule's switch never blocks that rule.
     leg's d = curve - 1/odds bucket instead, `PRICE_GAP_OFFSET`: the key's
     printable lines in that bucket shrunk to the sport's, K 200 (K 800 from
     2026-12-08 00:00Z, `PRICE_GAP_SHRINK_K_800_FROM_UTC`, by the day and the
-    build clock, never by the file), never above 0;
+    build clock, never by the file), never above 0; basketball joins the gap
+    offset from 2026-12-08 00:00Z (`BB_PRICE_GAP_OFFSET`), and basketball /
+    volleyball / CS2 apply their offset only to lines with a curve >= 0.70
+    (`LINE_EVIDENCE_OFFSET_SCOPE`; below, the curve stands);
     printed calibration +1-2 pp out of sample, ROI unchanged - 10-30 mixed), and
   - the **price-band cap** (`PRICE_BANDS` 1.30 / 1.60 / 2.20, cell
     `MIN_CAP_CELL` 20): what the key's lines at this `p` realised in this band,

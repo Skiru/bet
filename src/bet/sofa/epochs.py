@@ -3703,7 +3703,39 @@ def price_gap_offset_sports(date: str,
     (PRICE_GAP_OFFSET_FROM_UTC on the day being built and the build clock)."""
     if not _audit_1023_on(PRICE_GAP_OFFSET_FROM_UTC, date, build_at):
         return frozenset()
+    if _audit_1023_on(BB_PRICE_GAP_OFFSET_FROM_UTC, date, build_at):
+        return PRICE_GAP_OFFSET_SPORTS | {"basketball"}
     return PRICE_GAP_OFFSET_SPORTS
+
+
+# Basketball joins the gap-bucket offset, and basketball / volleyball / CS2
+# read a line-evidence offset only on a line whose curve is >= PRINTABLE_FROM
+# (0.70) - the lines the offset is measured on; below it the curve stands
+# (offset 0, the band cap still applies). Pre-registered measurement
+# 2026-12-07 (docs/sofa/history/POMIAR_LINE_EVIDENCE_SPORTY_2026-12-07.md;
+# confirmatory split test 10-24..11-06, not worse on 11-07..12-06 and
+# 11-21..12-06): basketball gap + scope (VBgs) log loss -0.00036 [-0.00043,
+# -0.00030], printed realised - confidence -9.9 -> +5.1 pp (legs it drops
+# realised -20.0 pp); volleyball scope (VV2) -0.153 [-0.164, -0.142], CS2
+# scope (VCs) -0.0059 [-0.0081, -0.0037], printed legs unchanged. The gap
+# offset for volleyball / CS2 and basketball's gap offset without the scope
+# did NOT pass. Operator 2026-12-07 ("WLACZYC JAK TYLKO BEDZIE LEPIEJ").
+BB_PRICE_GAP_OFFSET_FROM_UTC: datetime | None = datetime(
+    2026, 12, 8, 0, 0, 0, tzinfo=UTC)
+LINE_EVIDENCE_OFFSET_SCOPE_FROM_UTC: datetime | None = datetime(
+    2026, 12, 8, 0, 0, 0, tzinfo=UTC)
+LINE_EVIDENCE_OFFSET_SCOPE_SPORTS: frozenset[str] = frozenset(
+    {"basketball", "volleyball", "cs2"})
+
+
+def line_evidence_offset_scope_sports(date: str,
+                                      build_at: datetime | None = None
+                                      ) -> frozenset[str]:
+    """The sports whose line-evidence offset touches only lines with a curve
+    >= 0.70 (LINE_EVIDENCE_OFFSET_SCOPE_FROM_UTC, day + build clock)."""
+    if not _audit_1023_on(LINE_EVIDENCE_OFFSET_SCOPE_FROM_UTC, date, build_at):
+        return frozenset()
+    return LINE_EVIDENCE_OFFSET_SCOPE_SPORTS
 
 
 # The line-evidence gap offset's shrink weight K (bet.sofa.line_evidence.

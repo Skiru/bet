@@ -194,18 +194,21 @@ class LineEvidence:
     # being built (it wins over the file's `price_gap_shrink_k`); None - the
     # file's K, else PRICE_GAP_SHRINK_K.
     price_gap_shrink_k: int | None = None
+    # epochs.line_evidence_offset_scope_sports: the sports whose offset (the
+    # key's or the gap bucket's) touches only a line whose curve is >=
+    # PRINTABLE_FROM - the lines it is measured on; below, the curve stands.
+    offset_scope_sports: frozenset[str] = frozenset()
 
     @staticmethod
     def load(path: Path | str = DEFAULT_EVIDENCE, v2: bool = False,
              bucket_deff: bool = False,
              price_gap_sports: frozenset[str] = frozenset(),
-             price_gap_shrink_k: int | None = None) -> LineEvidence:
+             price_gap_shrink_k: int | None = None,
+             offset_scope_sports: frozenset[str] = frozenset()) -> LineEvidence:
         p = Path(path)
-        if not p.exists():
-            return LineEvidence({}, v2, bucket_deff, price_gap_sports,
-                                price_gap_shrink_k)
-        return LineEvidence(json.loads(p.read_text(encoding="utf-8")), v2,
-                            bucket_deff, price_gap_sports, price_gap_shrink_k)
+        doc = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        return LineEvidence(doc, v2, bucket_deff, price_gap_sports,
+                            price_gap_shrink_k, offset_scope_sports)
 
     def deff_for(self, sport: str, key: str, p: float) -> float:
         """The design effect a no-curve key's bucket is divided by."""
@@ -355,9 +358,12 @@ class LineEvidence:
         NO_LINE_EVIDENCE. `base` is the curve's (value, source, n) at p."""
         offset = 0.0
         if base is not None:
+            in_scope = not (sport in self.offset_scope_sports
+                            and float(base[0]) < PRINTABLE_FROM)
             by_gap = self.gap_offset(sport, key, float(base[0]), float(odds)) \
-                if sport in self.price_gap_sports and odds else None
-            offset = by_gap[0] if by_gap is not None else self.offset(sport, key)
+                if in_scope and sport in self.price_gap_sports and odds else None
+            offset = (by_gap[0] if by_gap is not None
+                      else self.offset(sport, key) if in_scope else 0.0)
             value = round(max(float(base[0]) + offset, 0.0), 4)
             tag = f"sbd{by_gap[1]}" if by_gap is not None else "sb"
             source = f"{base[1]}{offset:+.4f}{tag}" if offset < 0.0 else base[1]

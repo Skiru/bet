@@ -124,7 +124,9 @@ never cached as a verified name.
   schedule term (11-09 11:30Z); per-family sample window for five centres
   (12-04 15:00Z, `FOOTBALL_SAMPLE_WINDOW`; fouls_1h_total from 12-05).
   Line evidence gap offset K 800 (12-08, `PRICE_GAP_SHRINK_K_800`;
-  football / tennis / hockey; K by the day, never by the file).
+  football / tennis / hockey; K by the day, never by the file); basketball
+  on the gap offset and bb / vb / CS2 offset only on curve >= 0.70 (12-08,
+  `BB_PRICE_GAP_OFFSET`, `LINE_EVIDENCE_OFFSET_SCOPE`).
   Tennis - rating score winner (10-24), point model (11-06, 20 keys),
   per-set handicap from the point model (11-06 17:30Z), ITF decider format
   by round and its soft format in games totals (12-05). NBA player

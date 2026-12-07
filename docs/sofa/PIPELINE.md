@@ -2185,6 +2185,15 @@ porannym dopasowaniu 12-08 dalej czyta 200. Pomiar pre-rejestrowany, poza prób�
 tak samo, żaden sport gorszy, kalibracja drukowanych bez zmian; ok. 57 nóg dziennie
 wymienia się w każdą stronę. Raport: `docs/sofa/history/POMIAR_OFFSET_GAP_K_2026-12-07.md`.
 
+**Koszykówka w offsecie według odległości od ceny i zakres offsetu sportów od 2026-12-08 00:00Z**
+(`epochs.BB_PRICE_GAP_OFFSET_FROM_UTC`, `epochs.LINE_EVIDENCE_OFFSET_SCOPE_FROM_UTC`, grupa ledgera
+„od 12-08”): koszykówka czyta offset według przedziału d jak piłka, tenis i hokej. Koszykówka,
+siatkówka i CS2 odejmują offset tylko od linii z krzywą ≥ 0,70 (na takich liniach jest mierzony);
+niżej zostaje krzywa, a limit pasma kursu działa dalej. Pomiar pre-rejestrowany, split
+potwierdzający 10-24..11-06: koszykówka log loss −0,00036 [−0,00043; −0,00030], drukowane nogi
+−9,9 → +5,1 pp (wypadające realizowały −20,0 pp); siatkówka −0,153, CS2 −0,0059, drukowane bez
+zmian. Raport: `docs/sofa/history/POMIAR_LINE_EVIDENCE_SPORTY_2026-12-07.md`.
+
 COUPON pyta „czy to warte ceny". CONFIDENCE pyta **inne pytanie**: „jak często
 to się w ogóle zdarza". Na 6187 wierszach z realną ceną model **przegrywa**
 pierwszy spór z samą ceną (Brier 0,2067 wobec 0,1845), a na 1 868 474

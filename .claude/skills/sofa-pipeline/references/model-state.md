@@ -687,6 +687,29 @@ moved (13 legs, 1 out), basketball / volleyball / CS2 identical; the real day's
 files unchanged (md5). Test `tests/sofa/test_price_gap_shrink_k800.py`. Report
 `docs/sofa/history/POMIAR_OFFSET_GAP_K_2026-12-07.md` ("Wdrożenie").
 
+### Line-evidence offset scope + basketball gap offset (2026-12-08 00:00Z; operator 2026-12-07 "WLACZYC JAK TYLKO BEDZIE LEPIEJ"; ledger group "od 12-08")
+
+`LINE_EVIDENCE_OFFSET_SCOPE_FROM_UTC` (`epochs.line_evidence_offset_scope_sports`:
+basketball, volleyball, CS2; `LineEvidence.offset_scope_sports`): the key's (or gap
+bucket's) offset touches only a line whose curve is >= `PRINTABLE_FROM` 0.70 - the lines it
+is measured on; below, the curve stands (offset 0; the band cap still applies, so a
+line whose offset disappears may now meet the cap). `BB_PRICE_GAP_OFFSET_FROM_UTC`:
+`price_gap_offset_sports` adds basketball (the fit already writes its gap pools). Both by
+the day and the build clock, passed by every loader. Pre-registered measurement
+(`data/refit_2026-12-07b/PREREG.md`, `scripts/sofa/measure_line_evidence_sports.py`):
+confirmatory split train < 10-24 / test 10-24..11-06 (the leads were found on 11-07..12-06),
+not worse on 11-07..12-06 and 11-21..12-06. PASSED: basketball gap + scope (VBgs) log
+loss -0.00036 [-0.00043, -0.00030] / -0.00011 / -0.00011, printed realised - confidence
+-9.9 -> +5.1 pp (S1; legs it drops realised -20.0 pp [-30.8, -8.9]), S2 -6.3 -> +1.2;
+volleyball scope (VV2) -0.153 [-0.164, -0.142], CS2 scope (VCs) -0.0059 [-0.0081, -0.0037],
+printed legs unchanged. NOT_PASSED: basketball gap without scope (worse below 0.70),
+basketball scope alone (printed -9.9 pp stays), volleyball / CS2 gap offset (printed
+calibration worse). E2E on a scratch copy of 12-07 (08:51Z, switches moved to 12-07 vs
+off): football / tennis / hockey identical; 5 basketball `quarter_1x2` legs at 0.702 drop;
+volleyball / CS2 printed identical; below 0.70 532 sport rows raised (max 0.6991), 32
+lowered (band cap or basketball gap). Test `tests/sofa/test_line_evidence_offset_scope.py`.
+Open lead: the volleyball curve below 0.70 under-states by ~+9 pp after VV2 (not printable).
+
 ### Measured sports - other live facts
 
 - Basketball A7 hybrid (2026-10-15 11:29:38Z, operator "WŁĄCZ JUŻ DZISIAJ",

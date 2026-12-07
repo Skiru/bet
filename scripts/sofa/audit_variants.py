@@ -504,6 +504,8 @@ def audit_sport_legs(runs_dir: str, date: str, doc: dict[str, Any],
                                   price_gap_sports=epochs.price_gap_offset_sports(
                                       date, at),
                                   price_gap_shrink_k=epochs.price_gap_shrink_k(
+                                      date, at),
+                                  offset_scope_sports=epochs.line_evidence_offset_scope_sports(
                                       date, at))
                 if epochs.line_evidence(date, at) else None)
     out: list[str] = []

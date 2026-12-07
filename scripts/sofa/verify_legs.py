@@ -409,6 +409,8 @@ def sport_day(runs_dir: Path, date: str, doc: dict[str, Any],
                                       price_gap_sports=epochs.price_gap_offset_sports(
                                           date, at),
                                       price_gap_shrink_k=epochs.price_gap_shrink_k(
+                                          date, at),
+                                      offset_scope_sports=epochs.line_evidence_offset_scope_sports(
                                           date, at))
                     if epochs.line_evidence(date, at) else None)
         if cal is not None:
@@ -511,7 +513,8 @@ def day_evidence(date: str, now: datetime) -> LineEvidence | None:
         v2=epochs.line_evidence_v2(date, now),
         bucket_deff=epochs.bucket_design_effect(date, now),
         price_gap_sports=epochs.price_gap_offset_sports(date, now),
-        price_gap_shrink_k=epochs.price_gap_shrink_k(date, now))
+        price_gap_shrink_k=epochs.price_gap_shrink_k(date, now),
+        offset_scope_sports=epochs.line_evidence_offset_scope_sports(date, now))
 
 
 def rebuild_at_price(raw: Mapping[str, Any], new_odds: float,

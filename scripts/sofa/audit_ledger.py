@@ -353,6 +353,10 @@ STATS_FIRST_EPOCH_FROM_DATE = "2026-12-05"
 # docs/sofa/history/POMIAR_OFFSET_GAP_K_2026-12-07.md): the line-evidence gap
 # offset shrinks a key toward its sport with K 800 instead of 200 - legs of
 # football / tennis / hockey enter and leave, a new epoch.
+# The same day: basketball joins the gap-bucket offset and basketball /
+# volleyball / CS2 read their offset only on lines with a curve >= 0.70
+# (epochs.BB_PRICE_GAP_OFFSET_FROM_UTC, LINE_EVIDENCE_OFFSET_SCOPE_FROM_UTC,
+# docs/sofa/history/POMIAR_LINE_EVIDENCE_SPORTY_2026-12-07.md) - one group.
 PRICE_GAP_K800_EPOCH_FROM_DATE = "2026-12-08"
 
 
