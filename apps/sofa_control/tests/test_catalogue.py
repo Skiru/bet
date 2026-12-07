@@ -35,15 +35,29 @@ def test_real_catalogue_classes(cat_settings: Settings) -> None:
     assert by["rebuild_day.py"].klass in ("PISZE", "ZGODA")
 
 
+# The only scripts the static registry may start (rule guard, plan section 5 / 8).
+ALLOWED_SCRIPTS = {
+    "day_status.py", "audit_ledger.py", "audit_clv.py", "read_set.py", "rebuild_day.py", "build_coupon_html.py",
+    "run_boosts.py", "report_market_coverage.py",
+}
+# run_pipeline --only values that are coupon stages (never from the panel; SHEET only with a go - not here)
+FORBIDDEN_ONLY = {"SHEET", "COUPON", "CONFIDENCE", "COUPON_ASSEMBLY", "PDF", "FIXTURE_CHECK", "SPORT_CONFIDENCE"}
+
+
 def test_registry_never_holds_coupon_stages_or_refits() -> None:
     """Rule guard (plan section 8): the static registry."""
+    dummy = Settings()
     for cmd in commands.REGISTRY.values():
-        dummy = Settings()
-        argv = " ".join(cmd.argv(dummy, {"date": "2026-12-06"}, dummy.state_dir))
-        script = argv.split()[1].rsplit("/", 1)[-1]
-        assert not catalogue.FORBIDDEN.search(script) or cmd.effect == commands.WRITE, cmd.id
-        for word in ("run_confidence", "build_coupon_pdf", "prepare_refit", "fit_", "--only", "SOFA_NOW"):
-            assert word not in argv, (cmd.id, word)
+        argv = cmd.argv(dummy, {"date": "2026-12-06"}, dummy.state_dir)
+        script = argv[1].rsplit("/", 1)[-1]
+        assert script in ALLOWED_SCRIPTS or script == "run_pipeline.py", (cmd.id, script)
+        if "--only" in argv:
+            assert argv[argv.index("--only") + 1] not in FORBIDDEN_ONLY, cmd.id
+        joined = " ".join(argv)
+        for word in ("run_confidence", "build_coupon_pdf", "build_coupon.py", "prepare_refit", "fit_", "SOFA_NOW"):
+            assert word not in joined, (cmd.id, word)
+        if script == "rebuild_day.py" and "--dry-run" not in argv:
+            assert cmd.effect == commands.WRITE and cmd.confirm, cmd.id
 
 
 def test_build_argv_validation(cat_settings: Settings) -> None:

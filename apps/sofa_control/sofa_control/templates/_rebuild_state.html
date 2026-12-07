@@ -1,0 +1,10 @@
+{% if not rb %}<p class="muted">Brak rebuild_bg.log.</p>
+{% else %}
+<p>{% if rb.final %}<b class="v-{{ rb.final.verdict }}">{{ rb.final.verdict }}</b> · run {{ rb.final.run_id }}{% elif rb.current %}<b class="v-RUNNING">trwa: [{{ rb.current.index }}/{{ rb.current.total }}] {{ rb.current.name }}</b>{% else %}<b class="v-PARTIAL">bez SOFA_SUMMARY REBUILD (przerwana?)</b>{% endif %}
+ <span class="muted">· log zmieniony {{ mtime }}</span>
+ {% if rb.steps %}{% set total = rb.steps[-1].total %}{% set done = rb.steps|selectattr('verdict')|list|length %}
+ <progress max="{{ total }}" value="{{ done }}"></progress> {{ done }}/{{ total }}{% endif %}</p>
+{% if rb.inserted %}<p class="muted small">wstawione: {% for n, r in rb.inserted %}{{ n }} ({{ r }}){% endfor %}</p>{% endif %}
+<table class="t compact">{% for st in rb.steps %}<tr><td class="num">{{ st.index }}/{{ st.total }}</td><td class="mono">{{ st.name }}</td><td class="v-{{ st.verdict or 'RUNNING' }}">{{ st.verdict or 'trwa' }}{% if st.exit_code is not none %} (exit {{ st.exit_code }}){% endif %}</td><td class="muted small">{{ st.detail or st.reason }}</td></tr>{% endfor %}</table>
+{% if rb.step_log %}<p class="muted small">wyjście kroków: <a href="/logs/view?path={{ rb.step_log|replace(repo_prefix, '')|urlencode }}">{{ rb.step_log }}</a></p>{% endif %}
+{% endif %}

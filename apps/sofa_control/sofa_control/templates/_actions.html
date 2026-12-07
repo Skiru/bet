@@ -1,7 +1,8 @@
 <div class="actions">
-{% for r in rows %}
-  <form class="action" hx-post="/actions/{{ r.cmd.id }}" hx-target="#action-msg" hx-swap="innerHTML">
-    <input type="hidden" name="date" value="{{ date }}">
+<p><a class="btn" href="/day/{{ date }}/rebuild">Przebudowa: plan → wykonaj ▸</a></p>
+{% for r in rows if r.cmd.group == 'akcje' %}
+  <form class="action" hx-post="/actions/{{ r.cmd.id }}" hx-target="#action-msg" hx-swap="innerHTML"{% if r.cmd.confirm %} hx-confirm="{{ r.cmd.confirm }}"{% endif %}>
+    <input type="hidden" name="date" value="{{ date }}"><input type="hidden" name="confirm" value="1">
     <button class="btn {% if r.cmd.effect == 'WRITE' %}btn-danger{% endif %}" {% if r.blocked %}disabled title="{{ r.blocked }}"{% else %}title="{{ r.cmd.description }}"{% endif %}>
       {{ r.cmd.title }}</button>
     <span class="tag tag-{{ r.cmd.effect }}">{{ {'READ': 'CZYTA', 'WRITE': 'PISZE', 'AGENT': 'AGENT'}[r.cmd.effect] }}</span>

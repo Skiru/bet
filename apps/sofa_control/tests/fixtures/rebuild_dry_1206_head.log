@@ -1,0 +1,12 @@
+REBUILD 2026-12-06 epoch=stats_only sports_on_coupon=True runs_dir=/Users/mkoziol/projects/bet/runs/sofa now=2026-12-06T09:32:23.539053+00:00
+  note: OFFER fresh: oldest open price 18 min old <= 30 min
+  note: SHADOW fresh: every open event priced within 150 min
+  note: CS2 fresh
+  note: SHEET kept: built under 'stats_only'
+  plan  1. BRIDGE           LATE_RESOLVE asks Sofascore
+            $ PYTHON scripts/sofa/ensure_bridge.py
+  plan  2. LATE_RESOLVE     15 board entries with no fixture start more than 20 min ahead (epochs.late_resolve): new fixtures only, through OFFER / SAMPLES / SHEET --event-ids
+            $ PYTHON scripts/sofa/run_late_resolve.py --date 2026-12-06
+  plan  3. COUPON           06_coupon.json older than the sheet / vetoes / reads: keeps audit_coupon in step (the priced selector, not the coupon)
+            $ PYTHON scripts/sofa/run_pipeline.py --date 2026-12-06 --only COUPON --run-id rebuild-c8b0c8e1
+  plan  4. FIXTURE_CHECK    fresh /event start and status before CONFIDENCE (K12/K14); no bridge = UNVERIFIED, nothing refused

@@ -4,5 +4,6 @@
 {% if job.date %}<p><a href="/day/{{ job.date }}">← dzień {{ job.date }}</a> · <a href="/jobs">wszystkie zadania</a></p>{% endif %}
 <h1>{{ job.title }} <small>{{ job.date or '' }}</small></h1>
 <section class="card"><div id="jobstate" hx-get="/jobs/{{ job.id }}/state" hx-trigger="every 3s" hx-swap="innerHTML">{% include "_jobstate.html" %}</div></section>
+{% if job.command_id in ('rebuild', 'rebuild_evening') and job.date %}<section class="card"><h2>Kroki przebudowy</h2><div hx-get="/day/{{ job.date }}/rebuild/state" hx-trigger="load, every 3s"></div></section>{% endif %}
 {% if job.log_path %}<section class="card">{% set log_path = job.log_path %}{% set follow = true %}{% include "_logview.html" %}</section>{% endif %}
 {% endblock %}

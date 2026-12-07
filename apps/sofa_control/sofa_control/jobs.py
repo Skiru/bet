@@ -84,6 +84,9 @@ def start(
         raise JobRefused(
             "Akcje piszące są wyłączone (state/settings.json execute_enabled=false). Panel jest w Fazie A/B."
         )
+    refusal = cmd.precheck(settings, params)
+    if refusal:
+        raise JobRefused(refusal)
     resources = cmd.resources(params)
     if commands.HEAVY in resources:
         mem = psutil.virtual_memory()

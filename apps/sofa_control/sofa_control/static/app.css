@@ -154,3 +154,5 @@ table.compact td { padding: 3px 8px; }
 .argform { display: flex; flex-direction: column; gap: 6px; }
 .arg { display: grid; grid-template-columns: 220px 220px 1fr; gap: 10px; align-items: center; }
 .arg input[type=text], .arg input[type=number], .arg input[type=date], .arg select { font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+.warnbox { border: 1px solid var(--warn); background: var(--warn-bg); border-radius: 7px; padding: 8px 10px; }
+progress { vertical-align: middle; width: 160px; }

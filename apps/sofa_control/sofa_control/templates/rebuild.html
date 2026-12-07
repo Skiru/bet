@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Przebudowa {{ date }} · Sofa Control{% endblock %}
+{% block main %}
+<p><a href="/day/{{ date }}">← dzień {{ date }}</a></p>
+<h1>Przebudowa dnia {{ date }} <small>rebuild_day.py - jedyna droga (nigdy etapy ręcznie)</small></h1>
+{% if refusal %}<section class="card"><p class="err"><b>Odmowa przed startem:</b> {{ refusal }}</p></section>{% endif %}
+<section class="card">
+  <div class="card-head"><h2>1. Plan (dry-run)</h2>
+    <form hx-post="/actions/rebuild_dry" hx-target="#dry-msg"><input type="hidden" name="date" value="{{ date }}">
+      <button class="btn" {% if blocked.rebuild_dry or refusal %}disabled title="{{ blocked.rebuild_dry or refusal }}"{% endif %}>Ułóż plan (dry-run)</button></form>
+    <span id="dry-msg"></span>
+  </div>
+  {% if dry %}
+    <p class="muted">dry-run <a href="/jobs/{{ dry.job.id }}">{{ dry.job.id }}</a> · {{ dry.job.status }}{% if dry.job.exit_code is not none %} exit {{ dry.job.exit_code }}{% endif %}
+      {% if dry.age_min is not none %} · {{ dry.age_min|round|int }} min temu{% endif %}
+      {% if dry.fresh %}<span class="v-OK">· plan świeży</span>{% else %}<span class="v-PARTIAL">· plan nieważny (stary, nieukończony albo bez DRY_RUN) - ułóż nowy</span>{% endif %}</p>
+    {% if dry.job.status == 'RUNNING' %}<div hx-get="/day/{{ date }}/rebuild" hx-trigger="every 3s" hx-select="main" hx-target="main" hx-swap="outerHTML"></div>{% endif %}
+    {% for r in dry.refused %}<p class="err">{{ r }}</p>{% endfor %}
+    {% if dry.rb.notes %}<h3>Notatki</h3><ul class="notes">{% for n in dry.rb.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+    {% if dry.rb.plan %}<h3>Kroki</h3>
+    <table class="t compact">{% for i, name, reason in dry.rb.plan %}<tr><td class="num">{{ i }}</td><td class="mono">{{ name }}</td><td>{{ reason }}</td></tr>{% endfor %}</table>{% endif %}
+  {% else %}<p class="muted">Brak planu z panelu dla tego dnia.</p>{% endif %}
+</section>
+<section class="card">
+  <h2>2. Wykonaj</h2>
+  <p class="warnbox">⚠ {{ confirm_text }}</p>
+  {% for kind in ('rebuild', 'rebuild_evening') %}
+  <form class="action" hx-post="/day/{{ date }}/rebuild/execute" hx-target="#exec-msg" hx-confirm="{{ cmds[kind].title }} {{ date }}: {{ confirm_text }}">
+    <input type="hidden" name="dry_job" value="{{ dry.job.id if dry else '' }}">
+    <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="confirm" value="1">
+    {% set why = refusal or blocked[kind] or (none if (dry and dry.fresh) else 'Najpierw świeży plan (dry-run, max ' ~ max_age|int ~ ' min).') %}
+    <button class="btn btn-danger" {% if why %}disabled title="{{ why }}"{% endif %}>{{ cmds[kind].title }}</button>
+    <span class="muted small">{{ cmds[kind].description }}</span>
+    {% if why %}<span class="muted small">· {{ why }}</span>{% endif %}
+  </form>
+  {% endfor %}
+  <div id="exec-msg"></div>
+</section>
+<section class="card"><h2>Ostatnia przebudowa (rebuild_bg.log)</h2>
+  <div hx-get="/day/{{ date }}/rebuild/state" hx-trigger="load, every 5s"></div>
+</section>
+<section class="card"><h2>3. Po przebudowie</h2>
+  <p class="muted">Status iCloud: kafel <code>icloud</code> w statusie dnia (day_status). Na WARN - kopia przez build_coupon_html (sofa-day 9). Dalej: weryfikacja (sofa-day 8, K8).</p>
+  {% for cid in ('coupon_html', 'boosts', 'market_coverage') %}
+  <form class="action" hx-post="/actions/{{ cid }}" hx-target="#after-msg" hx-confirm="{{ cmds[cid].confirm }}">
+    <input type="hidden" name="date" value="{{ date }}"><input type="hidden" name="confirm" value="1">
+    <button class="btn btn-danger" {% if blocked[cid] %}disabled title="{{ blocked[cid] }}"{% endif %}>{{ cmds[cid].title }}</button>
+    <span class="muted small">{{ cmds[cid].description }}</span>
+  </form>
+  {% endfor %}
+  <div id="after-msg"></div>
+</section>
+{% endblock %}

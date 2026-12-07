@@ -14,7 +14,20 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import catalogue, commands, coupon, dates, daystate, diagram, jobs, live, logstream, status
+from . import (
+    catalogue,
+    commands,
+    coupon,
+    dates,
+    daystate,
+    diagram,
+    jobs,
+    live,
+    logstream,
+    parsers,
+    rebuild_rules,
+    status,
+)
 from .config import Settings, load_settings, panel_token
 from .security import LocalGuard
 
@@ -58,6 +71,7 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
         sport_pl=SPORT_PL,
         state_labels=diagram.STATE_LABELS,
         loop_labels=LOOP_LABELS,
+        repo_prefix=str(settings.repo_root) + "/",
     )
     templates.env.filters["utc"] = lambda ts: datetime.fromtimestamp(float(ts), UTC).strftime("%Y-%m-%d %H:%M:%SZ")
     app.state.settings = settings
@@ -156,14 +170,77 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
         return refusal_text(hit) if hit else None
 
     @app.post("/actions/{command_id}")
-    def start_action(request: Request, command_id: str, date: str = Form("")) -> Response:
+    def start_action(request: Request, command_id: str, date: str = Form(""), confirm: str = Form("")) -> Response:
         cmd = commands.get(command_id)
         if cmd is None:
             raise HTTPException(status_code=404, detail="Nieznana komenda.")
         if cmd.needs_date:
             check_date(date)
+        if command_id in ("rebuild", "rebuild_evening"):
+            return HTMLResponse('<p class="err">Przebudowa tylko przez ekran planu (dry-run → Wykonaj).</p>', 409)
+        if cmd.confirm and confirm != "1":
+            return HTMLResponse(f'<p class="err">Wymaga potwierdzenia: {cmd.confirm}</p>', status_code=409)
         try:
             started = jobs.start(settings, command_id, {"date": date})
+        except jobs.JobRefused as exc:
+            return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
+        return redirect(request, f"/jobs/{started.job_id}")
+
+    def latest_job(date: str, command_id: str) -> dict[str, Any] | None:
+        found = [j for j in jobs.list_jobs(settings, date=date, limit=100) if j["command_id"] == command_id]
+        return found[0] if found else None
+
+    def dry_run_view(job: dict[str, Any] | None) -> dict[str, Any] | None:
+        if job is None or not job.get("log_path"):
+            return None
+        path = settings.repo_root / job["log_path"]
+        text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
+        rb = parsers.parse_rebuild_log(text)
+        summary = next((x for x in parsers.summaries(text) if x.get("stage") == "REBUILD"), None)
+        refused = [line for line in text.splitlines() if line.startswith("REFUSED")]
+        age = rebuild_rules.age_minutes(job.get("ended_utc"))
+        return {"job": job, "rb": rb, "summary": summary, "refused": refused, "age_min": age,
+                "fresh": rebuild_rules.dry_run_ok(job, summary)}
+
+    @app.get("/day/{date}/rebuild", response_class=HTMLResponse)
+    def rebuild_page(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        jobs.refresh(settings)
+        refusal = commands.rebuild_refusal(settings, {"date": date})
+        dry = dry_run_view(latest_job(date, "rebuild_dry"))
+        holders = jobs.all_holders(settings)
+        blocked = {cid: commands_blocked(commands.REGISTRY[cid], {"date": date}, holders)
+                   for cid in ("rebuild", "rebuild_evening", "coupon_html", "boosts", "market_coverage", "rebuild_dry")}
+        return page(request, "rebuild.html", date=date, refusal=refusal, dry=dry, blocked=blocked,
+                    confirm_text=commands.REBUILD_CONFIRM, cmds=commands.REGISTRY,
+                    max_age=rebuild_rules.DRY_RUN_MAX_AGE_MIN)
+
+    @app.get("/day/{date}/rebuild/state", response_class=HTMLResponse)
+    def rebuild_state(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        path = settings.day_dir(date) / "rebuild_bg.log"
+        rb = parsers.parse_rebuild_log(path.read_text(encoding="utf-8", errors="replace")) if path.exists() else None
+        mtime = daystate.iso_mtime(path) if path.exists() else None
+        return page(request, "_rebuild_state.html", date=date, rb=rb, mtime=mtime)
+
+    @app.post("/day/{date}/rebuild/execute")
+    def rebuild_execute(
+        request: Request, date: str, dry_job: str = Form(""), kind: str = Form("rebuild"), confirm: str = Form("")
+    ) -> Response:
+        check_date(date)
+        if kind not in ("rebuild", "rebuild_evening"):
+            raise HTTPException(status_code=400)
+        if confirm != "1":
+            return HTMLResponse('<p class="err">Wymaga potwierdzenia.</p>', status_code=409)
+        jobs.refresh(settings)
+        job = jobs.get_job(settings, dry_job) if dry_job else None
+        view = dry_run_view(job) if job and job["command_id"] == "rebuild_dry" and job["date"] == date else None
+        if not view or not view["fresh"]:
+            return HTMLResponse(
+                f'<p class="err">Najpierw świeży plan: dry-run tego dnia zakończony DRY_RUN, nie starszy niż '
+                f'{rebuild_rules.DRY_RUN_MAX_AGE_MIN} min.</p>', status_code=409)
+        try:
+            started = jobs.start(settings, kind, {"date": date})
         except jobs.JobRefused as exc:
             return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
         return redirect(request, f"/jobs/{started.job_id}")
