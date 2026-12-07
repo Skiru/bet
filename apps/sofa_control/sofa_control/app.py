@@ -14,7 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import commands, coupon, dates, daystate, diagram, jobs, live, logstream, status
+from . import catalogue, commands, coupon, dates, daystate, diagram, jobs, live, logstream, status
 from .config import Settings, load_settings, panel_token
 from .security import LocalGuard
 
@@ -198,6 +198,40 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
         except jobs.JobRefused as exc:
             return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
         return HTMLResponse(f'<p class="muted">{msg}</p>')
+
+    @app.get("/catalogue", response_class=HTMLResponse)
+    def catalogue_page(request: Request) -> HTMLResponse:
+        entries = catalogue.load(settings)
+        sections: dict[str, list[catalogue.Entry]] = {}
+        for e in entries:
+            sections.setdefault(e.section, []).append(e)
+        return page(request, "catalogue.html", sections=sections, total=len(entries),
+                    runnable=sum(1 for e in entries if e.runnable))
+
+    @app.get("/catalogue/{name}", response_class=HTMLResponse)
+    def catalogue_entry(request: Request, name: str, date: str = "") -> HTMLResponse:
+        entry = catalogue.find(settings, name)
+        if entry is None:
+            raise HTTPException(status_code=404, detail="Nie ma takiego skryptu w katalogu.")
+        history = [j for j in jobs.list_jobs(settings, limit=500) if j["command_id"] == f"cat:{name}"
+                   or (j["argv"] and len(j["argv"]) > 1 and str(j["argv"][1]).endswith("/" + name))][:30]
+        return page(request, "catalogue_entry.html", e=entry, history=history,
+                    default_date=date if dates.valid_date(date) else dates.today_utc())
+
+    @app.post("/catalogue/{name}/run")
+    async def catalogue_run(request: Request, name: str) -> Response:
+        entry = catalogue.find(settings, name)
+        if entry is None:
+            raise HTTPException(status_code=404)
+        form = {k: str(v) for k, v in (await request.form()).items()}
+        try:
+            argv, date = catalogue.build_argv(settings, entry, form)
+            started = jobs.start(
+                settings, f"cat:{name}", {"date": date or ""}, argv_override=argv, command=catalogue.command_for(entry)
+            )
+        except (catalogue.FormError, jobs.JobRefused) as exc:
+            return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
+        return redirect(request, f"/jobs/{started.job_id}")
 
     def log_path_or_404(path: str) -> str:
         try:

@@ -26,6 +26,8 @@ from .dates import utc_now_iso
 from .parsers import parse_summary
 from .pipeline import child_env, read_tail
 
+HEAVY_MAX_MEMORY_PERCENT = 80  # memory note 11-18: replay x3 + backfill = 60 GB, OOM killed the bridge
+
 
 class JobRefused(RuntimeError):
     pass
@@ -73,8 +75,9 @@ def start(
     params: dict[str, str],
     extra_env: dict[str, str] | None = None,
     argv_override: list[str] | None = None,
+    command: commands.Command | None = None,
 ) -> Started:
-    cmd = commands.get(command_id)
+    cmd = command or commands.get(command_id)
     if cmd is None:
         raise JobRefused(f"Nieznana komenda {command_id}.")
     if cmd.effect == commands.WRITE and not settings.execute_enabled:
@@ -82,6 +85,13 @@ def start(
             "Akcje piszące są wyłączone (state/settings.json execute_enabled=false). Panel jest w Fazie A/B."
         )
     resources = cmd.resources(params)
+    if commands.HEAVY in resources:
+        mem = psutil.virtual_memory()
+        if mem.percent > HEAVY_MAX_MEMORY_PERCENT:
+            raise JobRefused(
+                f"Zablokowane: pamięć zajęta w {mem.percent:.0f}% (> {HEAVY_MAX_MEMORY_PERCENT}%). "
+                "Ciężki job obok pętli i mostka = ryzyko OOM (11-18)."
+            )
     blocking = locks.conflicts(resources, all_holders(settings))
     if blocking:
         raise JobRefused(locks.refusal_text(blocking))
@@ -118,7 +128,7 @@ def start(
             "INSERT INTO jobs (id, command_id, title, effect, date, argv, cwd, log_path, runner_pid,"
             " runner_create_time, started_utc, status, resources, origin) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
-                job_id, command_id, cmd.title, cmd.effect, params.get("date"), json.dumps(argv),
+                job_id, cmd.id, cmd.title, cmd.effect, params.get("date"), json.dumps(argv),
                 str(settings.repo_root), _rel(settings, log), runner.pid, rct, utc_now_iso(), "RUNNING",
                 json.dumps(sorted(resources)), "panel",
             ),

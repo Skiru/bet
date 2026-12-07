@@ -146,3 +146,11 @@ table.compact td { padding: 3px 8px; }
 .tag { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; border-radius: 4px; padding: 1px 5px; border: 1px solid; }
 .tag-READ { color: var(--ok); } .tag-WRITE { color: var(--broken); } .tag-AGENT { color: var(--accent); }
 .j-RUNNING { color: var(--run); } .j-DONE { color: var(--ok); } .j-LOST, .j-ABORTED { color: var(--broken); } .j-ENDED { color: var(--muted); }
+
+/* catalogue */
+.catbar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.catbar input[type=search] { font: inherit; padding: 5px 9px; min-width: 300px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); }
+.tag-k-CZYTA { color: var(--ok); } .tag-k-PISZE { color: var(--warn); } .tag-k-ZGODA, .tag-k-ZAKAZ { color: var(--broken); } .tag-k-DEBUG { color: var(--nc); }
+.argform { display: flex; flex-direction: column; gap: 6px; }
+.arg { display: grid; grid-template-columns: 220px 220px 1fr; gap: 10px; align-items: center; }
+.arg input[type=text], .arg input[type=number], .arg input[type=date], .arg select { font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }

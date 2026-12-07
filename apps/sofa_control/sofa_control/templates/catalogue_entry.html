@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ e.name }} · Katalog{% endblock %}
+{% block main %}
+<p><a href="/catalogue">← katalog</a></p>
+<h1 class="mono">{{ e.name }} <span class="tag tag-k-{{ e.klass }}">{{ e.klass }}</span></h1>
+<section class="card">
+  <p>{{ e.raw.desc_pl }}</p>
+  <table class="t compact">
+    <tr><td>sekcja</td><td>{{ e.section }}</td></tr>
+    <tr><td>skutki</td><td>{{ e.effects|join(', ') }} <span class="muted small">({{ e.raw.side_effects_confidence }})</span></td></tr>
+    <tr><td>ręcznie</td><td>{{ e.by_hand }}{% if e.raw.by_hand_reason %} - {{ e.raw.by_hand_reason }}{% endif %}{% if e.raw.by_hand_source %} <span class="muted small">[{{ e.raw.by_hand_source }}]</span>{% endif %}</td></tr>
+    <tr><td>czas</td><td>{{ e.raw.runtime or '—' }}</td></tr>
+    <tr><td>log</td><td>{{ e.raw.log_file or '—' }}</td></tr>
+    {% if e.raw.notes %}<tr><td>uwagi</td><td>{{ e.raw.notes }}</td></tr>{% endif %}
+    <tr><td>wywołanie</td><td class="mono small">{{ e.raw.invocation }}</td></tr>
+  </table>
+  {% if e.raw.presets_from_commands_md %}<h3>Z commands.md</h3>
+  {% for p in e.raw.presets_from_commands_md %}<pre class="log">{{ p.command }}{% if p.comment %}   # {{ p.comment }}{% endif %}</pre>{% endfor %}{% endif %}
+</section>
+<section class="card">
+{% if e.runnable %}
+  <h2>Uruchom (tylko odczyt){% if e.heavy %} <small>- trzyma zasób CIĘŻKI (jeden ciężki job naraz, kontrola pamięci)</small>{% endif %}</h2>
+  <form class="argform" hx-post="/catalogue/{{ e.name|urlencode }}/run" hx-target="#run-msg">
+  {% for a in e.arguments %}
+    <label class="arg">
+      <span class="mono">{{ a.flag }}{% if a.required %} *{% endif %}</span>
+      {% if a.type == 'bool' %}<input type="checkbox" name="{{ a.flag }}">
+      {% elif a.type == 'choice' and a.choices %}<select name="{{ a.flag }}"><option value=""></option>{% for c in a.choices %}<option>{{ c }}</option>{% endfor %}</select>
+      {% elif a.type == 'date YYYY-MM-DD' %}<input type="date" name="{{ a.flag }}" {% if a.required %}value="{{ default_date }}"{% endif %}>
+      {% elif a.type in ('int', 'float') %}<input type="number" step="any" name="{{ a.flag }}">
+      {% else %}<input type="text" name="{{ a.flag }}">{% endif %}
+      <span class="muted small">{{ a.type }}{% if a.default is not none %} · domyślnie {{ a.default }}{% endif %}{% if a.help %} · {{ a.help }}{% endif %}</span>
+    </label>
+  {% endfor %}
+    <button class="btn btn-primary">Uruchom</button>
+  </form>
+  <div id="run-msg"></div>
+{% else %}
+  <h2>Tylko komenda</h2>
+  <p class="muted">Panel nie uruchamia tego skryptu ({{ e.klass }}{% if e.effects != ['READ_ONLY'] %}: {{ e.effects|join(', ') }}{% endif %}). Uruchomienie - z terminala, według zasad CLAUDE.md.</p>
+  <pre class="log">{{ e.raw.invocation }}</pre>
+{% endif %}
+</section>
+<section class="card"><h2>Historia uruchomień z panelu</h2>
+{% if history %}<table class="t compact">{% for j in history %}<tr><td><a href="/jobs/{{ j.id }}">{{ j.started_utc }}</a></td><td class="j-{{ j.status }}">{{ j.status }}{% if j.exit_code is not none %} (exit {{ j.exit_code }}){% endif %}</td><td class="mono small">{{ j.argv[2:]|join(' ') }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">Jeszcze nie uruchamiany z panelu.</p>{% endif %}
+</section>
+{% endblock %}

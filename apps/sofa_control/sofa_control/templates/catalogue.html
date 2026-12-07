@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Katalog · Sofa Control{% endblock %}
+{% block main %}
+<div x-data="{q: '', onlyRead: false, onlyWrite: false}">
+<h1>Katalog skryptów <small>{{ total }} wpisów · {{ runnable }} do uruchomienia z panelu (tylko odczyt)</small></h1>
+<div class="card catbar">
+  <input type="search" placeholder="szukaj: nazwa, opis…" x-model="q" autofocus>
+  <label><input type="checkbox" x-model="onlyRead"> tylko-odczyt</label>
+  <label><input type="checkbox" x-model="onlyWrite"> piszące / zgoda</label>
+  <span class="muted small">CZYTA = bez skutków · PISZE = artefakty / DB / mostek · ZGODA = tylko za zgodą operatora · DEBUG = tylko do debugowania · ZAKAZ = normalnie nie</span>
+</div>
+{% for section, items in sections.items() %}
+<section class="card">
+  <h2>{{ section }}</h2>
+  <table class="t compact">
+  {% for e in items %}
+    <tr x-show="(q === '' || $el.dataset.text.includes(q.toLowerCase())) && (!onlyRead || $el.dataset.k === 'CZYTA') && (!onlyWrite || $el.dataset.k !== 'CZYTA')"
+        data-k="{{ e.klass }}" data-text="{{ (e.name ~ ' ' ~ (e.raw.desc_pl or '') ~ ' ' ~ (e.raw.notes or ''))|lower }}">
+      <td class="mono"><a href="/catalogue/{{ e.name|urlencode }}">{{ e.name }}</a></td>
+      <td>{{ e.raw.desc_pl }}</td>
+      <td><span class="tag tag-k-{{ e.klass }}">{{ e.klass }}</span></td>
+      <td class="muted small">{{ e.raw.runtime or '' }}</td>
+      <td>{% if e.runnable %}<a class="btn" href="/catalogue/{{ e.name|urlencode }}">Uruchom</a>{% else %}<span class="muted small">(tylko komenda)</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </table>
+</section>
+{% endfor %}
+</div>
+{% endblock %}
