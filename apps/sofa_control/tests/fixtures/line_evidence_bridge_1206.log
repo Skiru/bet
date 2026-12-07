@@ -1,0 +1,16 @@
+SOFA_SUMMARY: {"stage": "SPORT_HISTORY", "days": 14, "candidates": {"basketball": 705, "ice-hockey": 268, "volleyball": 267}, "already_finished": {"basketball": 340437, "ice-hockey": 114733, "volleyball": 109777}, "verdict": "OK", "asked": 1240, "finished": 1051, "not_finished": 176, "missing": 13, "stopped": null, "both_sides_written": 94}
+history exit 0
+{"run_id": "backfill-stats-20261206T081243Z", "sport": "hockey", "slug": "ice-hockey", "days": 7, "with_lineups": true, "board_days": null, "board_entities": null, "finished_events_listed": 114970, "targets": 91, "stats_requests": 91, "lineups_requests": 12, "requests": 103, "barren_competitions_skipped": 4, "barren_lineups_competitions_skipped": 53}
+{"final": true, "circuit_open": false, "timed_out": false, "targets": 91, "done": 91, "stats": 62, "no_stats": 29, "errors": 0, "skipped_barren": 0, "lineups": 10, "no_lineups": 2, "competitions_given_up": 0, "lineups_competitions_given_up": 0}
+hockey exit 0
+{"run_id": "backfill-stats-20261206T081758Z", "sport": "basketball", "slug": "basketball", "days": 7, "with_lineups": true, "board_days": null, "board_entities": null, "finished_events_listed": 341042, "targets": 201, "stats_requests": 201, "lineups_requests": 190, "requests": 391, "barren_competitions_skipped": 57, "barren_lineups_competitions_skipped": 80}
+{"final": true, "circuit_open": false, "timed_out": false, "targets": 201, "done": 201, "stats": 184, "no_stats": 17, "errors": 0, "skipped_barren": 0, "lineups": 167, "no_lineups": 23, "competitions_given_up": 0, "lineups_competitions_given_up": 0}
+basketball exit 0
+{"run_id": "backfill-stats-20261206T082340Z", "sport": "volleyball", "slug": "volleyball", "days": 7, "with_lineups": true, "board_days": null, "board_entities": null, "finished_events_listed": 109988, "targets": 72, "stats_requests": 72, "lineups_requests": 25, "requests": 97, "barren_competitions_skipped": 32, "barren_lineups_competitions_skipped": 102}
+{"final": true, "circuit_open": false, "timed_out": false, "targets": 72, "done": 72, "stats": 49, "no_stats": 23, "errors": 0, "skipped_barren": 0, "lineups": 0, "no_lineups": 25, "competitions_given_up": 0, "lineups_competitions_given_up": 0}
+volleyball exit 0
+{"run_id": "backfill-referees-20261206T082847Z", "days": 14, "seed_labels": 7496, "known_referees": 2652, "referees_to_page": 2, "eligible_events": 2679, "labelled_eligible": 936, "board_competitions": 782, "discovery_targets": 83}
+{"round": 2, "discovered": 83, "new_referees_in_round": 2, "pages": 2, "page_labels": 4, "referees_done": 2, "events_asked": 83, "events_with_referee": 2, "new_referees": 0, "errors": 0}
+{"final": true, "rounds": 3, "circuit_open": false, "timed_out": false, "pages": 2, "page_labels": 4, "referees_done": 2, "events_asked": 83, "events_with_referee": 2, "new_referees": 2, "errors": 0}
+referees exit 0
+BRIDGE_PART_DONE

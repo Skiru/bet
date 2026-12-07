@@ -33,3 +33,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 strict = true
 python_version = "3.12"
 files = ["sofa_control", "probes", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["bet.*"]
+ignore_missing_imports = true

@@ -77,3 +77,36 @@ table.t th { font-size: 12px; color: var(--muted); font-weight: 600; }
 table.t td.num, table.t th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .htmx-indicator { display: none; } .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { display: inline; }
 details > summary { cursor: pointer; }
+
+/* diagram */
+.board-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.pill-run { color: var(--run); border-color: var(--run); }
+.pill-bad { color: var(--broken); border-color: var(--broken); }
+svg.diagram { width: 100%; height: auto; max-height: 440px; }
+svg.diagram .edge { stroke: var(--muted); stroke-width: 1.4; }
+svg.diagram .arrowhead { fill: var(--muted); }
+svg.diagram .node rect { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+svg.diagram .node:hover rect { stroke: var(--accent); }
+svg.diagram .n-label { font: 600 13px var(--sans); fill: var(--ink); }
+svg.diagram .n-state { font: 11.5px var(--sans); fill: var(--muted); }
+svg.diagram .n-OK rect, svg.diagram .n-DONE rect { fill: var(--ok-bg); stroke: var(--ok); }
+svg.diagram .n-PARTIAL rect, svg.diagram .n-NOTHING_TO_DO rect { fill: var(--warn-bg); stroke: var(--warn); }
+svg.diagram .n-FAILED rect, svg.diagram .n-LOST rect { fill: var(--broken-bg); stroke: var(--broken); }
+svg.diagram .n-RUNNING rect { fill: var(--run-bg); stroke: var(--run); stroke-dasharray: 5 3; }
+svg.diagram .n-SKIPPED rect { fill: var(--nc-bg); stroke: var(--nc); }
+svg.diagram .n-DONE rect { stroke-dasharray: 2 2; }
+.funnel .big { font-size: 15px; margin: 4px 0; }
+.small { font-size: 12px; }
+.notes { margin: 6px 0; padding-left: 18px; color: var(--muted); }
+.v-OK { color: var(--ok); } .v-PARTIAL { color: var(--warn); } .v-FAILED { color: var(--broken); } .v-RUNNING { color: var(--run); }
+.st-txt-OK { color: var(--ok); } .st-txt-NOT_CALIBRATED, .st-txt-PARTIAL { color: var(--warn); }
+table.compact td { padding: 3px 8px; }
+.coupon-files { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; align-items: center; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; border: 1px solid; }
+.legend .l-DONE::before { background: var(--ok-bg); border-color: var(--ok); border-style: dashed; }
+.legend .l-OK::before { background: var(--ok-bg); border-color: var(--ok); }
+.legend .l-PARTIAL::before { background: var(--warn-bg); border-color: var(--warn); }
+.legend .l-FAILED::before { background: var(--broken-bg); border-color: var(--broken); }
+.legend .l-RUNNING::before { background: var(--run-bg); border-color: var(--run); }
+.legend .l-PENDING::before { background: var(--panel); border-color: var(--line); }

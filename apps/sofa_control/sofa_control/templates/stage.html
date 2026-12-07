@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ n.label }} · {{ date }} · Sofa Control{% endblock %}
+{% block main %}
+<p><a href="/day/{{ date }}">← dzień {{ date }}</a></p>
+<h1>{{ n.label }} <small>· {{ date }}{% if st.run_id %} · run {{ st.run_id }}{% endif %}</small>
+  <span class="verdict st-{{ {'OK':'OK','DONE':'OK','PARTIAL':'WARN','NOTHING_TO_DO':'WARN','FAILED':'BROKEN','LOST':'BROKEN'}.get(n.state, 'NC') }}">{{ state_labels.get(n.state, n.state) }}</span></h1>
+<section class="card">
+  <table class="t compact">
+    <tr><td>źródło stanu</td><td>{{ n.source or '—' }}</td></tr>
+    <tr><td>czas (UTC)</td><td>{{ n.when_utc or '—' }}</td></tr>
+    <tr><td>szczegół</td><td>{{ n.detail or '—' }}</td></tr>
+    <tr><td>log</td><td>{% if n.log %}<code>{{ n.log }}</code>{% else %}—{% endif %}</td></tr>
+  </table>
+</section>
+{% block stage_log %}{% endblock %}
+{% if n.summary %}
+<section class="card">
+  <div class="card-head"><h2>Karta SOFA_SUMMARY · {{ n.summary.stage }} · {{ n.summary.verdict }}</h2></div>
+  {% include "_summary_card.html" %}
+</section>
+{% endif %}
+{% endblock %}

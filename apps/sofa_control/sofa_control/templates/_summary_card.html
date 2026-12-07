@@ -1,0 +1,9 @@
+{% set s = n.summary if n is defined and n.summary else summary %}
+<table class="t compact summary-card">
+{% for k, v in (s.metrics or {}).items() %}
+  <tr><td><code>{{ k }}</code></td><td>{% if v is mapping %}{% for k2, v2 in v.items() %}{{ k2 }}: {% if v2 is mapping %}{{ v2|tojson }}{% else %}{{ v2 }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}{% elif v is iterable and v is not string %}{{ v|tojson }}{% else %}{{ v }}{% endif %}</td></tr>
+{% endfor %}
+{% for k, v in s.items() if k not in ('metrics', 'stage', 'verdict') %}
+  <tr><td><code>{{ k }}</code></td><td>{% if v is mapping or (v is iterable and v is not string) %}<span class="mono small">{{ v|tojson|truncate(600) }}</span>{% else %}{{ v }}{% endif %}</td></tr>
+{% endfor %}
+</table>

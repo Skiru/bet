@@ -1,0 +1,47 @@
+REBUILD 2026-12-06 epoch=stats_only sports_on_coupon=True runs_dir=/Users/mkoziol/projects/bet/runs/sofa now=2026-12-06T09:32:23.539053+00:00
+  note: OFFER fresh: oldest open price 18 min old <= 30 min
+  note: SHADOW fresh: every open event priced within 150 min
+  note: CS2 fresh
+  note: SHEET kept: built under 'stats_only'
+  plan  1. BRIDGE           LATE_RESOLVE asks Sofascore
+            $ PYTHON scripts/sofa/ensure_bridge.py
+  plan  2. LATE_RESOLVE     15 board entries with no fixture start more than 20 min ahead (epochs.late_resolve): new fixtures only, through OFFER / SAMPLES / SHEET --event-ids
+            $ PYTHON scripts/sofa/run_late_resolve.py --date 2026-12-06
+  plan  3. COUPON           06_coupon.json older than the sheet / vetoes / reads: keeps audit_coupon in step (the priced selector, not the coupon)
+            $ PYTHON scripts/sofa/run_pipeline.py --date 2026-12-06 --only COUPON --run-id rebuild-c8b0c8e1
+  plan  4. FIXTURE_CHECK    fresh /event start and status before CONFIDENCE (K12/K14); no bridge = UNVERIFIED, nothing refused
+            $ PYTHON scripts/sofa/run_pipeline.py --date 2026-12-06 --only FIXTURE_CHECK --run-id rebuild-c8b0c8e1
+  plan  5. CONFIDENCE       football / tennis -> 08_confidence.json
+            $ PYTHON scripts/sofa/run_confidence.py --date 2026-12-06
+  plan  6. SPORT_CONFIDENCE measured sports -> 08_confidence_sports.json
+            $ PYTHON scripts/sofa/run_pipeline.py --date 2026-12-06 --only SPORT_CONFIDENCE --run-id rebuild-c8b0c8e1
+  plan  7. COUPON_ASSEMBLY  the one coupon -> 11_coupon.json
+            $ PYTHON scripts/sofa/build_coupon.py --date 2026-12-06
+  plan  8. PDF              KUPON_<d>.pdf + KUPON_<d>.html + 12_printed.json
+            $ PYTHON scripts/sofa/build_coupon_pdf.py --date 2026-12-06
+  plan  9. AUDIT_VARIANTS   C1-C3 / U1-U3 on the coupon artifact
+            $ PYTHON scripts/sofa/audit_variants.py --date 2026-12-06
+  plan 10. AUDIT_COUPON     06_coupon.json audit (the priced selector, not the coupon)
+            $ PYTHON scripts/sofa/audit_coupon.py --date 2026-12-06
+log: /Users/mkoziol/projects/bet/runs/sofa/2026-12-06/rebuild_20261206T093223Z.log
+[1/10] BRIDGE ... (LATE_RESOLVE asks Sofascore)
+[1/10] BRIDGE: OK (exit 0) no SOFA_SUMMARY
+[2/10] LATE_RESOLVE ... (15 board entries with no fixture start more than 20 min ahead (epochs.late_resolve): new fixtures only, through OFFER / SAMPLES / SHEET --event-ids)
+[2/10] LATE_RESOLVE: PARTIAL (exit 1) candidates=15 already_bridged=833 skipped_started=34 skipped_midnight_placeholder=6 pending_from_earlier=0 resolved_new=0 already_known_event=0 skipped_started_after_resolve=0
+[3/10] COUPON ... (06_coupon.json older than the sheet / vetoes / reads: keeps audit_coupon in step (the priced selector, not the coupon))
+[3/10] COUPON: OK (exit 0) selected=2 value_rows=368 dropped=366 unmatched_vetoes=0
+[4/10] FIXTURE_CHECK ... (fresh /event start and status before CONFIDENCE (K12/K14); no bridge = UNVERIFIED, nothing refused)
+[4/10] FIXTURE_CHECK: PARTIAL (exit 1) checked=1107 printed=804 clock_gap=6 candidate=297 candidates_over_cap=47 sport_events=425 unverified=47 stopped=False
+[5/10] CONFIDENCE ... (football / tennis -> 08_confidence.json)
+[5/10] CONFIDENCE: OK (exit 0) no SOFA_SUMMARY
+[6/10] SPORT_CONFIDENCE ... (measured sports -> 08_confidence_sports.json)
+[6/10] SPORT_CONFIDENCE: OK (exit 0) legs=796
+[7/10] COUPON_ASSEMBLY ... (the one coupon -> 11_coupon.json)
+[7/10] COUPON_ASSEMBLY: OK (exit 0) no SOFA_SUMMARY
+[8/10] PDF ... (KUPON_<d>.pdf + KUPON_<d>.html + 12_printed.json)
+[8/10] PDF: OK (exit 0) no SOFA_SUMMARY
+[9/10] AUDIT_VARIANTS ... (C1-C3 / U1-U3 on the coupon artifact)
+[9/10] AUDIT_VARIANTS: OK (exit 0) findings=0
+[10/10] AUDIT_COUPON ... (06_coupon.json audit (the priced selector, not the coupon))
+[10/10] AUDIT_COUPON: OK (exit 0) no SOFA_SUMMARY
+SOFA_SUMMARY: {"stage": "REBUILD", "date": "2026-12-06", "run_id": "rebuild-c8b0c8e1", "epoch": "stats_only", "notes": ["OFFER fresh: oldest open price 18 min old <= 30 min", "SHADOW fresh: every open event priced within 150 min", "CS2 fresh", "SHEET kept: built under 'stats_only'"], "state": {"now": "2026-12-06T09:32:23.539053Z", "offer_fixtures": 720, "open_fixtures": 701, "oldest_open_rung": "2026-12-06T09:14:26.644543Z", "newest_rung": "2026-12-06T09:15:24.200774Z", "sheet_epoch": "stats_only", "sheet_config_sha": "16fc81d4de7d4c92", "config_sha": "16fc81d4de7d4c92", "late_candidates": 15, "late_pending": 0, "identity_unsampled": 0, "window_resample": 0, "window_reprice": 0, "games_decider_reprice": 0, "sports": {"hockey": {"events": 133, "open": 130, "oldest_open_price": "2026-12-06T09:15:27.793765Z", "farthest_open_kickoff": "2026-12-07T01:00:00Z", "lagging": 0}, "basketball": {"events": 246, "open": 216, "oldest_open_price": "2026-12-06T09:15:27.418855Z", "farthest_open_kickoff": "2026-12-07T02:00:00Z", "lagging": 0}, "volleyball": {"events": 100, "open": 79, "oldest_open_price": "2026-12-06T09:15:27.490902Z", "farthest_open_kickoff": "2026-12-06T19:30:00Z", "lagging": 0}, "cs2": {"events": 35, "open": 20, "oldest_open_price": "2026-12-06T09:31:12.982103Z", "farthest_open_kickoff": "2026-12-07T02:00:00Z", "lagging": 0}}}, "output_path": "/Users/mkoziol/projects/bet/runs/sofa/2026-12-06", "verdict": "PARTIAL", "log": "/Users/mkoziol/projects/bet/runs/sofa/2026-12-06/rebuild_20261206T093223Z.log", "steps": [{"step": "BRIDGE", "verdict": "OK", "exit": 0}, {"step": "LATE_RESOLVE", "verdict": "PARTIAL", "exit": 1}, {"step": "COUPON", "verdict": "OK", "exit": 0}, {"step": "FIXTURE_CHECK", "verdict": "PARTIAL", "exit": 1}, {"step": "CONFIDENCE", "verdict": "OK", "exit": 0}, {"step": "SPORT_CONFIDENCE", "verdict": "OK", "exit": 0}, {"step": "COUPON_ASSEMBLY", "verdict": "OK", "exit": 0}, {"step": "PDF", "verdict": "OK", "exit": 0}, {"step": "AUDIT_VARIANTS", "verdict": "OK", "exit": 0}, {"step": "AUDIT_COUPON", "verdict": "OK", "exit": 0}], "step_summaries": {"LATE_RESOLVE": {"verdict": "PARTIAL", "metrics": {"candidates": 15, "already_bridged": 833, "skipped_started": 34, "skipped_midnight_placeholder": 6, "pending_from_earlier": 0, "resolved_new": 0, "already_known_event": 0, "skipped_started_after_resolve": 0, "new_fixtures": 0, "new_by_sport": {}, "gaps": {"NO_MATCHING_EVENT": 15}, "breaker_open": false, "steps": {}}, "output_path": "/Users/mkoziol/projects/bet/runs/sofa/2026-12-06/02_fixtures.json"}, "COUPON": {"verdict": "OK", "metrics": {"selected": 2, "value_rows": 368, "dropped": 366, "drop_reasons": {"KICKOFF_TOO_SOON": 14, "DISAGREES_WITH_PRICE": 276, "PRICE_MOVED_SINCE_SHEET": 66, "LONG_SHOT": 9, "STALE_PRICE": 1}, "unmatched_vetoes": 0}, "output_path": "/Users/mkoziol/projects/bet/runs/sofa/2026-12-06/06_coupon.json"}, "FIXTURE_CHECK": {"verdict": "PARTIAL", "metrics": {"checked": 1107, "printed": 804, "clock_gap": 6, "candidate": 297, "candidates_over_cap": 47, "sport_events": 425, "unverified": 47, "unverified_reasons": {"OVER_CAP": 47}, "stopped": false, "provider_refused": false, "not_as_scheduled": {"17095706": "postponed", "17095709": "postponed"}}, "output_path": "/Users/mkoziol/projects/bet/runs/sofa/2026-12-06/fixture_status.json"}, "SPORT_CONFIDENCE": {"verdict": "OK", "metrics": null, "output_path": "/Users/mkoziol/projects/bet/runs/sofa/2026-12-06/08_confidence_sports.json"}, "AUDIT_VARIANTS": {"verdict": "OK", "metrics": {"checked": ["official"], "findings": 0}, "output_path": null}}}

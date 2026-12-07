@@ -11,7 +11,14 @@
 {% block main %}
   <h1>Dzień {{ date }}{% if date == today %} <small>(dziś, UTC)</small>{% endif %}</h1>
   {% if not day_exists %}<p class="muted">Brak katalogu <code>runs/sofa/{{ date }}/</code> - dzień nie był budowany.</p>{% endif %}
-  {% block day_extra %}{% endblock %}
+  <section class="card">
+    <div class="card-head"><h2>Przebieg dnia</h2></div>
+    <div id="board" hx-get="/day/{{ date }}/board" hx-trigger="load, every 15s" hx-swap="innerHTML"><p class="muted">Czytam logi…</p></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Kupon</h2></div>
+    <div id="coupon" hx-get="/day/{{ date }}/coupon" hx-trigger="load, every 60s" hx-swap="innerHTML"><p class="muted">Czytam kupon (sonda, ~1 s)…</p></div>
+  </section>
   <section class="card">
     <div class="card-head">
       <h2>Status dnia <small>day_status.py --date {{ date }}</small></h2>

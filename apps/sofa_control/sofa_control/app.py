@@ -10,11 +10,15 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import dates, status
+from . import coupon, dates, daystate, diagram, status
 from .config import Settings, load_settings, panel_token
 from .security import LocalGuard
 
 PKG_DIR = Path(__file__).resolve().parent
+SPORT_PL = {
+    "football": "piłka", "tennis": "tenis", "hockey": "hokej", "basketball": "kosz",
+    "volleyball": "siatka", "cs2": "CS2",
+}
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -28,6 +32,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         panel_token=token,
         execute_enabled=settings.execute_enabled,
         status_labels=status.STATUS_LABELS,
+        sport_pl=SPORT_PL,
+        state_labels=diagram.STATE_LABELS,
     )
     app.state.settings = settings
     app.state.templates = templates
@@ -72,5 +78,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             result=result,
             groups=status.grouped(result.status),
         )
+
+    @app.get("/day/{date}/board", response_class=HTMLResponse)
+    def day_board(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        st = daystate.build(settings, date)
+        boxes, edges = diagram.layout(st)
+        return page(
+            request, "_board.html", st=st, boxes=boxes, edges=edges, view_w=diagram.VIEW_W, view_h=diagram.VIEW_H
+        )
+
+    @app.get("/day/{date}/coupon", response_class=HTMLResponse)
+    def day_coupon(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        return page(request, "_coupon.html", c=coupon.coupon_summary(settings, date))
+
+    @app.get("/day/{date}/stage/{node_id}", response_class=HTMLResponse)
+    def stage_page(request: Request, date: str, node_id: str) -> HTMLResponse:
+        check_date(date)
+        st = daystate.build(settings, date)
+        if node_id not in st.nodes:
+            raise HTTPException(status_code=404, detail="Nie ma takiego etapu.")
+        return page(request, "stage.html", date=date, st=st, n=st.nodes[node_id])
 
     return app

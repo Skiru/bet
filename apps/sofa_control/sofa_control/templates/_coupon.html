@@ -1,0 +1,30 @@
+{% if c is none %}<p class="muted">Brak 11_coupon.json i 08_confidence.json - kuponu nie zbudowano.</p>
+{% elif c.error %}<p class="err">Sonda kuponu: {{ c.error }}</p>
+{% else %}
+<div class="coupon-files">
+  {% if c.is_coupon %}<b>KUPON</b>{% else %}<span class="pill pill-warn">brak 11_coupon.json - pokazuję 08_confidence.json (to nie jest kupon)</span>{% endif %}
+  <span>KUPON_{{ c.date }}.pdf {% if c.pdf_mtime_utc %}<span class="muted">{{ c.pdf_mtime_utc }}</span>{% else %}<span class="err">brak</span>{% endif %}</span>
+  <span>.html {% if c.html_mtime_utc %}<span class="muted">{{ c.html_mtime_utc }}</span>{% else %}<span class="err">brak</span>{% endif %}</span>
+</div>
+<table class="t compact">
+  <tr><td>pozycje (<code>positions</code>)</td><td class="num"><b>{{ c.positions }}</b></td></tr>
+  <tr><td>single wg sportu</td><td class="num">{% for k, v in c.singles_by_sport.items() %}{{ sport_pl.get(k, k) }} {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>
+  <tr><td>zablokowane (single / buildery)</td><td class="num">{{ c.locked_singles }} / {{ c.locked_builders }}</td></tr>
+  <tr><td>Bet Buildery</td><td class="num">{{ c.builders }} <span class="muted">(bez ceny - kurs na ekranie Superbetu)</span></td></tr>
+  <tr><td><code>removed_by_reads</code></td><td class="num">{{ c.removed_by_reads }}</td></tr>
+  <tr><td>zdjęte jako ten sam mecz</td><td class="num">{{ c.removed_as_same_event }}</td></tr>
+  <tr><td>zestaw odczytu / prośby</td><td class="num">{{ c.read_set_members }} / {{ c.read_requests }}</td></tr>
+  <tr><td>UNVERIFIED (FIXTURE_CHECK) / nie wg planu</td><td class="num">{{ c.fixture_status_unverified }} / {{ c.fixtures_not_as_scheduled }}</td></tr>
+  <tr><td><code>UNFITTED_CONSTANTS</code></td><td class="num">{{ c.unfitted_constants }}</td></tr>
+</table>
+<h3>Sporty mierzone</h3>
+<table class="t compact">
+{% for sport, v in c.sports.items() %}<tr><td>{{ sport_pl.get(sport, sport) }}</td><td class="st-txt-{{ v.status }}">{{ v.status }}</td><td class="num">{{ v.legs }} nóg</td>
+<td class="muted small">{% for r, n in v.refused.items() if n %}{{ r }} {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}</td></tr>{% endfor %}
+</table>
+{% if c.refusals_football_tennis %}
+<details><summary>Odmowy piłka / tenis (08_refusals.json, {{ c.refusals_football_tennis|length }} powodów)</summary>
+<table class="t compact">{% for r, n in c.refusals_football_tennis.items() %}<tr><td>{{ r }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</table>
+</details>{% endif %}
+<p class="muted small">źródło: {{ c.artifact }} ({{ c.artifact_mtime_utc }}) przez confidence.coupon_artifact(); liczby to pola artefaktu, panel nic nie przelicza</p>
+{% endif %}

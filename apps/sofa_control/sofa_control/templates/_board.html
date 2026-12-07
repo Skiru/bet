@@ -1,0 +1,40 @@
+{% set f = st.funnel() %}
+<div class="board-meta">
+  <span>run <code>{{ st.run_id or '—' }}</code></span>
+  {% if st.incomplete %}<span class="pill pill-bad">02_fixtures.json.INCOMPLETE</span>{% endif %}
+  {% for t in st.writing_tmp %}<span class="pill pill-run" title="zapis atomowy w toku">zapisuje: {{ t }}</span>{% endfor %}
+  {% for p in st.live %}<span class="pill pill-run" title="{{ p.cmdline }}">żyje: {{ p.script }} (pid {{ p.pid }}, {{ (p.age_s // 60)|int }} min)</span>{% endfor %}
+  <span class="muted">odświeżane co 15 s · stan z logów i artefaktów</span>
+</div>
+<svg class="diagram" viewBox="0 0 {{ view_w }} {{ view_h }}" role="img" aria-label="diagram etapów">
+  <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>
+  {% for e in edges %}<line x1="{{ e.x1 }}" y1="{{ e.y1 }}" x2="{{ e.x2 }}" y2="{{ e.y2 }}" class="edge" marker-end="url(#arr)"/>{% endfor %}
+  {% for b in boxes %}
+  <a href="/day/{{ st.date }}/stage/{{ b.id }}"><g class="node n-{{ b.state }}"><title>{{ b.title }}</title>
+    <rect x="{{ b.x }}" y="{{ b.y }}" width="150" height="48" rx="8"/>
+    <text x="{{ b.x + 10 }}" y="{{ b.y + 20 }}" class="n-label">{{ b.label }}</text>
+    <text x="{{ b.x + 10 }}" y="{{ b.y + 38 }}" class="n-state">{{ b.state_label }}{% if b.time %} · {{ b.time }}{% endif %}</text>
+  </g></a>
+  {% endfor %}
+</svg>
+<div class="legend"><span class="l-OK">OK z logu</span><span class="l-DONE">jest artefakt (bez werdyktu w logu)</span><span class="l-PARTIAL">PARTIAL</span><span class="l-FAILED">FAILED / zgubiony</span><span class="l-RUNNING">trwa</span><span class="l-PENDING">czeka</span></div>
+<div class="funnel">
+  <h3>Lejek</h3>
+  {% if f.board is not none %}
+  <p class="big">tablica <b>{{ f.board }}</b> → dopasowane <b>{{ f.resolved if f.resolved is not none else '—' }}</b> → READY <b>{{ f.ready if f.ready is not none else '—' }}</b>
+  {% if f.sheet_rows is not none %} · SHEET <b>{{ f.sheet_rows }}</b> wierszy ({{ f.sheet_epoch }}){% endif %}</p>
+  <p class="muted">tablica: piłka {{ f.board_football }} · tenis {{ f.board_tennis }}
+  {% if f.ready_by_sport %} · READY: {% for k, v in f.ready_by_sport.items() %}{{ sport_pl.get(k, k) }} {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}{% endif %}
+  {% if f.readiness %} · gotowość: {% for k, v in f.readiness.items() %}{{ k }} {{ v }}{% if not loop.last %} / {% endif %}{% endfor %}{% endif %}
+  {% if f.resolve_gaps %} · luki RESOLVE: {% for k, v in f.resolve_gaps.items() %}{{ k }} {{ v }}{% endfor %}{% endif %}</p>
+  <p class="muted small">źródło: SOFA_SUMMARY BOARD / RESOLVE / SAMPLES / SHEET w pipeline_*.log</p>
+  {% else %}<p class="muted">Brak SOFA_SUMMARY BOARD dla tego dnia.</p>{% endif %}
+</div>
+{% if st.rebuild %}
+<details class="rebuild-box"><summary>Ostatnia przebudowa: {{ st.rebuild.final.verdict if st.rebuild.final else ('trwa: ' ~ (st.rebuild.current.name if st.rebuild.current else '?')) }} · {{ st.rebuild.steps|length }} kroków {% if st.rebuild.final %}· run {{ st.rebuild.final.run_id }}{% endif %}</summary>
+  <ul class="notes">{% for n in st.rebuild.notes %}<li>note: {{ n }}</li>{% endfor %}</ul>
+  <table class="t"><tr><th>#</th><th>krok</th><th>werdykt</th><th>szczegół</th></tr>
+  {% for s in st.rebuild.steps %}<tr><td class="num">{{ s.index }}/{{ s.total }}</td><td>{{ s.name }}</td><td class="v-{{ s.verdict or 'RUNNING' }}">{{ s.verdict or 'trwa' }}{% if s.exit_code is not none %} (exit {{ s.exit_code }}){% endif %}</td><td class="muted">{{ s.detail or s.reason }}</td></tr>{% endfor %}
+  </table>
+</details>
+{% endif %}
