@@ -1,5 +1,5 @@
 <div class="actions">
-<p><a class="btn" href="/day/{{ date }}/rebuild">Przebudowa: plan → wykonaj ▸</a></p>
+<p><a class="btn btn-primary" href="/day/{{ date }}/rebuild">Przebuduj kupon…</a> <span class="muted small">najpierw plan, potem wykonanie</span></p>
 {% for r in rows if r.cmd.group == 'akcje' %}
   <form class="action" hx-post="/actions/{{ r.cmd.id }}" hx-target="#action-msg" hx-swap="innerHTML"{% if r.cmd.confirm %} hx-confirm="{{ r.cmd.confirm }}"{% endif %}>
     <input type="hidden" name="date" value="{{ date }}"><input type="hidden" name="confirm" value="1">
@@ -13,6 +13,6 @@
 <div id="action-msg"></div>
 {% if holders %}<p class="small"><b>Zajęte zasoby:</b> {% for h in holders %}{{ h.resource }} ← {{ h.who }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 {% if recent %}
-<h3>Ostatnie zadania dnia</h3>
-<table class="t compact">{% for j in recent %}<tr><td><a href="/jobs/{{ j.id }}">{{ j.title }}</a></td><td class="j-{{ j.status }}">{{ j.status }}{% if j.exit_code is not none %} (exit {{ j.exit_code }}){% endif %}</td><td class="muted">{{ j.started_utc }}</td><td class="muted">{{ j.origin }}</td></tr>{% endfor %}</table>
+<h3>Ostatnie zadania</h3>
+<div class="rail-jobs">{% for j in recent %}<a href="/jobs/{{ j.id }}"><span class="dot j-{{ j.status }}"></span>{{ j.title }}{% if j.exit_code is not none %} <span class="muted small">exit {{ j.exit_code }}</span>{% endif %}<span class="when">{{ j.started_utc|hm }}{% if j.origin != 'panel' %} · poza panelem{% endif %}</span></a>{% endfor %}</div>
 {% endif %}

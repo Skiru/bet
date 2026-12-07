@@ -14,15 +14,16 @@
 <body hx-headers='{"X-Sofa-Token": "{{ panel_token }}"}'>
   <header class="topbar">
     <a class="brand" href="/">Sofa Control</a>
+    {% set path = request.url.path if request else '' %}
     <nav>
-      <a href="/">Pulpit</a>
-      <a href="/jobs">Zadania</a>
-      <a href="/catalogue">Katalog</a>
-      <a href="/history">Historia</a>
+      <a href="/" class="{{ 'active' if path == '/' or path.startswith('/day/') or path.startswith('/talk/') }}">Dzień</a>
+      <a href="/jobs" class="{{ 'active' if path.startswith('/jobs') }}">Zadania</a>
+      <a href="/history" class="{{ 'active' if path.startswith('/history') }}">Historia</a>
+      <a href="/catalogue" class="{{ 'active' if path.startswith('/catalogue') }}">Skrypty</a>
     </nav>
     <div class="topbar-right">{% block topright %}{% endblock %}
-      {% if execute_enabled %}<span class="pill pill-warn" title="state/settings.json execute_enabled=true">akcje piszące: WŁĄCZONE</span>
-      {% else %}<span class="pill" title="state/settings.json execute_enabled=false">akcje piszące: wyłączone</span>{% endif %}
+      {% if execute_enabled %}<span class="pill pill-warn" title="state/settings.json: execute_enabled = true">Wykonywanie włączone</span>
+      {% else %}<span class="pill" title="state/settings.json: execute_enabled = false - panel tylko podgląda i działa w cieniu">Tryb podglądu</span>{% endif %}
     </div>
   </header>
   <main>{% block main %}{% endblock %}</main>

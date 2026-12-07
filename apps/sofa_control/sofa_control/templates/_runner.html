@@ -7,7 +7,7 @@
   {% else %}
   <form class="action" hx-post="/day/{{ date }}/runner/start" hx-target="#runner-msg">
     <input type="hidden" name="mode" value="shadow">
-    <button class="btn">Cień: obserwuj dzień</button>
+    <button class="btn btn-primary">Obserwuj dzień (cień)</button>
     <span class="muted small">Faza B: panel patrzy na prawdziwy dzień (/sofa-day) i zapisuje, co i kiedy by uruchomił. Nic nie uruchamia.</span>
   </form>
   <form class="action" hx-post="/day/{{ date }}/runner/start" hx-target="#runner-msg"
@@ -38,7 +38,15 @@
 </div>
 {% endfor %}
 
-<h3>Plan teraz {% if row %}<span class="muted small">(przebieg {{ row.mode }} od {{ row.created_utc|hm }})</span>{% else %}<span class="muted small">(podgląd - bez przebiegu)</span>{% endif %}</h3>
+{% set finished = views|selectattr('state', 'in', ['DONE', 'SKIP'])|list|length %}
+{% set open_steps = views|rejectattr('state', 'in', ['DONE', 'SKIP'])|rejectattr('id', 'equalto', 'REPORT')|list %}
+<div class="plan-summary">
+  <span>{{ finished }} z {{ views|length }} kroków zrobionych</span>
+  <span class="progress"><span style="width: {{ (100 * finished / views|length)|round|int }}%"></span></span>
+  {% for v in open_steps[:3] %}<span class="pill p-{{ v.state }}">{{ v.title }}: {{ state_pl[v.state] }}</span>{% endfor %}
+  <span class="muted small">{% if row %}przebieg {{ 'cień' if row.mode == 'shadow' else 'wykonanie' }} od {{ row.created_utc|hm }}{% else %}podgląd, bez przebiegu{% endif %}</span>
+</div>
+<details {% if open_steps %}open{% endif %}><summary>Wszystkie kroki</summary>
 <table class="t compact">
   <tr><th>krok</th><th>stan</th><th>dlaczego</th></tr>
   {% for v in views %}
@@ -46,6 +54,7 @@
     <td class="small">{{ v.reason }}{% if v.job_id %} · <a href="/jobs/{{ v.job_id }}">job</a>{% endif %}{% if v.log %} · <a href="/logs/view?path={{ v.log|urlencode }}">log</a>{% endif %}</td></tr>
   {% endfor %}
 </table>
+</details>
 
 {% if timeline %}
 <h3>Oś czasu (faza B: kiedy panel by uruchomił vs kiedy ruszyło)</h3>

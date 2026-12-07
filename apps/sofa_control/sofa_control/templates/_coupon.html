@@ -2,7 +2,7 @@
 {% elif c.error %}<p class="err">Sonda kuponu: {{ c.error }}</p>
 {% else %}
 <div class="coupon-files">
-  {% if c.is_coupon %}<b>KUPON</b>{% else %}<span class="pill pill-warn">brak 11_coupon.json - pokazuję 08_confidence.json (to nie jest kupon)</span>{% endif %}
+  {% if c.is_coupon %}<span class="pill pill-ok">kupon dnia (11_coupon.json)</span>{% else %}<span class="pill pill-warn">brak 11_coupon.json - pokazuję 08_confidence.json (to nie jest kupon)</span>{% endif %}
   <span>KUPON_{{ c.date }}.pdf {% if c.pdf_mtime_utc %}<span class="muted">{{ c.pdf_mtime_utc }}</span>{% else %}<span class="err">brak</span>{% endif %}</span>
   <span>.html {% if c.html_mtime_utc %}<span class="muted">{{ c.html_mtime_utc }}</span>{% else %}<span class="err">brak</span>{% endif %}</span>
 </div>

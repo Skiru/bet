@@ -9,45 +9,57 @@
   </form>
 {% endblock %}
 {% block main %}
-  <h1>Dzień {{ date }}{% if date == today %} <small>(dziś, UTC)</small>{% endif %}</h1>
-  {% if not day_exists %}<p class="muted">Brak katalogu <code>runs/sofa/{{ date }}/</code> - dzień nie był budowany.</p>{% endif %}
-  <section class="card"><div id="live" hx-get="/day/{{ date }}/live" hx-trigger="load, every 15s" hx-swap="innerHTML"><span class="muted">mostek i pętle…</span></div></section>
+  <div class="day-head">
+    <h1>{{ date }}</h1>
+    {% if date == today %}<span class="pill pill-run">dziś (UTC)</span>{% endif %}
+  </div>
+  {% if not day_exists %}<p class="warnbox">Ten dzień nie był budowany: nie ma katalogu <code>runs/sofa/{{ date }}/</code>.</p>{% endif %}
+  <div class="day-grid">
+    <div class="day-main">
+      <section class="card">
+        <div class="card-head"><h2>Start dnia</h2><span class="muted small">kolejność z sofa-day: co zrobione, co następne, co stoi</span></div>
+        <div id="runner" hx-get="/day/{{ date }}/runner" hx-trigger="load, every 15s" hx-swap="innerHTML"><p class="muted">Liczę plan dnia…</p></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Przebieg etapów</h2></div>
+        <div id="board" hx-get="/day/{{ date }}/board" hx-trigger="load, every 15s" hx-swap="innerHTML"><p class="muted">Czytam logi…</p></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Kupon</h2></div>
+        <div id="coupon" hx-get="/day/{{ date }}/coupon" hx-trigger="load, every 60s" hx-swap="innerHTML"><p class="muted">Czytam kupon…</p></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Rozmowy z Claude'em</h2><span class="muted small">/kupon i /sofa-analyze</span></div>
+        <div hx-get="/day/{{ date }}/talk" hx-trigger="load, every 30s" hx-swap="innerHTML"></div>
+      </section>
+    </div>
+    <aside class="day-rail">
+      <section class="card">
+        <div class="card-head"><h2>Na żywo</h2><span class="muted small">co 15 s</span></div>
+        <div id="live" hx-get="/day/{{ date }}/live" hx-trigger="load, every 15s" hx-swap="innerHTML"><span class="muted">Sprawdzam mostek i pętle…</span></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Akcje</h2></div>
+        <div id="actions" hx-get="/day/{{ date }}/actions" hx-trigger="load, every 10s" hx-swap="innerHTML"></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Weryfikacja</h2></div>
+        <div hx-get="/day/{{ date }}/verify" hx-trigger="load, every 10s" hx-swap="innerHTML"></div>
+      </section>
+    </aside>
+  </div>
   <section class="card">
-    <h2>Start dnia</h2>
-    <div id="runner" hx-get="/day/{{ date }}/runner" hx-trigger="load, every 15s" hx-swap="innerHTML"><p class="muted">Liczę plan dnia…</p></div>
-  </section>
-  <section class="card">
-    <h2>Rozmowy: /kupon i /sofa-analyze</h2>
-    <div hx-get="/day/{{ date }}/talk" hx-trigger="load, every 30s" hx-swap="innerHTML"></div>
-  </section>
-  <section class="card">
-    <div class="card-head"><h2>Przebieg dnia</h2></div>
-    <div id="board" hx-get="/day/{{ date }}/board" hx-trigger="load, every 15s" hx-swap="innerHTML"><p class="muted">Czytam logi…</p></div>
-  </section>
-  <section class="card">
-    <div class="card-head"><h2>Kupon</h2></div>
-    <div id="coupon" hx-get="/day/{{ date }}/coupon" hx-trigger="load, every 60s" hx-swap="innerHTML"><p class="muted">Czytam kupon (sonda, ~1 s)…</p></div>
-  </section>
-  <section class="card">
-    <div class="card-head"><h2>Akcje</h2><span class="muted small">CZYTA = bez zapisu w dniu, bez mostka; PISZE wymaga execute_enabled</span></div>
-    <div id="actions" hx-get="/day/{{ date }}/actions" hx-trigger="load, every 10s" hx-swap="innerHTML"></div>
-  </section>
-  <section class="card">
-    <div class="card-head"><h2>Weryfikacja</h2></div>
-    <div hx-get="/day/{{ date }}/verify" hx-trigger="load, every 10s" hx-swap="innerHTML"></div>
+    <div class="card-head">
+      <h2>Status dnia <small>day_status.py</small></h2>
+      <span id="status-spin" class="htmx-indicator muted">liczę…</span>
+      <button class="btn" hx-get="/day/{{ date }}/status?fresh=1" hx-target="#status" hx-indicator="#status-spin">Odśwież status</button>
+    </div>
+    <div id="status" hx-get="/day/{{ date }}/status" hx-trigger="load" hx-swap="innerHTML">
+      <p class="muted">Uruchamiam day_status.py (offline, kilka sekund)…</p>
+    </div>
   </section>
   <section class="card">
     <div class="card-head"><h2>Logi dnia</h2></div>
     <div hx-get="/day/{{ date }}/logs" hx-trigger="load" hx-swap="innerHTML"></div>
-  </section>
-  <section class="card">
-    <div class="card-head">
-      <h2>Status dnia <small>day_status.py --date {{ date }}</small></h2>
-      <button class="btn" hx-get="/day/{{ date }}/status?fresh=1" hx-target="#status" hx-indicator="#status-spin">Odśwież</button>
-      <span id="status-spin" class="htmx-indicator muted">liczę…</span>
-    </div>
-    <div id="status" hx-get="/day/{{ date }}/status" hx-trigger="load" hx-swap="innerHTML">
-      <p class="muted">Uruchamiam day_status.py (offline, ~3 s)…</p>
-    </div>
   </section>
 {% endblock %}
