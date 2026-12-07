@@ -1,0 +1,14 @@
+<div class="livebar">
+  <div class="live-item b-{{ bridge.state }}" title="{{ bridge.detail }} · /health mówi tylko, że serwer mostu żyje i karta odpytuje; Sofascore nie jest pytany (day_status: bridge NOT_CHECKED)">
+    <span class="dot"></span><b>MOSTEK</b> {{ bridge.label }}
+  </div>
+  <div class="live-sep"></div>
+  <b class="muted">PĘTLE {{ date }}</b>
+  {% for l in loops %}
+  <a class="live-item l-{{ l.state }}" {% if l.log %}href="/logs/view?path={{ l.log|urlencode }}&back=/day/{{ date }}"{% endif %}
+     title="{{ l.detail }}{% if l.last_step %} · ostatni krok: {{ l.last_step }}{% endif %}">
+    <span class="dot"></span>{{ l.name }} <span class="muted">{{ loop_labels[l.state] }}{% if l.age_min is not none and l.state in ('ALIVE', 'QUIET') %} · krok {{ l.age_min|round|int }} min temu{% endif %}</span>
+  </a>
+  {% endfor %}
+  <span class="muted small">odświeżane co 15 s · panel nie zabija pętli</span>
+</div>

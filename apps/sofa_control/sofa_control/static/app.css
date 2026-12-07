@@ -129,3 +129,13 @@ table.compact td { padding: 3px 8px; }
 .sumcard.v-FAILED { border-left-color: var(--broken); }
 .sumcard-head { font-weight: 700; font-family: var(--sans); }
 .sumcard-body { color: var(--muted); }
+
+/* live bar */
+.livebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.live-item { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+.live-sep { width: 1px; height: 18px; background: var(--line); }
+.b-OK .dot, .l-ALIVE .dot { color: var(--ok); }
+.b-STALE .dot, .b-NEVER .dot, .l-QUIET .dot { color: var(--warn); }
+.b-DOWN .dot, .l-DEAD .dot, .l-STOPPED .dot { color: var(--broken); }
+.l-DONE .dot { color: var(--nc); }
+.l-ABSENT .dot { color: transparent; border: 1px solid var(--nc); }

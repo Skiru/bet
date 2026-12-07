@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import coupon, dates, daystate, diagram, logstream, status
+from . import coupon, dates, daystate, diagram, live, logstream, status
 from .config import Settings, load_settings, panel_token
 from .security import LocalGuard
 
@@ -19,6 +19,11 @@ PKG_DIR = Path(__file__).resolve().parent
 SPORT_PL = {
     "football": "piłka", "tennis": "tenis", "hockey": "hokej", "basketball": "kosz",
     "volleyball": "siatka", "cs2": "CS2",
+}
+
+LOOP_LABELS = {
+    "ALIVE": "żyje", "QUIET": "cisza > 1 h", "DONE": "zakończona", "DEAD": "martwa",
+    "STOPPED": "zatrzymana sygnałem", "ABSENT": "brak",
 }
 
 
@@ -35,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         status_labels=status.STATUS_LABELS,
         sport_pl=SPORT_PL,
         state_labels=diagram.STATE_LABELS,
+        loop_labels=LOOP_LABELS,
     )
     templates.env.filters["utc"] = lambda ts: datetime.fromtimestamp(float(ts), UTC).strftime("%Y-%m-%d %H:%M:%SZ")
     app.state.settings = settings
@@ -102,6 +108,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if node_id not in st.nodes:
             raise HTTPException(status_code=404, detail="Nie ma takiego etapu.")
         return page(request, "stage.html", date=date, st=st, n=st.nodes[node_id])
+
+    @app.get("/day/{date}/live", response_class=HTMLResponse)
+    def day_live(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        return page(request, "_live.html", date=date, bridge=live.bridge(settings), loops=live.loops(settings, date))
 
     def log_path_or_404(path: str) -> str:
         try:
