@@ -477,3 +477,15 @@ artefaktu lub logu. Uwagi:
   "Ponów krok" na ekranie awarii = plik `retry_<krok>`; krok liczony od nowa przy następnym ticku.
 - Blokady: procesy potomne joba panelu (np. skrypty w bloku mostka) liczą się jako panelowe,
   nie "uruchomione poza panelem".
+
+**K12 - /sofa-analyze jako cała sesja, nie krok po kroku (2026-12-07).** Pkt 3 opisuje
+`/sofa-analyze` jako R (read_set, podział, merge, przebudowa, pętla C3) + C (analitycy).
+`sofa-analyze.md` krok 1 i 1a uruchamia jednak `build_coupon.py --date D` (etap kuponu,
+którego panel nigdy nie startuje - pkt 5 i strażnik rejestru) i sam decyduje o oknie,
+buforze i podziale zestawu. Panel puszcza więc `/sofa-analyze` tak jak `/kupon`: jedna sesja
+`claude -p "/sofa-analyze D [okno ..] [dodatkowo: ..] [sekcja N]" --session-id <uuid>`,
+argumenty walidowane przed startem (R), odpowiedzi operatora przez `--resume <uuid>`.
+Każda tura trzyma blokadę DZIEŃ(D) + MOSTEK+DB do swojego końca (to wariant "plan B" z pkt 4).
+Limity: `/kupon` 15 USD, `/sofa-analyze` 30 USD na turę (`agents.CONVERSATION_BUDGET_USD`).
+Panel pokazuje przebieg (narzędzia / skrypty / podagenci), odpowiedź, `slips/*.md` i raporty
+`<D>_*.md` powstałe w czasie rozmowy.

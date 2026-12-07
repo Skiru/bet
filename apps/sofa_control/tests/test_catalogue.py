@@ -46,7 +46,9 @@ ALLOWED_SCRIPTS = {
 }
 # The panel's own modules a command may run (cwd apps/sofa_control).
 PANEL_MODULES = {"sofa_control.flows", "sofa_control.day_runner"}
-DYNAMIC = {"agent_verifier", "verify_flow", "diagnose"}  # argv built by agents.py / flows.py (own tests)
+DYNAMIC = {
+    "agent_verifier", "verify_flow", "diagnose", "talk_kupon", "talk_analyze", "talk_reply",
+}  # argv built by agents.py / flows.py (own tests)
 # run_pipeline --only values that are coupon stages (never from the panel; SHEET only with a go - not here)
 FORBIDDEN_ONLY = {"SHEET", "COUPON", "CONFIDENCE", "COUPON_ASSEMBLY", "PDF", "FIXTURE_CHECK", "SPORT_CONFIDENCE"}
 

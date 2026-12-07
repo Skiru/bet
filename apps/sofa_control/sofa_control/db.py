@@ -66,10 +66,23 @@ def connect(settings: Settings) -> Iterator[sqlite3.Connection]:
     try:
         with _lock:
             conn.executescript(SCHEMA)
+            _migrate(conn)
         yield conn
         conn.commit()
     finally:
         conn.close()
+
+
+# Columns added after K8 (K12 conversations); an older control.sqlite gets them on connect.
+ADDED_COLUMNS = {"agent_runs": (("date", "TEXT"), ("prompt", "TEXT"), ("created_utc", "TEXT"))}
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, cols in ADDED_COLUMNS.items():
+        have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        for name, kind in cols:
+            if name not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
 
 
 def row_dict(row: sqlite3.Row) -> dict[str, Any]:

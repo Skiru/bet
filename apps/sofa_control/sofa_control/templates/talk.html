@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ first.agent }} · Sofa Control{% endblock %}
+{% block main %}
+<h1>{{ first.agent }} <span class="muted small">{{ date }} · sesja <span class="mono">{{ session_id }}</span></span></h1>
+<p><a href="/day/{{ date }}">← dzień {{ date }}</a></p>
+<div id="turns" hx-get="/talk/{{ session_id }}/turns" hx-trigger="every 5s" hx-swap="innerHTML">{% include "_talk_turns.html" %}</div>
+<form class="argform" hx-post="/talk/{{ session_id }}/reply" hx-target="#reply-msg">
+  <label>odpowiedz <textarea name="text" rows="3" cols="80" maxlength="4000" placeholder="np. biorę nogi 1 i 3, zamień 2"></textarea></label>
+  <button class="btn" {% if busy %}disabled title="Poprzednia tura jeszcze trwa."{% endif %}>Wyślij (--resume)</button>
+</form>
+<div id="reply-msg"></div>
+{% if slips %}<h3>Kupony z czatu (slips/)</h3><ul>{% for p in slips %}<li><a href="/reports/view?path={{ p|urlencode }}">{{ p }}</a></li>{% endfor %}</ul>{% endif %}
+{% if reports %}<h3>Raporty z tej rozmowy</h3><ul>{% for p in reports %}<li><a href="/reports/view?path={{ p|urlencode }}">{{ p }}</a></li>{% endfor %}</ul>{% endif %}
+<p class="muted small">Kupon z czatu nie jest kuponem dnia i nie ma bramek. Bez ceny buildera i bez stawek - stawka jest operatora.</p>
+{% endblock %}

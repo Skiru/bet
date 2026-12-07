@@ -228,3 +228,86 @@ def newest_report(settings: Settings, date: str) -> Path | None:
     day = settings.day_dir(date)
     found = sorted(day.glob(f"{date}_weryfikacja*.md"), key=lambda p: p.stat().st_mtime) if day.is_dir() else []
     return found[-1] if found else None
+
+
+# ---------------------------------------------------------------- K12: conversations
+# /kupon and /sofa-analyze run as a main session (`claude -p "/command args"`), as the
+# operator runs them in chat today: the command owns its own steps (read_set, the
+# analysts, merge_reads, the rebuild). The panel validates the arguments, holds the day's
+# lock while a turn runs, shows the stream and the reports, and sends the operator's
+# answers with --resume <session id> (plan section 4, "/kupon to rozmowa").
+CONVERSATION_BUDGET_USD = {"kupon": 15.0, "sofa-analyze": 30.0}
+
+WINDOW_RE = re.compile(r"^\d{1,2}(:\d{2})?-\d{1,2}(:\d{2})?$")
+TARGET_RE = re.compile(r"^~?\d+(\.\d+)?$")
+POSITIONS_RE = re.compile(r"^\d+(\s*,\s*\d+)*$")
+
+
+class ArgsError(ValueError):
+    pass
+
+
+def kupon_args(form: dict[str, str]) -> str:
+    """kupon.md "Arguments": window (required), ~target, xN slips, max N nogi, flags."""
+    window = (form.get("window") or "").strip()
+    if not WINDOW_RE.match(window):
+        raise ArgsError("Okno godzin: H-H albo H:MM-H:MM (czas lokalny), np. 11-13.")
+    parts = [window]
+    target = (form.get("target") or "").strip().replace(",", ".")
+    if target:
+        if not TARGET_RE.match(target):
+            raise ArgsError("Cel: liczba, np. ~4 albo 5.5.")
+        parts.append(target if target.startswith("~") else f"~{target}")
+    slips = (form.get("slips") or "").strip()
+    if slips and slips != "1":
+        if not slips.isdigit() or not 1 <= int(slips) <= 5:
+            raise ArgsError("Liczba kuponów: 1-5.")
+        parts.append(f"x{int(slips)}")
+    max_legs = (form.get("max_legs") or "").strip()
+    if max_legs:
+        if not max_legs.isdigit() or not 1 <= int(max_legs) <= 20:
+            raise ArgsError("Limit nóg: 1-20.")
+        parts.append(f"max {int(max_legs)} nogi")
+    for flag, word in (("builders", "buildery"), ("safest", "pewny"), ("no_shaky", "bez chwiejnych")):
+        if form.get(flag) in ("on", "1", "true"):
+            parts.append(word)
+    return " ".join(parts)
+
+
+def analyze_args(date: str, form: dict[str, str]) -> str:
+    """sofa-analyze.md 0: <day> [okno <od>-<do>] [dodatkowo: <n>, ...] [sekcja [N]]."""
+    parts = [date]
+    window = (form.get("window") or "").strip()
+    if window:
+        if not WINDOW_RE.match(window):
+            raise ArgsError("Okno: H-H albo H:MM-H:MM (czas lokalny), np. 14-17.")
+        parts.append(f"okno {window}")
+    extra = (form.get("extra") or "").strip()
+    if extra:
+        if not POSITIONS_RE.match(extra):
+            raise ArgsError("Dodatkowo: numery pozycji kuponu po przecinku, np. 12, 40.")
+        parts.append(f"dodatkowo: {extra}")
+    if form.get("section") in ("on", "1", "true"):
+        n = (form.get("section_n") or "").strip()
+        if n and not n.isdigit():
+            raise ArgsError("Sekcja: liczba meczów.")
+        parts.append(f"sekcja {n}".strip())
+    return " ".join(parts)
+
+
+def conversation_argv(settings: Settings, command: str, args: str, session_id: str) -> list[str]:
+    return claude_argv(settings, f"/{command} {args}".strip(), budget_usd=CONVERSATION_BUDGET_USD[command],
+                       session_id=session_id)
+
+
+def reply_argv(settings: Settings, command: str, text: str, session_id: str) -> list[str]:
+    return claude_argv(settings, text, budget_usd=CONVERSATION_BUDGET_USD[command], resume=session_id)
+
+
+def reports_since(settings: Settings, date: str, since: float) -> list[str]:
+    """The day's .md reports written during a conversation (analysts' / verifier's)."""
+    day = settings.day_dir(date)
+    if not day.is_dir():
+        return []
+    found = [p for p in day.glob(f"{date}_*.md") if p.stat().st_mtime >= since - 60]
+    return [str(p.relative_to(settings.repo_root)) for p in sorted(found, key=lambda p: p.stat().st_mtime)]

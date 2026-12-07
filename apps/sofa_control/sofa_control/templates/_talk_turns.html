@@ -1,0 +1,10 @@
+{% for t in turns %}
+<div class="turn">
+  <p class="you"><b>Ty</b> <span class="muted small">{{ t.row.created_utc|hm }}</span>: <span class="mono">{{ t.row.prompt }}</span></p>
+  {% if t.job %}<p class="muted small"><a href="/jobs/{{ t.job.id }}">job {{ t.job.id }}</a> · <span class="j-{{ t.job.status }}">{{ t.job.status }}</span>{% if t.view.cost_usd is not none %} · koszt {{ '%.2f'|format(t.view.cost_usd) }} USD{% endif %}{% if t.view.num_turns %} · {{ t.view.num_turns }} kroków{% endif %}</p>{% endif %}
+  {% if t.view.items %}<details {% if t.job and t.job.status == 'RUNNING' %}open{% endif %}><summary>Przebieg ({{ t.view.items|length }})</summary>
+    <ul class="stream small">{% for kind, label in t.view.items[-60:] %}<li class="k-{{ kind }}">{{ label }}</li>{% endfor %}</ul></details>{% endif %}
+  {% if t.view.result %}<div class="answer md">{{ t.view.result|md|safe }}</div>
+  {% elif t.job and t.job.status == 'RUNNING' %}<p class="muted">Claude pracuje…</p>{% endif %}
+</div>
+{% endfor %}

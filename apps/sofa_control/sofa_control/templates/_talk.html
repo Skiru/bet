@@ -1,0 +1,33 @@
+{# K12: /kupon and /sofa-analyze as conversations (claude -p, --resume) #}
+{% if not built %}<p class="muted">Brak 11_coupon.json - rozmowy działają na zbudowanym dniu.</p>{% endif %}
+<div class="talk-forms">
+<form class="argform" hx-post="/day/{{ date }}/talk/kupon" hx-target="#talk-msg"
+      hx-confirm="/kupon: sesja Claude'a (Opus) czyta nogi przez analityków, pisze slips/ i odczyty kuponu z czatu. Limit {{ budget['kupon'] }} USD. Kontynuować?">
+  <h3>/kupon</h3>
+  <label>okno (czas lokalny) <input type="text" name="window" placeholder="11-13" required pattern="\d{1,2}(:\d{2})?-\d{1,2}(:\d{2})?"></label>
+  <label>cel <input type="text" name="target" placeholder="~2" size="5"></label>
+  <label>kupony <input type="number" name="slips" min="1" max="5" value="1"></label>
+  <label>max nóg <input type="number" name="max_legs" min="1" max="20" placeholder="bez limitu"></label>
+  <label><input type="checkbox" name="builders"> buildery</label>
+  <label><input type="checkbox" name="safest"> pewny</label>
+  <label><input type="checkbox" name="no_shaky"> bez chwiejnych</label>
+  <button class="btn btn-danger" {% if blocked or not built %}disabled title="{{ blocked or 'brak kuponu dnia' }}"{% endif %}>Zacznij /kupon</button>
+</form>
+<form class="argform" hx-post="/day/{{ date }}/talk/analyze" hx-target="#talk-msg"
+      hx-confirm="/sofa-analyze: analitycy czytają zestaw, merge do reads.json / vetoes.json i przebudowa dnia (sofa-analyze.md). Limit {{ budget['sofa-analyze'] }} USD. Kontynuować?">
+  <h3>/sofa-analyze {{ date }}</h3>
+  <label>okno <input type="text" name="window" placeholder="14-17" pattern="\d{1,2}(:\d{2})?-\d{1,2}(:\d{2})?"></label>
+  <label>dodatkowo (pozycje) <input type="text" name="extra" placeholder="12, 40"></label>
+  <label><input type="checkbox" name="section"> sekcja</label>
+  <label>N <input type="number" name="section_n" min="1" max="60" size="3"></label>
+  <button class="btn btn-danger" {% if blocked or not built %}disabled title="{{ blocked or 'brak kuponu dnia' }}"{% endif %}>Zacznij /sofa-analyze</button>
+</form>
+</div>
+{% if blocked %}<p class="muted small">{{ blocked }}</p>{% endif %}
+<div id="talk-msg"></div>
+{% if sessions %}
+<h3>Rozmowy dnia</h3>
+<table class="t compact">{% for s in sessions %}
+  <tr><td class="mono small">{{ s.started|hm }}</td><td>{{ s.agent }}</td><td><a href="/talk/{{ s.session_id }}">{{ s.first }}</a></td><td class="muted">{{ s.turns }} tur</td></tr>
+{% endfor %}</table>
+{% endif %}

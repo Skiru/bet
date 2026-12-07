@@ -446,6 +446,16 @@ register(Command(
     group="dzień"))
 
 
+for _cid, _title, _desc in (
+    ("talk_kupon", "/kupon (rozmowa)", "claude -p \"/kupon <okno> ...\" --session-id: kupon z czatu wg kupon.md."),
+    ("talk_analyze", "/sofa-analyze (rozmowa)",
+     "claude -p \"/sofa-analyze D ...\" --session-id: analitycy, merge, przebudowa wg sofa-analyze.md."),
+    ("talk_reply", "Odpowiedź w rozmowie", "claude -p --resume <sesja> \"<tekst>\" - następna tura tej samej rozmowy."),
+):
+    register(Command(id=_cid, title=_title, effect=AGENT, description=_desc, argv=lambda s, p, jd: [],
+                     resources=lambda p: {day_res(p["date"]), BRIDGE_DB}, group="rozmowy", internal=True))
+
+
 def sys_python() -> str:
     import sys
 

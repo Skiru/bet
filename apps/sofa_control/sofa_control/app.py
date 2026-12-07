@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,6 +24,7 @@ from . import (
     dates,
     day_runner,
     daystate,
+    db,
     diagram,
     flows,
     history,
@@ -38,6 +40,13 @@ from .pipeline import read_tail
 from .security import LocalGuard
 
 PKG_DIR = Path(__file__).resolve().parent
+def _ts_iso(iso: str) -> float:
+    try:
+        return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
 SPORT_PL = {
     "football": "piłka", "tennis": "tenis", "hockey": "hokej", "basketball": "kosz",
     "volleyball": "siatka", "cs2": "CS2",
@@ -379,6 +388,108 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(dates.utc_now_iso(), encoding="utf-8")
         return HTMLResponse(f'<p class="ok">{day_runner.TITLES[step]}: ponowienie przy następnym kroku przebiegu.</p>')
+
+    # ------------------------------------------------------------ K12: conversations
+    def talk_turns(session_id: str) -> list[dict[str, Any]]:
+        with db.connect(settings) as conn:
+            rows = [dict(r) for r in conn.execute(
+                "SELECT * FROM agent_runs WHERE session_id=? ORDER BY created_utc", (session_id,))]
+        jobs.refresh(settings)
+        out = []
+        for r in rows:
+            job = jobs.get_job(settings, r["job_id"])
+            view = agents.parse_stream(job_text(job)) if job else agents.StreamView()
+            if job and job["status"] != "RUNNING" and r.get("cost_usd") is None and view.result is not None:
+                with db.connect(settings) as conn:
+                    conn.execute("UPDATE agent_runs SET cost_usd=?, result=? WHERE job_id=?",
+                                 (view.cost_usd, view.result, r["job_id"]))
+            out.append({"row": r, "job": job, "view": view})
+        return out
+
+    def start_turn(request: Request, date: str, agent: str, command_id: str, argv: list[str], session_id: str,
+                   prompt: str) -> Response:
+        try:
+            started = jobs.start(settings, command_id, {"date": date}, argv_override=argv)
+        except jobs.JobRefused as exc:
+            return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
+        with db.connect(settings) as conn:
+            conn.execute(
+                "INSERT INTO agent_runs (job_id, agent, session_id, date, prompt, created_utc) VALUES (?,?,?,?,?,?)",
+                (started.job_id, agent, session_id, date, prompt, dates.utc_now_iso()))
+        return redirect(request, f"/talk/{session_id}")
+
+    @app.get("/day/{date}/talk", response_class=HTMLResponse)
+    def talk_fragment(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        with db.connect(settings) as conn:
+            sessions = [dict(r) for r in conn.execute(
+                "SELECT session_id, agent, MIN(created_utc) AS started, COUNT(*) AS turns, MIN(prompt) AS first"
+                " FROM agent_runs WHERE date=? AND agent IN ('kupon', 'sofa-analyze') GROUP BY session_id"
+                " ORDER BY started DESC", (date,))]
+        built = (settings.day_dir(date) / "11_coupon.json").exists()
+        blocked = commands_blocked(commands.REGISTRY["talk_kupon"], {"date": date}, jobs.all_holders(settings))
+        return page(request, "_talk.html", date=date, sessions=sessions, built=built, blocked=blocked,
+                    budget=agents.CONVERSATION_BUDGET_USD)
+
+    @app.post("/day/{date}/talk/{kind}")
+    async def talk_start(request: Request, date: str, kind: str) -> Response:
+        check_date(date)
+        if kind not in ("kupon", "analyze"):
+            raise HTTPException(status_code=404)
+        form = {k: str(v) for k, v in (await request.form()).items()}
+        if not (settings.day_dir(date) / "11_coupon.json").exists():
+            msg = "Brak 11_coupon.json - najpierw zbudowany dzień (/sofa-day lub przebudowa)."
+            return HTMLResponse(f'<p class="err">{msg}</p>', 409)
+        try:
+            if kind == "kupon":
+                command, args = "kupon", agents.kupon_args(form)
+            else:
+                command, args = "sofa-analyze", agents.analyze_args(date, form)
+        except agents.ArgsError as exc:
+            return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
+        session_id = str(uuid.uuid4())
+        argv = agents.conversation_argv(settings, command, args, session_id)
+        cid = "talk_kupon" if kind == "kupon" else "talk_analyze"
+        return start_turn(request, date, command, cid, argv, session_id, f"/{command} {args}")
+
+    @app.get("/talk/{session_id}", response_class=HTMLResponse)
+    def talk_page(request: Request, session_id: str) -> HTMLResponse:
+        turns = talk_turns(session_id)
+        if not turns:
+            raise HTTPException(status_code=404, detail="Nie ma takiej rozmowy.")
+        first = turns[0]["row"]
+        date = str(first["date"])
+        busy = any(t["job"] and t["job"]["status"] == "RUNNING" for t in turns)
+        slips: list[str] = []
+        if first["agent"] == "kupon":
+            since = _ts_iso(str(first["created_utc"]))
+            sd = settings.day_dir(date) / "slips"
+            if sd.is_dir():
+                slips = [str(p.relative_to(settings.repo_root)) for p in sorted(sd.glob("*.md"))
+                         if p.stat().st_mtime >= since - 60]
+        reports = agents.reports_since(settings, date, _ts_iso(str(first["created_utc"])))
+        return page(request, "talk.html", session_id=session_id, turns=turns, first=first, date=date, busy=busy,
+                    slips=slips, reports=reports)
+
+    @app.get("/talk/{session_id}/turns", response_class=HTMLResponse)
+    def talk_turns_fragment(request: Request, session_id: str) -> HTMLResponse:
+        turns = talk_turns(session_id)
+        busy = any(t["job"] and t["job"]["status"] == "RUNNING" for t in turns)
+        return page(request, "_talk_turns.html", turns=turns, busy=busy)
+
+    @app.post("/talk/{session_id}/reply")
+    def talk_reply(request: Request, session_id: str, text: str = Form("")) -> Response:
+        turns = talk_turns(session_id)
+        if not turns:
+            raise HTTPException(status_code=404)
+        if any(t["job"] and t["job"]["status"] == "RUNNING" for t in turns):
+            return HTMLResponse('<p class="err">Poprzednia tura jeszcze trwa.</p>', status_code=409)
+        text = text.strip()
+        if not text or len(text) > 4000:
+            return HTMLResponse('<p class="err">Pusta albo za długa odpowiedź (do 4000 znaków).</p>', 409)
+        first = turns[0]["row"]
+        argv = agents.reply_argv(settings, str(first["agent"]), text, session_id)
+        return start_turn(request, str(first["date"]), str(first["agent"]), "talk_reply", argv, session_id, text)
 
     # ------------------------------------------------------------ K11: history
     @app.get("/history", response_class=HTMLResponse)
