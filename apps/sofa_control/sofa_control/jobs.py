@@ -80,7 +80,7 @@ def start(
     cmd = command or commands.get(command_id)
     if cmd is None:
         raise JobRefused(f"Nieznana komenda {command_id}.")
-    if cmd.effect == commands.WRITE and not settings.execute_enabled:
+    if cmd.gated and not settings.execute_enabled:
         raise JobRefused(
             "Akcje piszące są wyłączone (state/settings.json execute_enabled=false). Panel jest w Fazie A/B."
         )
@@ -106,7 +106,7 @@ def start(
     log = (settings.repo_root / canonical) if canonical else jd / f"{command_id}.log"
     spec = {
         "argv": argv,
-        "cwd": str(settings.repo_root),
+        "cwd": str(APP_DIR if cmd.cwd_app else settings.repo_root),
         "env": child_env(settings, extra_env),
         "log_path": str(log),
         "append": cmd.append_log,

@@ -25,6 +25,10 @@
     <div id="actions" hx-get="/day/{{ date }}/actions" hx-trigger="load, every 10s" hx-swap="innerHTML"></div>
   </section>
   <section class="card">
+    <div class="card-head"><h2>Weryfikacja</h2></div>
+    <div hx-get="/day/{{ date }}/verify" hx-trigger="load, every 10s" hx-swap="innerHTML"></div>
+  </section>
+  <section class="card">
     <div class="card-head"><h2>Logi dnia</h2></div>
     <div hx-get="/day/{{ date }}/logs" hx-trigger="load" hx-swap="innerHTML"></div>
   </section>

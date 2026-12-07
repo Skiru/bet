@@ -156,3 +156,13 @@ table.compact td { padding: 3px 8px; }
 .arg input[type=text], .arg input[type=number], .arg input[type=date], .arg select { font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
 .warnbox { border: 1px solid var(--warn); background: var(--warn-bg); border-radius: 7px; padding: 8px 10px; }
 progress { vertical-align: middle; width: 160px; }
+
+/* agents, reports */
+.md { line-height: 1.55; overflow-x: auto; }
+.md table { border-collapse: collapse; margin: 8px 0; }
+.md th, .md td { border: 1px solid var(--line); padding: 3px 7px; }
+.md pre { background: var(--bg); padding: 8px; border-radius: 6px; overflow: auto; }
+.md code { background: var(--bg); padding: 0 3px; border-radius: 3px; }
+.it-agent td, .it-tool-sub td { color: var(--accent); }
+.it-hook td { color: var(--muted); }
+.dec-FLOW_STOP td { color: var(--broken); } .dec-FLOW_DONE td { color: var(--ok); }

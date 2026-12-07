@@ -47,6 +47,14 @@ class Command:
     # a refusal checked before start (sofa-rebuild section 0 and the like); None = go
     precheck: Callable[[Settings, dict[str, str]], str | None] = field(default=lambda s, p: None)
     group: str = "akcje"
+    cwd_app: bool = False  # run in apps/sofa_control (panel modules: flows)
+    needs_execute: bool | None = None  # None = by effect (WRITE yes, READ no, AGENT yes)
+
+    @property
+    def gated(self) -> bool:
+        if self.needs_execute is not None:
+            return self.needs_execute
+        return self.effect in (WRITE, AGENT)
 
     @property
     def abortable(self) -> bool:
@@ -220,6 +228,73 @@ register(
         precheck=lambda s, p: None if (s.day_dir(p["date"]) / "04_offer.json").exists() else "Brak 04_offer.json.",
         confirm="Zapisuje market_coverage.json / .md dnia (raport, nic nie drukuje).",
         group="po przebudowie",
+    )
+)
+
+
+register(
+    Command(
+        id="merge_dry",
+        title="merge_reads --dry-run",
+        effect=READ,
+        description="merge_reads.py --date D --report R --author verifier --dry-run - nic nie zapisuje.",
+        argv=lambda s, p, jd: py(s, "merge_reads.py", "--date", p["date"], "--report", p["report"],
+                                 "--author", "verifier", "--dry-run"),
+        group="weryfikacja",
+    )
+)
+register(
+    Command(
+        id="merge",
+        title="merge_reads (weryfikator)",
+        effect=WRITE,
+        description=(
+            "merge_reads.py --date D --report R --author verifier - odczyty i weta do reads.json / vetoes.json."
+        ),
+        argv=lambda s, p, jd: py(s, "merge_reads.py", "--date", p["date"], "--report", p["report"],
+                                 "--author", "verifier"),
+        resources=lambda p: {day_res(p["date"])},
+        group="weryfikacja",
+    )
+)
+register(
+    Command(
+        id="agent_verifier",
+        title="Weryfikator (claude -p, podagent sofa-verifier)",
+        effect=AGENT,
+        description="Cienki dyspozytor (Opus) -> jeden podagent sofa-verifier z pełnym frontmatterem (wariant B').",
+        argv=lambda s, p, jd: [],  # built by the flow (agents.dispatcher_argv)
+        resources=lambda p: {day_res(p["date"])},
+        group="weryfikacja",
+    )
+)
+register(
+    Command(
+        id="verify_flow",
+        title="Weryfikacja dnia",
+        effect=WRITE,
+        description=(
+            "sofa-day 8: weryfikator -> merge_reads --dry-run -> merge_reads -> reguła przebudowy -> (przebudowa) -> "
+            "day_status. Odmowa merge (exit 2): ponowienie weryfikatora z linią odmowy, najwyżej 2 razy."
+        ),
+        argv=lambda s, p, jd: [],  # built by the app (flows.flow_argv)
+        confirm=(
+            "Weryfikator kosztuje (Opus + podagent); merge pisze reads.json / vetoes.json; reguła może przebudować."
+        ),
+        group="weryfikacja",
+        cwd_app=True,
+    )
+)
+register(
+    Command(
+        id="diagnose",
+        title="Diagnoza (Claude, tylko odczyt)",
+        effect=AGENT,
+        description="claude -p --tools Read,Grep,Glob --permission-mode dontAsk z kontekstem awarii - nic nie zmienia.",
+        argv=lambda s, p, jd: [],
+        group="diagnoza",
+        needs_execute=False,
+        needs_date=False,
     )
 )
 

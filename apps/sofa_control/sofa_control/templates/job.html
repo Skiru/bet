@@ -4,6 +4,16 @@
 {% if job.date %}<p><a href="/day/{{ job.date }}">← dzień {{ job.date }}</a> · <a href="/jobs">wszystkie zadania</a></p>{% endif %}
 <h1>{{ job.title }} <small>{{ job.date or '' }}</small></h1>
 <section class="card"><div id="jobstate" hx-get="/jobs/{{ job.id }}/state" hx-trigger="every 3s" hx-swap="innerHTML">{% include "_jobstate.html" %}</div></section>
+{% if decisions %}<section class="card"><h2>Decyzje</h2>{% include "_decisions.html" %}</section>{% endif %}
+{% if stream %}<section class="card"><h2>Przebieg agenta</h2>
+  <p class="muted">model {{ stream.model or '?' }} · sesja <code>{{ stream.session_id or '?' }}</code>{% if stream.cost_usd is not none %} · koszt {{ '%.2f'|format(stream.cost_usd) }} USD{% endif %}{% if stream.num_turns %} · tur {{ stream.num_turns }}{% endif %}</p>
+  <table class="t compact">{% for kind, label in stream.items %}<tr class="it-{{ kind }}"><td class="muted small">{{ kind }}</td><td class="small">{{ label }}</td></tr>{% endfor %}</table>
+  {% if stream.result %}<h3>Wynik</h3><div class="md">{{ stream.result|md|safe }}</div>{% endif %}
+  {% if report %}<p>Raport: <a href="/reports/view?path={{ report|urlencode }}">{{ report }}</a></p>{% endif %}
+</section>{% endif %}
+{% if can_diagnose %}<section class="card"><form hx-post="/jobs/{{ job.id }}/diagnose" hx-target="#diag-msg" hx-confirm="Poprosić Claude'a (Sonnet, tylko odczyt, budżet 2 USD) o diagnozę?">
+  <input type="hidden" name="confirm" value="1"><button class="btn">Poproś Claude'a o diagnozę</button>
+  <span class="muted small">tylko odczyt: Read / Grep / Glob; kontekst: komenda, exit, ostatnie 200 linii, day_status, sekcja sofa-day.md</span></form><div id="diag-msg"></div></section>{% endif %}
 {% if job.command_id in ('rebuild', 'rebuild_evening') and job.date %}<section class="card"><h2>Kroki przebudowy</h2><div hx-get="/day/{{ job.date }}/rebuild/state" hx-trigger="load, every 3s"></div></section>{% endif %}
 {% if job.log_path %}<section class="card">{% set log_path = job.log_path %}{% set follow = true %}{% include "_logview.html" %}</section>{% endif %}
 {% endblock %}

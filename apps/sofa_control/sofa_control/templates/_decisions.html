@@ -1,0 +1,4 @@
+{% if decisions %}<table class="t compact decisions">
+<tr><th>czas</th><th>krok</th><th>decyzja</th><th>dlaczego</th></tr>
+{% for d in decisions %}<tr class="dec-{{ d.step }}"><td class="mono small">{{ d.at[11:19] }}</td><td>{{ d.step }}</td><td><b>{{ d.decision }}</b></td><td>{{ d.reason }}</td></tr>{% endfor %}
+</table>{% endif %}

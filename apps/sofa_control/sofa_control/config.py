@@ -65,6 +65,25 @@ class Settings:
         return {f"http://{h}" for h in self.allowed_hosts}
 
 
+def settings_to_json(s: Settings) -> str:
+    return json.dumps(
+        {
+            "repo_root": str(s.repo_root), "state_dir": str(s.state_dir), "port": s.port,
+            "execute_enabled": s.execute_enabled, "claude_bin": str(s.claude_bin),
+            "bridge_health_url": s.bridge_health_url,
+        }
+    )
+
+
+def settings_from_json(text: str) -> Settings:
+    d = json.loads(text)
+    return Settings(
+        repo_root=Path(d["repo_root"]), state_dir=Path(d["state_dir"]), port=int(d["port"]),
+        execute_enabled=bool(d["execute_enabled"]), claude_bin=Path(d["claude_bin"]),
+        bridge_health_url=str(d["bridge_health_url"]),
+    )
+
+
 def load_settings() -> Settings:
     """Settings from ``state/settings.json`` (operator-edited), defaults otherwise."""
     state_dir = Path(os.environ.get("SOFA_CONTROL_STATE_DIR", APP_DIR / "state"))

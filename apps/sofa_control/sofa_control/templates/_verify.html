@@ -1,0 +1,14 @@
+<form class="action" hx-post="/day/{{ date }}/verify" hx-target="#verify-msg" hx-confirm="{{ cmd.confirm }}">
+  <input type="hidden" name="confirm" value="1">
+  <button class="btn btn-danger" {% if blocked %}disabled title="{{ blocked }}"{% endif %}>Weryfikuj dzień</button>
+  <span class="muted small">{{ cmd.description }}</span>
+  {% if blocked %}<span class="muted small">· {{ blocked }}</span>{% endif %}
+</form>
+<div id="verify-msg"></div>
+{% if flow %}
+<p class="muted">ostatnia weryfikacja z panelu: <a href="/jobs/{{ flow.id }}">{{ flow.id }}</a> · <span class="j-{{ flow.status }}">{{ flow.status }}</span>{% if flow.exit_code is not none %} exit {{ flow.exit_code }}{% endif %}</p>
+{% include "_decisions.html" %}
+{% else %}<p class="muted">Bez weryfikacji z panelu - dzień ma etykietę NIEZWERYFIKOWANY, chyba że raport weryfikacji powstał poza panelem (lista niżej).</p>{% endif %}
+<h3>Raporty dnia</h3>
+{% if reports %}<table class="t compact">{% for path, mtime in reports %}<tr><td class="mono small"><a href="/reports/view?path={{ path|urlencode }}">{{ path }}</a></td><td class="muted">{{ mtime }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">Brak raportów .md dnia.</p>{% endif %}

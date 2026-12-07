@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,12 +16,14 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import (
+    agents,
     catalogue,
     commands,
     coupon,
     dates,
     daystate,
     diagram,
+    flows,
     jobs,
     live,
     logstream,
@@ -28,7 +31,7 @@ from . import (
     rebuild_rules,
     status,
 )
-from .config import Settings, load_settings, panel_token
+from .config import Settings, load_settings, panel_token, settings_to_json
 from .security import LocalGuard
 
 PKG_DIR = Path(__file__).resolve().parent
@@ -41,6 +44,16 @@ LOOP_LABELS = {
     "ALIVE": "żyje", "QUIET": "cisza > 1 h", "DONE": "zakończona", "DEAD": "martwa",
     "STOPPED": "zatrzymana sygnałem", "ABSENT": "brak",
 }
+
+DIAGNOSE_SECTIONS = {
+    "rebuild": "7.", "rebuild_evening": "7.", "rebuild_dry": "7.", "merge": "8.", "merge_dry": "8.",
+    "agent_verifier": "8.", "verify_flow": "8.", "day_status": "9.", "coupon_html": "9.", "boosts": "9.",
+    "market_coverage": "2.",
+}
+
+
+def diagnose_section(command_id: str) -> str:
+    return DIAGNOSE_SECTIONS.get(command_id, "9.")
 
 
 def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> FastAPI:
@@ -74,6 +87,7 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
         repo_prefix=str(settings.repo_root) + "/",
     )
     templates.env.filters["utc"] = lambda ts: datetime.fromtimestamp(float(ts), UTC).strftime("%Y-%m-%d %H:%M:%SZ")
+    templates.env.filters["md"] = agents.render_markdown
     app.state.settings = settings
     app.state.templates = templates
 
@@ -162,7 +176,7 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
         return page(request, "_actions.html", date=date, rows=rows, recent=recent, holders=holders)
 
     def commands_blocked(cmd: commands.Command, params: dict[str, str], holders: list[Any]) -> str | None:
-        if cmd.effect == commands.WRITE and not settings.execute_enabled:
+        if cmd.gated and not settings.execute_enabled:
             return "Akcje piszące wyłączone (execute_enabled=false)."
         from .locks import conflicts, refusal_text
 
@@ -245,6 +259,84 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
             return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
         return redirect(request, f"/jobs/{started.job_id}")
 
+    def decisions_of(text: str) -> list[dict[str, Any]]:
+        out = []
+        for line in text.splitlines():
+            if line.startswith("DECISION: "):
+                with contextlib.suppress(ValueError):
+                    out.append(json.loads(line[len("DECISION: "):]))
+            elif line.startswith(("FLOW_STOP: ", "FLOW_DONE: ")):
+                kind, _, msg = line.partition(": ")
+                out.append({"at": "", "step": kind, "decision": "", "reason": msg})
+        return out
+
+    def job_text(job: dict[str, Any]) -> str:
+        if not job.get("log_path"):
+            return ""
+        p = settings.repo_root / str(job["log_path"])
+        return p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
+
+    @app.get("/day/{date}/verify", response_class=HTMLResponse)
+    def verify_fragment(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        jobs.refresh(settings)
+        flow = latest_job(date, "verify_flow")
+        decisions = decisions_of(job_text(flow)) if flow else []
+        day = settings.day_dir(date)
+        found = list(day.glob(f"{date}_*.md")) if day.is_dir() else []
+        reports = sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
+        blocked = commands_blocked(commands.REGISTRY["verify_flow"], {"date": date}, jobs.all_holders(settings))
+        return page(request, "_verify.html", date=date, flow=flow, decisions=decisions, blocked=blocked,
+                    reports=[(str(p.relative_to(settings.repo_root)), daystate.iso_mtime(p)) for p in reports],
+                    cmd=commands.REGISTRY["verify_flow"])
+
+    @app.post("/day/{date}/verify")
+    def verify_start(request: Request, date: str, confirm: str = Form("")) -> Response:
+        check_date(date)
+        if confirm != "1":
+            return HTMLResponse('<p class="err">Wymaga potwierdzenia.</p>', status_code=409)
+        st = daystate.build(settings, date)
+        settings.state_dir.mkdir(parents=True, exist_ok=True)
+        spath = settings.state_dir / "settings.flow.json"
+        spath.write_text(settings_to_json(settings), encoding="utf-8")
+        try:
+            started = jobs.start(settings, "verify_flow", {"date": date},
+                                 argv_override=flows.flow_argv(settings, "verify", date, spath, st.run_id))
+        except jobs.JobRefused as exc:
+            return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
+        return redirect(request, f"/jobs/{started.job_id}")
+
+    @app.get("/reports/view", response_class=HTMLResponse)
+    def report_view(request: Request, path: str) -> HTMLResponse:
+        text = agents.read_report(settings, path)
+        if text is None:
+            raise HTTPException(status_code=404, detail="Nie ma takiego raportu.")
+        return page(request, "report.html", path=path, html=agents.render_markdown(text))
+
+    @app.post("/jobs/{job_id}/diagnose")
+    def job_diagnose(request: Request, job_id: str, confirm: str = Form("")) -> Response:
+        job = jobs.get_job(settings, job_id)
+        if job is None:
+            raise HTTPException(status_code=404)
+        if confirm != "1":
+            return HTMLResponse('<p class="err">Wymaga potwierdzenia.</p>', status_code=409)
+        text = job_text(job)
+        ds = status.day_status(settings, job["date"]).status if job.get("date") else None
+        ds_text = ""
+        if ds:
+            ds_text = "\n".join(f"{c.status} {c.name} {c.detail}" for c in ds.checks) + f"\nverdict: {ds.verdict}"
+        context = {
+            "step": job["title"], "argv": " ".join(job["argv"]), "exit": str(job["exit_code"]),
+            "log": str(job["log_path"]), "tail": "\n".join(text.splitlines()[-200:]), "date": job.get("date") or "",
+            "day_status": ds_text, "section": agents.sofa_day_section(settings, diagnose_section(job["command_id"])),
+        }
+        try:
+            started = jobs.start(settings, "diagnose", {"date": job.get("date") or ""},
+                                 argv_override=agents.diagnose_argv(settings, context))
+        except jobs.JobRefused as exc:
+            return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
+        return redirect(request, f"/jobs/{started.job_id}")
+
     @app.get("/jobs", response_class=HTMLResponse)
     def jobs_page(request: Request, date: str = "") -> HTMLResponse:
         jobs.refresh(settings)
@@ -258,7 +350,15 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
         if job is None:
             raise HTTPException(status_code=404, detail="Nie ma takiego joba.")
         cmd = commands.get(job["command_id"])
-        return page(request, "job.html", job=job, cmd=cmd)
+        text = job_text(job)
+        stream = agents.parse_stream(text) if job["effect"] == "AGENT" else None
+        report = None
+        if stream and job.get("date"):
+            report = agents.report_from_result(stream.result, job["date"])
+        return page(request, "job.html", job=job, cmd=cmd, stream=stream, report=report,
+                    decisions=decisions_of(text) if job["command_id"] == "verify_flow" else [],
+                    can_diagnose=job["status"] in ("DONE", "LOST") and job["exit_code"] not in (0, None)
+                    or job["status"] == "LOST")
 
     @app.get("/jobs/{job_id}/state", response_class=HTMLResponse)
     def job_state(request: Request, job_id: str) -> HTMLResponse:
