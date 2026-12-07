@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Sofa Control panel as a per-user LaunchAgent (K13). Rendered by bin/install-macos.sh:
+     @APP_DIR@ is apps/sofa_control. Serves 127.0.0.1:8790 only; restarts after a crash,
+     not after a clean exit. Never sudo, never a system daemon. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.sofa-control</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@APP_DIR@/bin/sofa-control</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>@APP_DIR@</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+  <key>StandardOutPath</key>
+  <string>@APP_DIR@/state/launchd.log</string>
+  <key>StandardErrorPath</key>
+  <string>@APP_DIR@/state/launchd.log</string>
+</dict>
+</plist>

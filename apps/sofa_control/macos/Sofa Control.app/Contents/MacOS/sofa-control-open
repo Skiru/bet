@@ -1,0 +1,14 @@
+#!/bin/sh
+# Dock icon: make sure the panel's LaunchAgent runs, then open the panel in the browser.
+# Starts nothing of the pipeline; the panel itself starts in phase A/B (execute off).
+URL="http://127.0.0.1:8790/"
+LABEL="local.sofa-control"
+if ! /usr/bin/curl -s -o /dev/null --max-time 1 "${URL}health"; then
+  /bin/launchctl kickstart "gui/$(/usr/bin/id -u)/${LABEL}" >/dev/null 2>&1 || true
+  i=0
+  while [ $i -lt 20 ] && ! /usr/bin/curl -s -o /dev/null --max-time 1 "${URL}health"; do
+    /bin/sleep 0.5
+    i=$((i + 1))
+  done
+fi
+exec /usr/bin/open "$URL"

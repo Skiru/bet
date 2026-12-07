@@ -31,6 +31,7 @@ BOARD → RESOLVE → OFFER → SAMPLES → OFFER → SHEET → COUPON
 | zweryfikować gotowy kupon | [`VERIFY_PROTOCOL.md`](VERIFY_PROTOCOL.md) — protokół adwersaryjny |
 | ruszyć stałą lub bazę ligową | [`CONFIG.md`](CONFIG.md) — pliki konfiguracyjne i pętla fitowania |
 | wiedzieć, co odpowiada API | [`REFERENCE.md`](REFERENCE.md) — Sofascore, i dlaczego bez mostu 403 |
+| prowadzić dzień z panelu | [`SOFA_CONTROL.md`](SOFA_CONTROL.md) — lokalny panel (127.0.0.1:8790): fazy, przełącznik wykonania, ekrany |
 
 ## Zawartość katalogu
 
