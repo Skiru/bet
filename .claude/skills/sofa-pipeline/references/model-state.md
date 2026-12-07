@@ -1337,6 +1337,28 @@ in the newest two `data/line_evidence/rows_before_<d>` (older ones keep
 
 `htft`, `result_1h`, `result_2h`, `higher_scoring_half`, `team_scores_both_halves` OVER, `btts_any_half` OVER, `first_goal_1h`: a 0.60 floor measured with the frozen rule of `football_sim_floor_2026-11-06.md` - each under n_min (0-18 legs in the 0.60-0.70 band after every gate in 17 days), so no floor. Re-measure only on a longer window of the simulator's own settled rows.
 
+### Line-evidence gap offset: K, family pool, no offset, no band cap (measured 2026-12-07)
+
+Question: do the curves + PRICE_GAP_OFFSET cut good legs? Pre-registered
+(`data/refit_2026-12-07/PREREG.md`), read-only, `measure_offset_gap_k.py`: the exact
+`line_evidence.fit` inputs of the 12-07 morning fit (reproduced: 650 keys, 0 differences),
+fit < 11-07, test 11-07..12-06 (30 days, 1.98 M lines, 22,454 games; curves out of sample),
+K chosen on 10-24..11-06; robustness T2 11-21 (16 days) agrees. **The offset does not
+over-cut**: football by gap bucket 1-4 after the offset +0.4 / +0.3 / +0.8 / +1.2 pp
+(curve alone -1.4 / -5.1 / -7.8 / -15.2); key x bucket 1-4 cells off by CI 11 harsh / 10
+lenient of 252; no offset (V3) worse log loss in football / tennis / hockey, entering legs
+-6.8 pp [-7.7, -5.9]. The real under-statement is bucket 0 (d < -0.05, offset 0 by rule,
++3.6..+4.2 pp) - raising it would let the price raise a confidence: not proposed. K = 800
+(V1, grid edge) PASSED formally, log loss -0.00014 [-0.00017, -0.00012], >= 0.70 lines ~0,
+~57 legs a day swapped each way at equal calibration - not switched on (operator's call;
+switch sketched in the report). Family pool (V2 / V2K) worse. Band cap off (V5) NOT_PASSED
+(bb / CS2 / vb entering legs -12..-16 pp); in football the capped legs realise at their
+confidence (-0.7 [-1.9, +0.6], T2 +0.3 [-1.1, +1.7]; ~200 legs a day) - a lead needing its
+own pre-registration. Cards OVER bucket 4 (Barcelona - Celta 12-05): 19 train / 29 test
+lines, noise. Side: volleyball key offsets drive low-curve lines to 0; basketball printed
+-6.3 pp [-11.2, -1.4]. `docs/sofa/history/POMIAR_OFFSET_GAP_K_2026-12-07.md`,
+`tests/sofa/test_measure_offset_gap_k.py`.
+
 ### Edge over the de-vigged price and CLV pockets (measured 2026-11-20, none)
 
 Every printed single 10-13..11-19 (13_results grades, taken odds), edge = win - Superbet's
