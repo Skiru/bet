@@ -288,14 +288,21 @@ and a miss recorded before a rule's switch never blocks that rule.
   is marked). Not replayed by a refit
   (`prepare_refit.py` warns). Measurement: model-state.md (a) "Statistics-first
   day".
-- **Player centre shrink - coded, OFF** (`PLAYER_CENTRE_SHRINK_FROM_UTC = None`,
-  `bet.sofa.player_centre_shrink`): under the switch a listed footballer market
-  (`PLAYER_CENTRE_SHRINK_MARKETS`: player_tackles_for, K 3, pool 1.0858) is
+- **Player centre shrink** (`PLAYER_CENTRE_SHRINK`, from 2026-12-08 00:00Z,
+  `bet.sofa.player_centre_shrink`): a listed footballer market
+  (`PLAYER_CENTRE_SHRINK_MARKETS`: player_tackles_for only, K 3, pool 1.3652) is
   centred on (n x mean + K x pool) / (n + K) instead of his raw mean; marker
   `player_shrink_rule`, `rebuild_plan` re-prices open fixtures lacking it, replay
-  `--player-centre-shrink`. Its key-limited refit failed the frozen A/B on
-  2026-12-07 (model-state.md (b)); today a player centre is still his own mean
-  (NO_PRIOR) or the share model's.
+  `--player-centre-shrink` (a refit passes it while the switch is on). Its
+  curves are the key-limited refit staged in
+  `config/sofa_confidence_calibration.next.2026-12-08.json` (A/B round 2,
+  model-state.md (a)). Other player markets: his own mean (NO_PRIOR) or the
+  share model's centre.
+- **Thin tackles feed** (correctness, 2026-12-07): a player's tackles in a
+  match whose team payload has `totalTackle` without `wonTacklePercent`
+  (`metrics.OWN_FEED_MARKER`, `players.THIN_FEED_KEY`) are no count
+  (ZERO_NOT_RECORDED): out of player samples and the replay, a leg on it is
+  not graded.
 - **Sample integrity** (`IDENTITY_GATE_PER_FAMILY`, from 10-21 10:50Z): a
   past match whose payload contradicts itself loses only the metrics that read
   the contradiction (`metrics.identity_gap_for_metric`: shots identity -> shot

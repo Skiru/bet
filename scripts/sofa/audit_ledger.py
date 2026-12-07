@@ -357,6 +357,9 @@ STATS_FIRST_EPOCH_FROM_DATE = "2026-12-05"
 # volleyball / CS2 read their offset only on lines with a curve >= 0.70
 # (epochs.BB_PRICE_GAP_OFFSET_FROM_UTC, LINE_EVIDENCE_OFFSET_SCOPE_FROM_UTC,
 # docs/sofa/history/POMIAR_LINE_EVIDENCE_SPORTY_2026-12-07.md) - one group.
+# Also from 12-08 00:00Z: epochs.PLAYER_CENTRE_SHRINK (player_tackles_for
+# centred on the shrunk mean, key-limited curves in .next.2026-12-08.json,
+# docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md) - the same group.
 PRICE_GAP_K800_EPOCH_FROM_DATE = "2026-12-08"
 
 

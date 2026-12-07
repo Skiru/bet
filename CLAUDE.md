@@ -122,7 +122,9 @@ never cached as a verified name.
   (10-30, refit `--awarded-excluded`); joint side chain (10-28); minute
   simulator (11-06 17:30Z); season table per family (11-07, 35 families);
   schedule term (11-09 11:30Z); per-family sample window for five centres
-  (12-04 15:00Z, `FOOTBALL_SAMPLE_WINDOW`; fouls_1h_total from 12-05).
+  (12-04 15:00Z, `FOOTBALL_SAMPLE_WINDOW`; fouls_1h_total from 12-05);
+  player tackles centre shrink with its own curves (12-08,
+  `PLAYER_CENTRE_SHRINK`).
   Line evidence gap offset K 800 (12-08, `PRICE_GAP_SHRINK_K_800`;
   football / tennis / hockey; K by the day, never by the file); basketball
   on the gap offset and bb / vb / CS2 offset only on curve >= 0.70 (12-08,
@@ -131,8 +133,7 @@ never cached as a verified name.
   per-set handicap from the point model (11-06 17:30Z), ITF decider format
   by round and its soft format in games totals (12-05). NBA player
   form (12-04 14:45Z), NBA quarter shape (12-04 16:30Z). Coded and off:
-  `HK_LATE_GOAL_IN_MEAN`, `CS2_DECIDER_MAP_POSTERIOR`, `FIRST_GOAL_NB_EXACT`,
-  `PLAYER_CENTRE_SHRINK` (tackles; refit A/B 12-07 failed, model-state (b)).
+  `HK_LATE_GOAL_IN_MEAN`, `CS2_DECIDER_MAP_POSTERIOR`, `FIRST_GOAL_NB_EXACT`.
 
 ### What prints
 

@@ -53,9 +53,33 @@ def test_the_listed_markets_and_their_source() -> None:
     # player_fouls_for is measured and not listed: its live centre is the
     # share model's, which the shrunk mean does not beat
     assert dict(epochs.PLAYER_CENTRE_SHRINK_MARKETS) == {
-        TACKLES: (3.0, 1.0858)}
+        TACKLES: (3.0, 1.3652)}
     assert epochs.PLAYER_CENTRE_SHRINK_MARKER == (
         "player_shrink_rule", epochs.PLAYER_CENTRE_SHRINK, "football")
+
+
+def test_switched_on_from_12_08_with_its_staged_curves() -> None:
+    """On from 2026-12-08 00:00Z (A/B round 2 passed), never into 12-07; the
+    day reads the key-limited refit staged for it, whose tackles keys carry
+    the replay rule of the switch."""
+    from bet.sofa import confidence
+
+    assert epochs.PLAYER_CENTRE_SHRINK_FROM_UTC == ON
+    clock = datetime(2026, 12, 8, 5, 0, tzinfo=UTC)
+    assert epochs.player_centre_shrink("2026-12-08", clock)
+    assert not epochs.player_centre_shrink("2026-12-07", clock)
+    path = confidence.calibration_path_for("2026-12-08", clock)
+    assert path.name == "sofa_confidence_calibration.next.2026-12-08.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    refit = doc["fitted_from"]["key_limited_refit_2026_12_07_player_shrink"]
+    assert refit["replay_rules"]["player_centre_shrink"]["markets"] == {
+        TACKLES: list(epochs.PLAYER_CENTRE_SHRINK_MARKETS[TACKLES])}
+    assert {u["key"] for u in refit["units"]} == {
+        f"{TACKLES}|OVER", f"{TACKLES}|UNDER"}
+    change = doc["staged_change"]
+    carried = change["previous_staged_change"].get("refitted_keys", [])
+    assert all(TACKLES in k[1] for k in change["refitted_keys"]
+               if k not in carried)
 
 
 def test_the_switch_judges_the_day_and_the_build_clock(

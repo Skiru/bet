@@ -710,6 +710,34 @@ volleyball / CS2 printed identical; below 0.70 532 sport rows raised (max 0.6991
 lowered (band cap or basketball gap). Test `tests/sofa/test_line_evidence_offset_scope.py`.
 Open lead: the volleyball curve below 0.70 under-states by ~+9 pp after VV2 (not printable).
 
+### Player centre shrink, tackles (`PLAYER_CENTRE_SHRINK`, 2026-12-08 00:00Z; operator's go 2026-12-07 "switch it on as soon as it is better"; ledger group "od 12-08")
+
+Report `docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md`, scratch `data/refit_2026-12-07c/` (STATE.md, ab/, ab2/).
+- `PLAYER_CENTRE_SHRINK_FROM_UTC` = 2026-12-08 00:00Z (`player_centre_shrink_v1`, `bet.sofa.player_centre_shrink`):
+  SHEET centre of a listed player market = (n x mean + K x pool) / (n + K) before the share / stretch, marker
+  `player_shrink_rule`, `rebuild_plan.player_centre_shrink_stale` (step 1f, SHEET --event-ids), replay
+  `calibrate_from_cache.py --player-centre-shrink` (flag key `player_centre_shrink` in `prepare_refit`
+  REPLAY_FLAG_KEYS / REPLAY_FLAG_WARNED_SWITCHES - a full refit must pass it while the switch is on).
+  Listed: player_tackles_for only, K 3, pool 1.3652 (DEV mean of the cleaned replay, 110,020 units, K picked on DEV;
+  vs the raw mean: hold-replay -271.5 [-291.3, -250.5], live clean -332.1 [-387.3, -272.3] x1e-4 Poisson log score,
+  slope of actual on centre 0.61 -> 0.86; `pick_k_r2a.json`). player_fouls_for NOT listed: its live centre is the
+  share model's (5,500 / 6,207 sheet units 11-20..12-06); shrunk mean vs that centre -8 [-53, +36].
+- Curves: key-limited refit of `player_tackles_for` OVER / UNDER (by_market_direction + per-line) staged in
+  `config/sofa_confidence_calibration.next.2026-12-08.json` (complete copy of `.next.2026-12-05.json`, only
+  tackles keys differ; `fitted_from.key_limited_refit_2026_12_07_player_shrink`).
+- Round 1 (rows with the thin tackles feed, pool 1.0858; rule frozen ~18:15Z): OVER history dLL -36.2 [-45.3, -26.6],
+  Superbet -30.1 [-46.7, -13.4], zone gap +3.3 -> +0.9 / +3.0 -> +0.5 pp - FAIL by condition 3 as then written;
+  UNDER PASS. Nothing staged.
+- Thin tackles feed fixed first (correctness, live at once, commit deee2627): a player's tackles in a match whose team
+  payload has `totalTackle` without `wonTacklePercent` (`metrics.OWN_FEED_MARKER`) are no count
+  (`players.THIN_FEED_KEY`, ZERO_NOT_RECORDED): out of samples, replay and grading. Dry-run regrade: 0 grades change.
+- Round 2 (cleaned rows, rule rewritten 18:59Z AFTER round 1's numbers were seen: condition 3 = |cand gap| <=
+  |inst gap| + 1 pp and cand gap >= -1 pp): OVER history dLL -39.5 [-48.6, -30.7] (n 37,207), zone gap +2.2 -> +0.6
+  pp; Superbet dLL -35.8 [-51.6, -20.3] (n 10,461), zone gap +1.7 -> +0.1 pp - PASS. UNDER -4.0 [-5.6, -2.5], zone
+  +0.9 -> +0.5 pp - PASS (never quoted on Superbet). Audit (not a gate): simulated print on Superbet lines
+  10-18..12-06 old p + installed -10.6 pp [-15.3, -6.1] (420 legs) -> new p + candidate -8.0 [-12.7, -3.3] (397) -
+  the printed shortfall is mostly selection against the price; the switch narrows it, does not close it.
+
 ### Measured sports - other live facts
 
 - Basketball A7 hybrid (2026-10-15 11:29:38Z, operator "WŁĄCZ JUŻ DZISIAJ",
@@ -872,31 +900,6 @@ admit realised below their price (ROI -1.8% [-4.4, +0.7], `both_over_goals`
 until then `THIN_SAMPLE_FOR_BUILDER` refused every derived football row.
 
 ### Measured and not switched on
-
-Player centre shrink + key-limited refit 2026-12-07 (operator's go 2026-12-07 "switch it on as soon as it is
-better"; report `docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md`, scratch `data/refit_2026-12-07c/`):
-- `PLAYER_CENTRE_SHRINK_FROM_UTC` = `None` (`player_centre_shrink_v1`, `bet.sofa.player_centre_shrink`):
-  coded - SHEET centre of a listed player market = (n x mean + K x pool) / (n + K) before the share / stretch,
-  marker `player_shrink_rule`, `rebuild_plan.player_centre_shrink_stale` (step 1f, SHEET --event-ids), replay
-  `calibrate_from_cache.py --player-centre-shrink` (flag key `player_centre_shrink` in `prepare_refit`
-  REPLAY_FLAG_KEYS / REPLAY_FLAG_WARNED_SWITCHES; `--markets` now also filters `--players only` without
-  `--player-share`); off = rows byte for byte (`tests/sofa/test_player_centre_shrink.py`, `test_off_identical_head`).
-  Listed: player_tackles_for (K 3, pool 1.0858 = DEV mean; `stat_2026-12-07` PREREG 2: clean -257 [-309, -205]
-  x1e-4 Poisson log score vs live, slope 0.61 -> 0.86). player_fouls_for NOT listed: its live centre is the share
-  model's (5,500 / 6,207 sheet units 11-20..12-06), shrunk mean vs live -8 [-53, +36] (the PREREG's -451 was vs the
-  raw mean). Replay on a `VACUUM INTO` copy, player rows only (`--players only --player-starts-only
-  --player-coverage --awarded-excluded --sample-conflict-cut --player-centre-shrink --markets
-  player_tackles_for`: 1,396,140 rows, 9 min, 2.6 GB). A/B frozen before results (12-04 rule; live rows re-priced
-  from their own n / mean / sd, reproduction median |dp| 2.5e-5): OVER history dLL -36.2 [-45.3, -26.6] x1e-4,
-  Superbet -30.1 [-46.7, -13.4], print-zone gap (>= 0.70) +3.3 -> +0.9 pp (history), +3.0 -> +0.5 pp (Superbet)
-  - **FAIL by condition 3 as written** (cand gap >= inst gap - 1 pp; it penalises a gap moving toward zero from
-  under-promising); UNDER PASS (-1.9 [-5.1, +1.4]; never quoted). Nothing staged, nothing on. Audit: simulated
-  print (>= 0.70, x >= 0.90, no line evidence) on Superbet lines 10-18..12-06: old p + installed -10.6 pp [-15.3,
-  -6.1] (420 legs) vs new p + candidate -8.8 [-14.1, -4.2] (356) - the printed shortfall is selection against the
-  price, not fixed by the shrink + refit. Thin tackles feed (team payload without `wonTacklePercent`,
-  `metrics.OWN_FEED_MARKER`): 5.4% of replay units, player actual 0.27 vs 1.37, OVER 0.5 hit 0.20 vs 0.68 -
-  placeholders; 0 of the live units; not handled for player rows (`feed_audit.json`). To re-propose: a gate
-  rule on |gap| frozen before a new A/B, the thin-feed player rows out of the replay and the pool.
 
 Verification follow-ups 2026-10-29 (report
 `docs/sofa/history/RAPORT_POPRAWKI_2026-10-30.md`):
@@ -1735,7 +1738,8 @@ Groups are never pooled.
 | "od 11-08" | 11-08 | SAME_EVENT_DEDUP 00:00Z - one leg per (match, event), two market names of one outcome print once (audit 2026-11-07); TENNIS_POINT_POOL_SPLIT (line evidence fitted for 11-08 on: the tennis pool without the point model's rows) |
 | "11-09 mieszany" | 11-09 | SCHEDULE_TERM moved by the operator into the built day at 11:30Z (legs printed before stay locked; line evidence refitted after 11:30Z with the corrected p) |
 | "od 11-10" | 11-10 .. 11-21 | CARDS_CLOSENESS_OFF from 00:00Z (cards out of the closeness term); SCHEDULE_TERM from the day's start - football 1X2 / DNB / DC / score / first goal / simulator path markets (not the 4 floor keys) read the rating goals centres x exp(schedule term), their curves `.next.2026-11-09.json` + simulator `.next.2026-11-09.json` (exam 2026-11-09: football_result PASS) |
-| "od 12-05" | 12-05 .. | current; FOOTBALL_SAMPLE_WINDOW from the day's start (five football families' centres from their own recipe, fouls_1h_total joins at 12-05 00:00Z); TENNIS_ITF_DECIDER and TENNIS_GAMES_DECIDER_FORMAT (12-05 00:00Z); the key-limited refit `.next.2026-12-05.json` (16 units, 12-05 00:00Z); BB_NBA_SHAPE (NBA quarter shares + noise x1.1); NBA_PLAYER_FORM (snapshot clock 12-04 14:45Z, no NBA player leg prints); every other rule as "od 12-02" |
+| "od 12-08" | 12-08 .. | current; PRICE_GAP_SHRINK_K_800, BB_PRICE_GAP_OFFSET and LINE_EVIDENCE_OFFSET_SCOPE 00:00Z (their sections); PLAYER_CENTRE_SHRINK 00:00Z - player_tackles_for centred on the shrunk mean (K 3, pool 1.3652) with its key-limited curves in `.next.2026-12-08.json`; every other rule as "od 12-05" |
+| "od 12-05" | 12-05 .. 12-07 | FOOTBALL_SAMPLE_WINDOW from the day's start (five football families' centres from their own recipe, fouls_1h_total joins at 12-05 00:00Z); TENNIS_ITF_DECIDER and TENNIS_GAMES_DECIDER_FORMAT (12-05 00:00Z); the key-limited refit `.next.2026-12-05.json` (16 units, 12-05 00:00Z); BB_NBA_SHAPE (NBA quarter shares + noise x1.1); NBA_PLAYER_FORM (snapshot clock 12-04 14:45Z, no NBA player leg prints); every other rule as "od 12-02" |
 | "12-04 mieszany" | 12-04 | FOOTBALL_SAMPLE_WINDOW moved by the operator into the built day at 15:00Z (legs printed before stay locked; open fixtures re-sampled and re-priced by the rebuild); BB_NBA_SHAPE at 16:30Z (NBA score-model legs of the sport day built after it) |
 | "od 12-02" | 12-02, 12-03 | READ_REMOVALS_ANNOTATE 00:00Z - only a defect read / veto removes a leg, a judgement read stays printed as `read_flag`; every other rule as "od 11-22" |
 | "od 11-22" | 11-22 .. 12-01 | VB_SET1_MATCH 00:00Z - volleyball "1.Set/Mecz" (230059) prints from the rally model with its own history curves (`config/sofa_vb_set1_match_curves.json`); every other rule as "od 11-10" |

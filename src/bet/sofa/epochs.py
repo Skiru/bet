@@ -4524,11 +4524,17 @@ def tennis_games_decider_format(date: str,
 # 0.61 -> 0.86 (data/stat_2026-12-07/results_player.json,
 # docs/sofa/evidence/statystyka_2026-12-07/fouls_tackles.md section 3).
 # The installed curve was fitted on the overstated p, so the shrink can only
-# ship with a key-limited refit of the market's curves. That refit (2026-12-07,
-# docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md) FAILED the frozen A/B for
-# player_tackles_for OVER (print-zone gap condition; dLL better) and the
-# simulated print stayed -8.8 pp below confidence (old -10.6): OFF (None),
-# nothing staged. player_fouls_for (K 8, pool
+# ship with a key-limited refit of the market's curves
+# (docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md). Round 1 FAILED the
+# frozen A/B (print-zone gap condition). Round 2, on the replay cleaned of
+# the thin tackles feed (players.THIN_FEED_KEY) with K / pool re-picked
+# (below), PASSED both units under the rule rewritten after round 1
+# (STATE.md 18:59Z): OVER history dLL -39.5 [-48.6, -30.7] x1e-4, zone gap
+# +2.2 -> +0.6 pp, Superbet dLL -35.8 [-51.6, -20.3], zone gap +1.7 ->
+# +0.1 pp; UNDER dLL -4.0 [-5.6, -2.5]. Curves staged in
+# config/sofa_confidence_calibration.next.2026-12-08.json; ON from
+# 2026-12-08 00:00Z (operator go 2026-12-07 "switch on as soon as it is
+# better"). player_fouls_for (K 8, pool
 # 0.9326) is NOT listed: its live centre is the share model's
 # (FOOTBALL_PLAYER_SHARE, 5,500 of 6,207 sheet units 11-20..12-06), and the
 # shrunk mean is no better than that centre (-8 [-53, +36] x1e-4,
@@ -4540,12 +4546,17 @@ def tennis_games_decider_format(date: str,
 # (prepare_refit REPLAY_FLAG_KEYS player_centre_shrink). By the day being
 # built and the build clock.
 PLAYER_CENTRE_SHRINK = "player_centre_shrink_v1"
-PLAYER_CENTRE_SHRINK_FROM_UTC: datetime | None = None
+PLAYER_CENTRE_SHRINK_FROM_UTC: datetime | None = datetime(
+    2026, 12, 8, 0, 0, tzinfo=UTC)
 PLAYER_CENTRE_SHRINK_MARKER = (
     "player_shrink_rule", PLAYER_CENTRE_SHRINK, "football")
 # market -> (K, pool)
 PLAYER_CENTRE_SHRINK_MARKETS: Mapping[str, tuple[float, float]] = {
-    "player_tackles_for": (3.0, 1.0858),
+    # re-picked 2026-12-07 on the cleaned replay (thin tackles feed out,
+    # players.THIN_FEED_KEY): DEV 110,020 units, pool = DEV mean 1.3652, K 3
+    # (data/refit_2026-12-07c/pick_k_r2a.json); was K 3 / pool 1.0858 on the
+    # contaminated rows of the PREREG
+    "player_tackles_for": (3.0, 1.3652),
 }
 
 

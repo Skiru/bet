@@ -1476,16 +1476,20 @@ Bez refitu: krzywe punktowe dopasowane bez reguły
 `docs/sofa/evidence/statystyka_2026-12-04/tennis_itf.md`.
 
 **Skurczenie środka zawodnika (przełącznik `epochs.PLAYER_CENTRE_SHRINK_FROM_UTC`,
-WYŁĄCZONY: `None`; pomiar i refit 2026-12-07).** Środek rynku zawodnika to
+od **2026-12-08 00:00Z**; pomiar i refit 2026-12-07).** Środek rynku zawodnika to
 surowa średnia jego ~8 występów (`NO_PRIOR`) albo - dla rynków udziału - środek
 modelu udziału. Pod przełącznikiem rynek z listy
-`PLAYER_CENTRE_SHRINK_MARKETS` (tylko player_tackles_for: K 3, pula 1,0858)
+`PLAYER_CENTRE_SHRINK_MARKETS` (tylko player_tackles_for: K 3, pula 1,3652)
 dostaje środek (n · średnia + K · pula) / (n + K) (`bet.sofa.player_centre_shrink`),
 wiersz niesie `player_shrink_rule`, rebuild_plan przelicza otwarte mecze bez
-niego (SHEET `--event-ids`), replay ma flagę `--player-centre-shrink`. Refit
-krzywych ograniczony do klucza nie przeszedł zamrożonej reguły A/B (warunek
-strefy druku), więc nic nie włączono - szczegóły:
-`docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md`. player_fouls_for nie jest na
+niego (SHEET `--event-ids`), replay ma flagę `--player-centre-shrink` (refit
+musi ją podać, dopóki przełącznik działa). Krzywe player_tackles_for to refit
+ograniczony do klucza, w `config/sofa_confidence_calibration.next.2026-12-08.json`
+(druga runda A/B, na wierszach oczyszczonych z cienkiego feedu odbiorów -
+przeszła; pierwsza nie) - szczegóły: `docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md`.
+Odbiory zawodnika z meczu, w którym drużynowy payload ma `totalTackle` bez
+`wonTacklePercent` (`metrics.OWN_FEED_MARKER`), nie są liczbą
+(ZERO_NOT_RECORDED): poza próbkami, replayem i rozliczeniem (poprawka 2026-12-07). player_fouls_for nie jest na
 liście: jego środek na żywo to model udziału, którego skurczona średnia nie
 poprawia.
 
