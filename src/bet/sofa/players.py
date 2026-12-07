@@ -48,7 +48,11 @@ from typing import Any
 
 from bet.sofa import shot_detail
 from bet.sofa.contracts import GapReason
-from bet.sofa.metrics import OMITTED_ZERO_KEYS, extract_flat_statistics
+from bet.sofa.metrics import (
+    OMITTED_ZERO_KEYS,
+    OWN_FEED_MARKER,
+    extract_flat_statistics,
+)
 from bet.sofa.names import normalize_name
 
 # The per-player quantities Superbet prices as a ladder AND Sofascore reports
@@ -161,6 +165,18 @@ PLAYER_PROPS_V2_METRICS = frozenset({"player_fouls_drawn_for"})
 # Sofascore keys whose absence this team-game proves to be zero.
 ZERO_PROVEN_KEY = "_zero_proven_by_team_sum"
 
+# Written by `squad_statistics` (given the match's `/statistics`) into each
+# appearing player's statistics: the team keys of metrics.OWN_FEED_MARKER
+# whose own feed marker the payload lacks (totalTackle without
+# wonTacklePercent - the thin tackles feed, ~5.6 a match against 31 with the
+# marker). A player metric whose `team_sum` key is listed is no count in that
+# match (extract_player_metric: ZERO_NOT_RECORDED), whatever its value: the
+# players' figures sum to the team's in ~98% of team-games, so the thin team
+# feed is a thin player feed (2026-12-07 replay: player tackles in such
+# matches averaged 0.27 against 1.37, OVER 0.5 hit 0.20 against 0.68 -
+# docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md).
+THIN_FEED_KEY = "_thin_own_feed_keys"
+
 # The same for the `opponent_bound` metrics (fouls drawn): the Sofascore keys
 # whose absence the opponent's team figure proves zero in this team-game. A
 # key of its own so the team-sum list above stays what it was.
@@ -263,6 +279,12 @@ def extract_player_metric(
     if _statistic(stats, "minutesPlayed") is None:
         return GapReason.EVENT_NOT_FINISHED
 
+    # metrics.OWN_FEED_MARKER: the team's feed of this key is thin in this
+    # match (THIN_FEED_KEY) - no count, a recorded value included
+    team_key = config.get("team_sum")
+    if team_key and team_key in (stats.get(THIN_FEED_KEY) or ()):
+        return GapReason.ZERO_NOT_RECORDED
+
     key = str(config["sofascore"])
     value = _statistic(stats, key)
     if value is not None:
@@ -321,6 +343,17 @@ def team_totals(
             if key not in out and key in whole:
                 out[key] = whole[key][0 if is_home else 1]
     return out
+
+
+def thin_own_feed_keys(statistics: Any) -> list[str]:
+    """The team keys of metrics.OWN_FEED_MARKER this match's `/statistics`
+    payload carries (ALL period, either side) without the key's own marker -
+    sorted; as metrics.zero_pair_not_recorded clause d (a payload without the
+    key at all is not judged: its players' missing keys stay gaps)."""
+    keys = (set(_raw_team_totals(statistics, is_home=True))
+            | set(_raw_team_totals(statistics, is_home=False)))
+    return sorted(k for k, marker in OWN_FEED_MARKER.items()
+                  if k in keys and marker not in keys)
 
 
 def _raw_team_totals(statistics: Any, *, is_home: bool) -> dict[str, float]:
@@ -472,6 +505,11 @@ def squad_statistics(
     for key in homonyms:
         del out[key]
     if statistics is not None:
+        thin = thin_own_feed_keys(statistics)
+        if thin:
+            for st in out.values():
+                if _statistic(st, "minutesPlayed") is not None:
+                    st[THIN_FEED_KEY] = thin
         proven = _zero_proven(out, team_totals(
             statistics, is_home=is_home, omitted_zero=omitted_zero))
         if proven:
