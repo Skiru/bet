@@ -12,7 +12,10 @@ APP = Path(__file__).resolve().parent.parent
 
 def test_plist_template_renders() -> None:
     text = (APP / "macos" / "local.sofa-control.plist.template").read_text(encoding="utf-8")
-    doc = plistlib.loads(text.replace("@APP_DIR@", "/x/apps/sofa_control").encode())
+    doc = plistlib.loads(text.replace("@APP_DIR@", "/x/apps/sofa_control").replace("@HOME@", "/Users/u").encode())
+    assert "@" not in plistlib.dumps(doc).decode()
+    path = doc["EnvironmentVariables"]["PATH"]
+    assert path.startswith("/Users/u/.local/share/fnm/aliases/default/bin:/opt/homebrew/bin")
     assert doc["Label"] == "local.sofa-control"
     assert doc["ProgramArguments"] == ["/x/apps/sofa_control/bin/sofa-control"]
     assert doc["KeepAlive"] == {"SuccessfulExit": False} and doc["RunAtLoad"] is True

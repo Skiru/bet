@@ -21,7 +21,7 @@ run mkdir -p "$AGENTS" "$APPS" "$APP_DIR/state"
 if [ "$DRY" = 1 ]; then
   echo "DRY: render $APP_DIR/macos/$LABEL.plist.template -> $PLIST (APP_DIR=$APP_DIR)"
 else
-  sed "s#@APP_DIR@#$APP_DIR#g" "$APP_DIR/macos/$LABEL.plist.template" > "$PLIST"
+  sed -e "s#@APP_DIR@#$APP_DIR#g" -e "s#@HOME@#$HOME#g" "$APP_DIR/macos/$LABEL.plist.template" > "$PLIST"
   /usr/bin/plutil -lint "$PLIST" >/dev/null
 fi
 run rm -rf "$APPS/Sofa Control.app"

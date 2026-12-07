@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Sofa Control panel as a per-user LaunchAgent (K13). Rendered by bin/install-macos.sh:
-     @APP_DIR@ is apps/sofa_control. Serves 127.0.0.1:8790 only; restarts after a crash,
+     @APP_DIR@ is apps/sofa_control, @HOME@ the user's home. Serves 127.0.0.1:8790 only; restarts after a crash,
      not after a clean exit. Never sudo, never a system daemon. -->
 <plist version="1.0">
 <dict>
@@ -11,6 +11,15 @@
   <array>
     <string>@APP_DIR@/bin/sofa-control</string>
   </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- launchd's own PATH is /usr/bin:/bin:/usr/sbin:/sbin: claude and its agents' Bash
+         need Homebrew tools and the fnm node; LANG for Polish text in logs. -->
+    <key>PATH</key>
+    <string>@HOME@/.local/share/fnm/aliases/default/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>LANG</key>
+    <string>pl_PL.UTF-8</string>
+  </dict>
   <key>WorkingDirectory</key>
   <string>@APP_DIR@</string>
   <key>RunAtLoad</key>
