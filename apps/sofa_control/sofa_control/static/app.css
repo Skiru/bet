@@ -177,3 +177,6 @@ progress { vertical-align: middle; width: 160px; }
 .failure h3 { color: var(--broken); margin: 0 0 6px; }
 .runner-head form { margin: 6px 0; }
 .warn { color: var(--warn); }
+.pill-ok { color: var(--ok); border-color: var(--ok); }
+.pill-broken { color: var(--broken); border-color: var(--broken); }
+.hist td { vertical-align: top; }

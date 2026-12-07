@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Historia · Sofa Control{% endblock %}
+{% block main %}
+<h1>Historia</h1>
+<p class="muted">Ledger (<span class="mono">runs/sofa/ledger/results.jsonl</span>, pisze go <span class="mono">record_results.py</span>) dzień po dniu.
+Każdy sport i nogi usunięte odczytem osobno, każdy wiersz z grupą epok (<span class="mono">audit_ledger.epoch_group</span>) - panel niczego nie sumuje.
+Zakres w grupach epok liczy <span class="mono">audit_ledger.py</span> (guzik niżej). Kupon: kurs pokazany przez Superbet, bez stawek.</p>
+
+<form class="action" method="get" action="/history">
+  <label>od <input type="date" name="start" value="{{ start }}"></label>
+  <label>do <input type="date" name="end" value="{{ end }}"></label>
+  <button class="btn">Pokaż</button>
+</form>
+<form class="action" hx-post="/catalogue/audit_ledger.py/run" hx-target="#hist-msg">
+  <input type="hidden" name="--from" value="{{ start }}"><input type="hidden" name="--to" value="{{ end }}">
+  <button class="btn">audit_ledger {{ start }}..{{ end }}</button>
+  <span class="muted small">warianty x grupy epok, ROI z przedziałem po meczach (nigdy jedna suma)</span>
+</form>
+<div id="hist-msg"></div>
+
+{% if error %}<p class="err">{{ error }}</p>{% endif %}
+{% if days %}
+<table class="t compact hist">
+  <tr><th>dzień</th><th>day_status</th><th>grupa epok</th><th>pozycje</th>
+    {% for s in sports %}<th>{{ sport_pl[s] }}</th>{% endfor %}
+    <th>usunięte odczytem</th><th>raporty</th></tr>
+  {% for d in days %}
+  {% set o = d.official %}
+  <tr>
+    <td><a href="/day/{{ d.date }}">{{ d.date }}</a></td>
+    <td hx-get="/history/verdict/{{ d.date }}" hx-trigger="revealed" hx-swap="innerHTML"><span class="muted">…</span></td>
+    <td class="small">{{ o.group if o else '-' }}</td>
+    <td>{% if o and o.total %}{{ o.total.positions }}{% if o.pending %} <span class="muted small">({{ o.pending }} oczek.)</span>{% endif %}{% else %}-{% endif %}</td>
+    {% for s in sports %}{% set c = o.sections.get(s) if o else none %}
+    <td class="small">{% if c and c.settled %}<b>{{ '%+.2f'|format(c.units) }} j.</b>
+      {% if c.roi is not none %}<span class="muted">{{ '%+.1f'|format(c.roi * 100) }}%</span>{% endif %}
+      <br><span class="muted">{{ c.won }}/{{ c.settled }} z {{ c.positions }}</span>{% elif c %}<span class="muted">{{ c.positions }} poz., 0 rozl.</span>{% else %}<span class="muted">-</span>{% endif %}</td>
+    {% endfor %}
+    {% set r = d.removed_reads %}
+    <td class="small">{% if r and r.total and r.total.settled %}{{ '%+.2f'|format(r.total.units) }} j. <span class="muted">{{ r.total.won }}/{{ r.total.settled }}</span>{% else %}<span class="muted">-</span>{% endif %}</td>
+    <td class="small">{% for name in d.reports %}<a href="/reports/view?path={{ ('runs/sofa/' ~ d.date ~ '/' ~ name)|urlencode }}">{{ name.removeprefix(d.date ~ '_') }}</a>{% if not loop.last %}<br>{% endif %}{% else %}<span class="muted">-</span>{% endfor %}</td>
+  </tr>
+  {% endfor %}
+</table>
+<p class="muted small">Komórka sportu: jednostki i ROI z ledgera (<span class="mono">sections</span> wiersza <span class="mono">official</span>), wygrane / rozliczone z pozycji. Grupy epok nigdy nie są łączone.</p>
+{% else %}<p class="muted">Brak wierszy ledgera w zakresie.</p>{% endif %}
+{% endblock %}

@@ -25,6 +25,7 @@ from . import (
     daystate,
     diagram,
     flows,
+    history,
     jobs,
     live,
     logstream,
@@ -378,6 +379,27 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(dates.utc_now_iso(), encoding="utf-8")
         return HTMLResponse(f'<p class="ok">{day_runner.TITLES[step]}: ponowienie przy następnym kroku przebiegu.</p>')
+
+    # ------------------------------------------------------------ K11: history
+    @app.get("/history", response_class=HTMLResponse)
+    def history_page(request: Request, start: str = "", end: str = "") -> HTMLResponse:
+        end = end if dates.valid_date(end) else dates.shift(dates.today_utc(), -1)
+        start = start if dates.valid_date(start) else dates.shift(end, -13)
+        if start > end:
+            start, end = end, start
+        data = history.ledger_rows(settings, start, end)
+        days = data.get("days") or []
+        for d in days:
+            d["reports"] = history.day_reports(settings, d["date"])
+        return page(request, "history.html", start=start, end=end, days=days, error=data.get("error"),
+                    sports=history.SPORTS, sport_pl=SPORT_PL)
+
+    @app.get("/history/verdict/{date}", response_class=HTMLResponse)
+    def history_verdict(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        res = status.day_status(settings, date)
+        verdict = res.status.verdict or f"exit {res.exit_code}"
+        return HTMLResponse(f'<span class="pill pill-{verdict.lower()}">{verdict}</span>')
 
     @app.get("/day/{date}/verify", response_class=HTMLResponse)
     def verify_fragment(request: Request, date: str) -> HTMLResponse:
