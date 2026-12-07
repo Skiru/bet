@@ -508,7 +508,9 @@ FOOTBALL_METRICS = {
 }
 
 # /statistics keys whose zero is sometimes "not tracked" rather than nothing.
-# A football match has ~40 throw-ins and ~18 tackles; measured over the 22,433
+# A football match has ~40 throw-ins and ~31 tackles (the tackles figure was
+# ~18 here until 2026-12-07: that is the mean of two feeds pooled, 31.1 with
+# wonTacklePercent and 5.6 without - OWN_FEED_MARKER); measured over the 22,433
 # cached events with statistics, 756 carry throwIns 0-0, 1,696 goalKicks 0-0
 # and 416 totalTackle 0-0, with p50 20 / 7 / 9 per side elsewhere - the
 # provider publishing a placeholder, the same trap as L1 ("a zero that means
@@ -635,6 +637,22 @@ PARTIAL_FEED_MIN_TOTAL: dict[str, float] = {
     "throwIns": 16.0,
     "goalKicks": 4.0,
 }
+# d) (2026-12-07, docs/sofa/evidence/statystyka_2026-12-07/tackles_feed.md)
+#    a key with a feed of its own: totalTackle comes only in payloads that
+#    carry `passes` (85,640 of 85,640 cached), so clause c cannot see its
+#    partial feed. It splits on `wonTacklePercent` instead (with it
+#    finalThirdEntries and, but for 341, ballRecovery): 44,014 payloads with
+#    it total 31.1 a match (p1 14, p50 31, no side at zero); 41,626 without
+#    it total 5.6 (p50 5, p99 17, max 31; 26% have a side at zero, 86% under
+#    10), in every month since 2024-08 and per competition (126 always
+#    with it, 148 always without, 7 switching by month). No floor separates
+#    them: the thin feed has one low mode and no bump at the real level -
+#    113 of its totals reach 20 where a real match does 94% of the time, so
+#    at most 0.29% (~120) of its payloads can be genuine counts, the whole
+#    range >= 99.7% placeholder (the floors above stop at ~99%). So a
+#    totalTackle pair in a payload without the key's own marker is no count,
+#    whatever its size; the marker's payloads are never touched.
+OWN_FEED_MARKER: dict[str, str] = {"totalTackle": "wonTacklePercent"}
 IMPLIED_BY_ZERO: dict[str, frozenset[str]] = {
     # No shot at all means none of its parts.
     "totalShotsOnGoal": frozenset({"shotsOnGoal", "shotsOffGoal"}),
@@ -648,17 +666,28 @@ def zero_pair_not_recorded(
 
     A 0-0 (clauses a and b), or a partial feed's total at or under
     PARTIAL_FEED_MIN_TOTAL (clause c: a single corner; five fouls; 16
-    throw-ins; four goal kicks).
+    throw-ins; four goal kicks), or a key's pair in a payload without the
+    key's own feed marker (clause d: totalTackle without wonTacklePercent).
 
     ``all_stats`` is the payload's ALL period. Returns a short note naming
     the evidence (the clause and the companion), so a gap can say why.
     """
     floor = PARTIAL_FEED_MIN_TOTAL.get(key)
-    if (key not in ZERO_PAIR_GUARDED and floor is None) or not all_stats:
+    own_marker = OWN_FEED_MARKER.get(key)
+    if (
+        key not in ZERO_PAIR_GUARDED and floor is None and own_marker is None
+    ) or not all_stats:
         return None
     pair = all_stats.get(key)
     if pair is None:
         return None
+    if own_marker is not None:
+        if own_marker in all_stats:
+            return None
+        return (
+            f"{key} {pair[0]:g}-{pair[1]:g} without {own_marker}:"
+            f" the thin {key} feed is not a count"
+        )
     full_feed = FULL_FEED_MARKER in all_stats
     if not full_feed and floor is not None and 0 < pair[0] + pair[1] <= floor:
         return (

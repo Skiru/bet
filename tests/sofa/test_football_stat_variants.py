@@ -371,7 +371,10 @@ def _event() -> dict[str, Any]:
 
 _FLAT = {
     "ALL": {"throwIns": (14.0, 19.0), "goalKicks": (9.0, 4.0), "totalTackle": (13.0, 16.0),
-            "totalShotsOnGoal": (7.0, 18.0), "passes": (300.0, 600.0)},
+            "totalShotsOnGoal": (7.0, 18.0), "passes": (300.0, 600.0),
+            # totalTackle is a count only beside its own feed marker
+            # (metrics.OWN_FEED_MARKER, 2026-12-07).
+            "wonTacklePercent": (55.0, 48.0)},
     "1ST": {"totalShotsOnGoal": (3.0, 10.0), "passes": (150.0, 300.0)},
     "2ND": {"totalShotsOnGoal": (4.0, 8.0), "passes": (150.0, 300.0)},
 }

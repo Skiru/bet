@@ -1,0 +1,2620 @@
+{
+ "source": "data/sofa.db sofa_event_stats.statistics_json, verbatim (read 2026-12-07)",
+ "rule": "metrics.OWN_FEED_MARKER",
+ "events": [
+  {
+   "sofascore_event_id": 12924890,
+   "note": "thin feed, total 23 (15-8): refused",
+   "statistics": {
+    "statistics": [
+     {
+      "period": "ALL",
+      "groups": [
+       {
+        "groupName": "Match overview",
+        "statisticsItems": [
+         {
+          "name": "Ball possession",
+          "home": "67%",
+          "away": "33%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 67,
+          "awayValue": 33,
+          "renderType": 2,
+          "key": "ballPossession"
+         },
+         {
+          "name": "Distance covered",
+          "home": "119.5 km",
+          "away": "115.1 km",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 119.53,
+          "awayValue": 115.13,
+          "renderType": 1,
+          "key": "kilometersCovered"
+         },
+         {
+          "name": "Expected goals",
+          "home": "1.01",
+          "away": "0.68",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1.01,
+          "awayValue": 0.68,
+          "renderType": 1,
+          "key": "expectedGoals"
+         },
+         {
+          "name": "Total shots",
+          "home": "13",
+          "away": "10",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 13,
+          "awayValue": 10,
+          "renderType": 1,
+          "key": "totalShotsOnGoal"
+         },
+         {
+          "name": "Goalkeeper saves",
+          "home": "2",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "goalkeeperSaves"
+         },
+         {
+          "name": "Number of sprints",
+          "home": "185",
+          "away": "152",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 185,
+          "awayValue": 152,
+          "renderType": 1,
+          "key": "numberOfSprints"
+         },
+         {
+          "name": "Corner kicks",
+          "home": "3",
+          "away": "3",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "cornerKicks"
+         },
+         {
+          "name": "Fouls",
+          "home": "8",
+          "away": "11",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 8,
+          "awayValue": 11,
+          "renderType": 1,
+          "key": "fouls"
+         },
+         {
+          "name": "Passes",
+          "home": "528",
+          "away": "268",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 528,
+          "awayValue": 268,
+          "renderType": 1,
+          "key": "passes"
+         },
+         {
+          "name": "Tackles",
+          "home": "15",
+          "away": "8",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 15,
+          "awayValue": 8,
+          "renderType": 1,
+          "key": "totalTackle"
+         },
+         {
+          "name": "Free kicks",
+          "home": "3",
+          "away": "0",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "freeKicks"
+         },
+         {
+          "name": "Yellow cards",
+          "home": "1",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "yellowCards"
+         },
+         {
+          "name": "Red cards",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "redCards"
+         }
+        ]
+       },
+       {
+        "groupName": "Shots",
+        "statisticsItems": [
+         {
+          "name": "Total shots",
+          "home": "13",
+          "away": "10",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 13,
+          "awayValue": 10,
+          "renderType": 1,
+          "key": "totalShotsOnGoal"
+         },
+         {
+          "name": "Shots on target",
+          "home": "2",
+          "away": "4",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "shotsOnGoal"
+         },
+         {
+          "name": "Expected goals",
+          "home": "1.01",
+          "away": "0.68",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1.01,
+          "awayValue": 0.68,
+          "renderType": 1,
+          "key": "expectedGoals"
+         },
+         {
+          "name": "Hit woodwork",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "hitWoodwork"
+         },
+         {
+          "name": "Shots off target",
+          "home": "9",
+          "away": "5",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 9,
+          "awayValue": 5,
+          "renderType": 1,
+          "key": "shotsOffGoal"
+         },
+         {
+          "name": "Blocked shots",
+          "home": "2",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "blockedScoringAttempt"
+         },
+         {
+          "name": "Shots inside box",
+          "home": "10",
+          "away": "4",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 10,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "totalShotsInsideBox"
+         },
+         {
+          "name": "Shots outside box",
+          "home": "3",
+          "away": "6",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 6,
+          "renderType": 1,
+          "key": "totalShotsOutsideBox"
+         }
+        ]
+       },
+       {
+        "groupName": "Attack",
+        "statisticsItems": [
+         {
+          "name": "Through balls",
+          "home": "6",
+          "away": "0",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 6,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "accurateThroughBall"
+         },
+         {
+          "name": "Touches in penalty area",
+          "home": "26",
+          "away": "12",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 26,
+          "awayValue": 12,
+          "renderType": 1,
+          "key": "touchesInOppBox"
+         },
+         {
+          "name": "Offsides",
+          "home": "0",
+          "away": "1",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "offsides"
+         }
+        ]
+       },
+       {
+        "groupName": "Passes",
+        "statisticsItems": [
+         {
+          "name": "Accurate passes",
+          "home": "456",
+          "away": "201",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 456,
+          "awayValue": 201,
+          "renderType": 1,
+          "key": "accuratePasses"
+         },
+         {
+          "name": "Throw-ins",
+          "home": "29",
+          "away": "16",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 29,
+          "awayValue": 16,
+          "renderType": 1,
+          "key": "throwIns"
+         },
+         {
+          "name": "Final third phase",
+          "home": "59/83 (71%)",
+          "away": "16/34 (47%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 59,
+          "awayValue": 16,
+          "homeTotal": 83,
+          "awayTotal": 34,
+          "renderType": 3,
+          "key": "finalThirdPhaseStatistic"
+         },
+         {
+          "name": "Long balls",
+          "home": "29/52 (55%)",
+          "away": "32/56 (57%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 29,
+          "awayValue": 32,
+          "homeTotal": 52,
+          "awayTotal": 56,
+          "renderType": 3,
+          "key": "accurateLongBalls"
+         },
+         {
+          "name": "Crosses",
+          "home": "10/32 (31%)",
+          "away": "1/3 (33%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 10,
+          "awayValue": 1,
+          "homeTotal": 32,
+          "awayTotal": 3,
+          "renderType": 3,
+          "key": "accurateCross"
+         }
+        ]
+       },
+       {
+        "groupName": "Duels",
+        "statisticsItems": [
+         {
+          "name": "Duels",
+          "home": "41%",
+          "away": "38%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 41,
+          "awayValue": 38,
+          "renderType": 2,
+          "key": "duelWonPercent"
+         },
+         {
+          "name": "Dispossessed",
+          "home": "4",
+          "away": "4",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "dispossessed"
+         },
+         {
+          "name": "Ground duels",
+          "home": "55/151 (36%)",
+          "away": "46/113 (41%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 55,
+          "awayValue": 46,
+          "homeTotal": 151,
+          "awayTotal": 113,
+          "renderType": 3,
+          "key": "groundDuelsPercentage"
+         },
+         {
+          "name": "Aerial duels",
+          "home": "20/31 (65%)",
+          "away": "6/23 (26%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 20,
+          "awayValue": 6,
+          "homeTotal": 31,
+          "awayTotal": 23,
+          "renderType": 3,
+          "key": "aerialDuelsPercentage"
+         },
+         {
+          "name": "Dribbles",
+          "home": "31/46 (67%)",
+          "away": "29/37 (78%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 31,
+          "awayValue": 29,
+          "homeTotal": 46,
+          "awayTotal": 37,
+          "renderType": 3,
+          "key": "dribblesPercentage"
+         }
+        ]
+       },
+       {
+        "groupName": "Defending",
+        "statisticsItems": [
+         {
+          "name": "Total tackles",
+          "home": "15",
+          "away": "8",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 15,
+          "awayValue": 8,
+          "renderType": 1,
+          "key": "totalTackle"
+         },
+         {
+          "name": "Interceptions",
+          "home": "13",
+          "away": "13",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 13,
+          "awayValue": 13,
+          "renderType": 1,
+          "key": "interceptionWon"
+         },
+         {
+          "name": "Clearances",
+          "home": "12",
+          "away": "29",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 12,
+          "awayValue": 29,
+          "renderType": 1,
+          "key": "totalClearance"
+         },
+         {
+          "name": "Errors lead to a shot",
+          "home": "0",
+          "away": "3",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "errorsLeadToShot"
+         }
+        ]
+       },
+       {
+        "groupName": "Goalkeeping",
+        "statisticsItems": [
+         {
+          "name": "Total saves",
+          "home": "2",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "goalkeeperSaves"
+         },
+         {
+          "name": "Goal kicks",
+          "home": "7",
+          "away": "16",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 7,
+          "awayValue": 16,
+          "renderType": 1,
+          "key": "goalKicks"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "sofascore_event_id": 13213644,
+   "note": "thin feed, total 6 (2-4): refused",
+   "statistics": {
+    "statistics": [
+     {
+      "period": "ALL",
+      "groups": [
+       {
+        "groupName": "Match overview",
+        "statisticsItems": [
+         {
+          "name": "Ball possession",
+          "home": "39%",
+          "away": "61%",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 39,
+          "awayValue": 61,
+          "renderType": 2,
+          "key": "ballPossession"
+         },
+         {
+          "name": "Distance covered",
+          "home": "92.1 km",
+          "away": "85.6 km",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 92.06,
+          "awayValue": 85.59,
+          "renderType": 1,
+          "key": "kilometersCovered"
+         },
+         {
+          "name": "Expected goals",
+          "home": "0.07",
+          "away": "2.29",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 0.07,
+          "awayValue": 2.29,
+          "renderType": 1,
+          "key": "expectedGoals"
+         },
+         {
+          "name": "Total shots",
+          "home": "3",
+          "away": "18",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 18,
+          "renderType": 1,
+          "key": "totalShotsOnGoal"
+         },
+         {
+          "name": "Goalkeeper saves",
+          "home": "4",
+          "away": "2",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "goalkeeperSaves"
+         },
+         {
+          "name": "Number of sprints",
+          "home": "96",
+          "away": "91",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 96,
+          "awayValue": 91,
+          "renderType": 1,
+          "key": "numberOfSprints"
+         },
+         {
+          "name": "Corner kicks",
+          "home": "2",
+          "away": "7",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 7,
+          "renderType": 1,
+          "key": "cornerKicks"
+         },
+         {
+          "name": "Fouls",
+          "home": "15",
+          "away": "6",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 15,
+          "awayValue": 6,
+          "renderType": 1,
+          "key": "fouls"
+         },
+         {
+          "name": "Passes",
+          "home": "302",
+          "away": "535",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 302,
+          "awayValue": 535,
+          "renderType": 1,
+          "key": "passes"
+         },
+         {
+          "name": "Tackles",
+          "home": "2",
+          "away": "4",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "totalTackle"
+         },
+         {
+          "name": "Free kicks",
+          "home": "1",
+          "away": "1",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "freeKicks"
+         },
+         {
+          "name": "Yellow cards",
+          "home": "4",
+          "away": "2",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "yellowCards"
+         },
+         {
+          "name": "Red cards",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "redCards"
+         }
+        ]
+       },
+       {
+        "groupName": "Shots",
+        "statisticsItems": [
+         {
+          "name": "Total shots",
+          "home": "3",
+          "away": "18",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 18,
+          "renderType": 1,
+          "key": "totalShotsOnGoal"
+         },
+         {
+          "name": "Shots on target",
+          "home": "2",
+          "away": "6",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 6,
+          "renderType": 1,
+          "key": "shotsOnGoal"
+         },
+         {
+          "name": "Expected goals",
+          "home": "0.07",
+          "away": "2.29",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 0.07,
+          "awayValue": 2.29,
+          "renderType": 1,
+          "key": "expectedGoals"
+         },
+         {
+          "name": "Hit woodwork",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "hitWoodwork"
+         },
+         {
+          "name": "Shots off target",
+          "home": "1",
+          "away": "7",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 7,
+          "renderType": 1,
+          "key": "shotsOffGoal"
+         },
+         {
+          "name": "Blocked shots",
+          "home": "0",
+          "away": "5",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 5,
+          "renderType": 1,
+          "key": "blockedScoringAttempt"
+         },
+         {
+          "name": "Shots inside box",
+          "home": "1",
+          "away": "11",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 11,
+          "renderType": 1,
+          "key": "totalShotsInsideBox"
+         },
+         {
+          "name": "Shots outside box",
+          "home": "2",
+          "away": "7",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 7,
+          "renderType": 1,
+          "key": "totalShotsOutsideBox"
+         }
+        ]
+       },
+       {
+        "groupName": "Attack",
+        "statisticsItems": [
+         {
+          "name": "Through balls",
+          "home": "0",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "accurateThroughBall"
+         },
+         {
+          "name": "Touches in penalty area",
+          "home": "4",
+          "away": "23",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 23,
+          "renderType": 1,
+          "key": "touchesInOppBox"
+         },
+         {
+          "name": "Offsides",
+          "home": "3",
+          "away": "0",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "offsides"
+         }
+        ]
+       },
+       {
+        "groupName": "Passes",
+        "statisticsItems": [
+         {
+          "name": "Accurate passes",
+          "home": "250",
+          "away": "477",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 250,
+          "awayValue": 477,
+          "renderType": 1,
+          "key": "accuratePasses"
+         },
+         {
+          "name": "Throw-ins",
+          "home": "20",
+          "away": "19",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 20,
+          "awayValue": 19,
+          "renderType": 1,
+          "key": "throwIns"
+         },
+         {
+          "name": "Final third phase",
+          "home": "16/31 (52%)",
+          "away": "55/72 (76%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 16,
+          "awayValue": 55,
+          "homeTotal": 31,
+          "awayTotal": 72,
+          "renderType": 3,
+          "key": "finalThirdPhaseStatistic"
+         },
+         {
+          "name": "Long balls",
+          "home": "29/52 (55%)",
+          "away": "31/49 (63%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 29,
+          "awayValue": 31,
+          "homeTotal": 52,
+          "awayTotal": 49,
+          "renderType": 3,
+          "key": "accurateLongBalls"
+         },
+         {
+          "name": "Crosses",
+          "home": "1/2 (50%)",
+          "away": "12/28 (42%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 1,
+          "awayValue": 12,
+          "homeTotal": 2,
+          "awayTotal": 28,
+          "renderType": 3,
+          "key": "accurateCross"
+         }
+        ]
+       },
+       {
+        "groupName": "Duels",
+        "statisticsItems": [
+         {
+          "name": "Duels",
+          "home": "25%",
+          "away": "49%",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 25,
+          "awayValue": 49,
+          "renderType": 2,
+          "key": "duelWonPercent"
+         },
+         {
+          "name": "Dispossessed",
+          "home": "8",
+          "away": "4",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 8,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "dispossessed"
+         },
+         {
+          "name": "Ground duels",
+          "home": "19/93 (20%)",
+          "away": "44/90 (49%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 19,
+          "awayValue": 44,
+          "homeTotal": 93,
+          "awayTotal": 90,
+          "renderType": 3,
+          "key": "groundDuelsPercentage"
+         },
+         {
+          "name": "Aerial duels",
+          "home": "13/34 (38%)",
+          "away": "17/33 (52%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 13,
+          "awayValue": 17,
+          "homeTotal": 34,
+          "awayTotal": 33,
+          "renderType": 3,
+          "key": "aerialDuelsPercentage"
+         },
+         {
+          "name": "Dribbles",
+          "home": "0/5 (0%)",
+          "away": "21/22 (95%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 0,
+          "awayValue": 21,
+          "homeTotal": 5,
+          "awayTotal": 22,
+          "renderType": 3,
+          "key": "dribblesPercentage"
+         }
+        ]
+       },
+       {
+        "groupName": "Defending",
+        "statisticsItems": [
+         {
+          "name": "Total tackles",
+          "home": "2",
+          "away": "4",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "totalTackle"
+         },
+         {
+          "name": "Interceptions",
+          "home": "13",
+          "away": "3",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 13,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "interceptionWon"
+         },
+         {
+          "name": "Clearances",
+          "home": "21",
+          "away": "7",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 21,
+          "awayValue": 7,
+          "renderType": 1,
+          "key": "totalClearance"
+         },
+         {
+          "name": "Errors lead to a shot",
+          "home": "4",
+          "away": "0",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "errorsLeadToShot"
+         }
+        ]
+       },
+       {
+        "groupName": "Goalkeeping",
+        "statisticsItems": [
+         {
+          "name": "Total saves",
+          "home": "4",
+          "away": "2",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "goalkeeperSaves"
+         },
+         {
+          "name": "Goal kicks",
+          "home": "8",
+          "away": "3",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 8,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "goalKicks"
+         },
+         {
+          "name": "Penalty saves",
+          "home": "1",
+          "away": "0",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "penaltySaves"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "sofascore_event_id": 13278721,
+   "note": "marker feed, total 14 (10-4): kept",
+   "statistics": {
+    "statistics": [
+     {
+      "period": "ALL",
+      "groups": [
+       {
+        "groupName": "Match overview",
+        "statisticsItems": [
+         {
+          "name": "Ball possession",
+          "home": "55%",
+          "away": "45%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 55,
+          "awayValue": 45,
+          "renderType": 2,
+          "key": "ballPossession"
+         },
+         {
+          "name": "Distance covered",
+          "home": "99.8 km",
+          "away": "88.1 km",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 99.85,
+          "awayValue": 88.14,
+          "renderType": 1,
+          "key": "kilometersCovered"
+         },
+         {
+          "name": "Expected goals",
+          "home": "1.46",
+          "away": "1.03",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1.46,
+          "awayValue": 1.03,
+          "renderType": 1,
+          "key": "expectedGoals"
+         },
+         {
+          "name": "Big chances",
+          "home": "1",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "bigChanceCreated"
+         },
+         {
+          "name": "Total shots",
+          "home": "11",
+          "away": "8",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 11,
+          "awayValue": 8,
+          "renderType": 1,
+          "key": "totalShotsOnGoal"
+         },
+         {
+          "name": "Goalkeeper saves",
+          "home": "1",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "goalkeeperSaves"
+         },
+         {
+          "name": "Number of sprints",
+          "home": "146",
+          "away": "114",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 146,
+          "awayValue": 114,
+          "renderType": 1,
+          "key": "numberOfSprints"
+         },
+         {
+          "name": "Corner kicks",
+          "home": "6",
+          "away": "3",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 6,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "cornerKicks"
+         },
+         {
+          "name": "Fouls",
+          "home": "17",
+          "away": "9",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 17,
+          "awayValue": 9,
+          "renderType": 1,
+          "key": "fouls"
+         },
+         {
+          "name": "Passes",
+          "home": "441",
+          "away": "359",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 441,
+          "awayValue": 359,
+          "renderType": 1,
+          "key": "passes"
+         },
+         {
+          "name": "Tackles",
+          "home": "10",
+          "away": "4",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 10,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "totalTackle"
+         },
+         {
+          "name": "Free kicks",
+          "home": "9",
+          "away": "17",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 9,
+          "awayValue": 17,
+          "renderType": 1,
+          "key": "freeKicks"
+         },
+         {
+          "name": "Yellow cards",
+          "home": "3",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "yellowCards"
+         }
+        ]
+       },
+       {
+        "groupName": "Shots",
+        "statisticsItems": [
+         {
+          "name": "Total shots",
+          "home": "11",
+          "away": "8",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 11,
+          "awayValue": 8,
+          "renderType": 1,
+          "key": "totalShotsOnGoal"
+         },
+         {
+          "name": "Shots on target",
+          "home": "2",
+          "away": "3",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "shotsOnGoal"
+         },
+         {
+          "name": "Expected goals",
+          "home": "1.46",
+          "away": "1.03",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1.46,
+          "awayValue": 1.03,
+          "renderType": 1,
+          "key": "expectedGoals"
+         },
+         {
+          "name": "Shots off target",
+          "home": "8",
+          "away": "3",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 8,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "shotsOffGoal"
+         },
+         {
+          "name": "Blocked shots",
+          "home": "1",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "blockedScoringAttempt"
+         },
+         {
+          "name": "Shots inside box",
+          "home": "8",
+          "away": "3",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 8,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "totalShotsInsideBox"
+         },
+         {
+          "name": "Shots outside box",
+          "home": "3",
+          "away": "5",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 5,
+          "renderType": 1,
+          "key": "totalShotsOutsideBox"
+         }
+        ]
+       },
+       {
+        "groupName": "Attack",
+        "statisticsItems": [
+         {
+          "name": "Big chances missed",
+          "home": "1",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "bigChanceMissed"
+         },
+         {
+          "name": "Touches in penalty area",
+          "home": "18",
+          "away": "15",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 18,
+          "awayValue": 15,
+          "renderType": 1,
+          "key": "touchesInOppBox"
+         },
+         {
+          "name": "Fouled in final third",
+          "home": "0",
+          "away": "6",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 6,
+          "renderType": 1,
+          "key": "fouledFinalThird"
+         },
+         {
+          "name": "Offsides",
+          "home": "3",
+          "away": "0",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "offsides"
+         }
+        ]
+       },
+       {
+        "groupName": "Passes",
+        "statisticsItems": [
+         {
+          "name": "Accurate passes",
+          "home": "375",
+          "away": "300",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 375,
+          "awayValue": 300,
+          "renderType": 1,
+          "key": "accuratePasses"
+         },
+         {
+          "name": "Throw-ins",
+          "home": "17",
+          "away": "17",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 17,
+          "awayValue": 17,
+          "renderType": 1,
+          "key": "throwIns"
+         },
+         {
+          "name": "Final third entries",
+          "home": "55",
+          "away": "51",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 55,
+          "awayValue": 51,
+          "renderType": 1,
+          "key": "finalThirdEntries"
+         },
+         {
+          "name": "Final third phase",
+          "home": "76/110 (69%)",
+          "away": "76/107 (71%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 76,
+          "awayValue": 76,
+          "homeTotal": 110,
+          "awayTotal": 107,
+          "renderType": 3,
+          "key": "finalThirdPhaseStatistic"
+         },
+         {
+          "name": "Long balls",
+          "home": "34/65 (52%)",
+          "away": "19/43 (44%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 34,
+          "awayValue": 19,
+          "homeTotal": 65,
+          "awayTotal": 43,
+          "renderType": 3,
+          "key": "accurateLongBalls"
+         },
+         {
+          "name": "Crosses",
+          "home": "6/15 (40%)",
+          "away": "2/17 (12%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 6,
+          "awayValue": 2,
+          "homeTotal": 15,
+          "awayTotal": 17,
+          "renderType": 3,
+          "key": "accurateCross"
+         }
+        ]
+       },
+       {
+        "groupName": "Duels",
+        "statisticsItems": [
+         {
+          "name": "Duels",
+          "home": "50%",
+          "away": "50%",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 50,
+          "awayValue": 50,
+          "renderType": 2,
+          "key": "duelWonPercent"
+         },
+         {
+          "name": "Dispossessed",
+          "home": "3",
+          "away": "5",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 5,
+          "renderType": 1,
+          "key": "dispossessed"
+         },
+         {
+          "name": "Ground duels",
+          "home": "21/44 (48%)",
+          "away": "23/44 (52%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 21,
+          "awayValue": 23,
+          "homeTotal": 44,
+          "awayTotal": 44,
+          "renderType": 3,
+          "key": "groundDuelsPercentage"
+         },
+         {
+          "name": "Aerial duels",
+          "home": "15/28 (54%)",
+          "away": "13/28 (46%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 15,
+          "awayValue": 13,
+          "homeTotal": 28,
+          "awayTotal": 28,
+          "renderType": 3,
+          "key": "aerialDuelsPercentage"
+         },
+         {
+          "name": "Dribbles",
+          "home": "2/3 (67%)",
+          "away": "4/9 (44%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 2,
+          "awayValue": 4,
+          "homeTotal": 3,
+          "awayTotal": 9,
+          "renderType": 3,
+          "key": "dribblesPercentage"
+         }
+        ]
+       },
+       {
+        "groupName": "Defending",
+        "statisticsItems": [
+         {
+          "name": "Tackles won",
+          "home": "90%",
+          "away": "75%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 9,
+          "awayValue": 3,
+          "homeTotal": 10,
+          "awayTotal": 4,
+          "renderType": 4,
+          "key": "wonTacklePercent"
+         },
+         {
+          "name": "Total tackles",
+          "home": "10",
+          "away": "4",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 10,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "totalTackle"
+         },
+         {
+          "name": "Interceptions",
+          "home": "6",
+          "away": "5",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 6,
+          "awayValue": 5,
+          "renderType": 1,
+          "key": "interceptionWon"
+         },
+         {
+          "name": "Recoveries",
+          "home": "37",
+          "away": "33",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 37,
+          "awayValue": 33,
+          "renderType": 1,
+          "key": "ballRecovery"
+         },
+         {
+          "name": "Clearances",
+          "home": "17",
+          "away": "24",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 17,
+          "awayValue": 24,
+          "renderType": 1,
+          "key": "totalClearance"
+         }
+        ]
+       },
+       {
+        "groupName": "Goalkeeping",
+        "statisticsItems": [
+         {
+          "name": "Total saves",
+          "home": "1",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "goalkeeperSaves"
+         },
+         {
+          "name": "High claims",
+          "home": "1",
+          "away": "0",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "highClaims"
+         },
+         {
+          "name": "Goal kicks",
+          "home": "9",
+          "away": "13",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 9,
+          "awayValue": 13,
+          "renderType": 1,
+          "key": "goalKicks"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "period": "1ST",
+      "groups": [
+       {
+        "groupName": "Match overview",
+        "statisticsItems": [
+         {
+          "name": "Ball possession",
+          "home": "56%",
+          "away": "44%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 56,
+          "awayValue": 44,
+          "renderType": 2,
+          "key": "ballPossession"
+         },
+         {
+          "name": "Big chances",
+          "home": "0",
+          "away": "1",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "bigChanceCreated"
+         },
+         {
+          "name": "Total shots",
+          "home": "1",
+          "away": "5",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 5,
+          "renderType": 1,
+          "key": "totalShotsOnGoal"
+         },
+         {
+          "name": "Goalkeeper saves",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "goalkeeperSaves"
+         },
+         {
+          "name": "Corner kicks",
+          "home": "1",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "cornerKicks"
+         },
+         {
+          "name": "Passes",
+          "home": "262",
+          "away": "196",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 262,
+          "awayValue": 196,
+          "renderType": 1,
+          "key": "passes"
+         },
+         {
+          "name": "Tackles",
+          "home": "6",
+          "away": "3",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 6,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "totalTackle"
+         },
+         {
+          "name": "Free kicks",
+          "home": "6",
+          "away": "8",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 6,
+          "awayValue": 8,
+          "renderType": 1,
+          "key": "freeKicks"
+         },
+         {
+          "name": "Yellow cards",
+          "home": "1",
+          "away": "1",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "yellowCards"
+         }
+        ]
+       },
+       {
+        "groupName": "Shots",
+        "statisticsItems": [
+         {
+          "name": "Total shots",
+          "home": "1",
+          "away": "5",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 5,
+          "renderType": 1,
+          "key": "totalShotsOnGoal"
+         },
+         {
+          "name": "Shots on target",
+          "home": "0",
+          "away": "1",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "shotsOnGoal"
+         },
+         {
+          "name": "Shots off target",
+          "home": "1",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "shotsOffGoal"
+         },
+         {
+          "name": "Blocked shots",
+          "home": "0",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "blockedScoringAttempt"
+         },
+         {
+          "name": "Shots inside box",
+          "home": "1",
+          "away": "1",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "totalShotsInsideBox"
+         },
+         {
+          "name": "Shots outside box",
+          "home": "0",
+          "away": "4",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "totalShotsOutsideBox"
+         }
+        ]
+       },
+       {
+        "groupName": "Attack",
+        "statisticsItems": [
+         {
+          "name": "Big chances missed",
+          "home": "0",
+          "away": "1",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "bigChanceMissed"
+         },
+         {
+          "name": "Fouled in final third",
+          "home": "0",
+          "away": "3",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "fouledFinalThird"
+         },
+         {
+          "name": "Offsides",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "offsides"
+         }
+        ]
+       },
+       {
+        "groupName": "Passes",
+        "statisticsItems": [
+         {
+          "name": "Accurate passes",
+          "home": "224",
+          "away": "170",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 224,
+          "awayValue": 170,
+          "renderType": 1,
+          "key": "accuratePasses"
+         },
+         {
+          "name": "Throw-ins",
+          "home": "10",
+          "away": "7",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 10,
+          "awayValue": 7,
+          "renderType": 1,
+          "key": "throwIns"
+         },
+         {
+          "name": "Final third entries",
+          "home": "31",
+          "away": "26",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 31,
+          "awayValue": 26,
+          "renderType": 1,
+          "key": "finalThirdEntries"
+         },
+         {
+          "name": "Long balls",
+          "home": "13/30 (43%)",
+          "away": "11/17 (65%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 13,
+          "awayValue": 11,
+          "homeTotal": 30,
+          "awayTotal": 17,
+          "renderType": 3,
+          "key": "accurateLongBalls"
+         },
+         {
+          "name": "Crosses",
+          "home": "2/5 (40%)",
+          "away": "0/11 (0%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 2,
+          "awayValue": 0,
+          "homeTotal": 5,
+          "awayTotal": 11,
+          "renderType": 3,
+          "key": "accurateCross"
+         }
+        ]
+       },
+       {
+        "groupName": "Duels",
+        "statisticsItems": [
+         {
+          "name": "Duels",
+          "home": "48%",
+          "away": "52%",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 48,
+          "awayValue": 52,
+          "renderType": 2,
+          "key": "duelWonPercent"
+         },
+         {
+          "name": "Dispossessed",
+          "home": "2",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "dispossessed"
+         },
+         {
+          "name": "Ground duels",
+          "home": "14/27 (52%)",
+          "away": "13/27 (48%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 14,
+          "awayValue": 13,
+          "homeTotal": 27,
+          "awayTotal": 27,
+          "renderType": 3,
+          "key": "groundDuelsPercentage"
+         },
+         {
+          "name": "Aerial duels",
+          "home": "6/15 (40%)",
+          "away": "9/15 (60%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 6,
+          "awayValue": 9,
+          "homeTotal": 15,
+          "awayTotal": 15,
+          "renderType": 3,
+          "key": "aerialDuelsPercentage"
+         },
+         {
+          "name": "Dribbles",
+          "home": "2/3 (67%)",
+          "away": "2/7 (29%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 2,
+          "awayValue": 2,
+          "homeTotal": 3,
+          "awayTotal": 7,
+          "renderType": 3,
+          "key": "dribblesPercentage"
+         }
+        ]
+       },
+       {
+        "groupName": "Defending",
+        "statisticsItems": [
+         {
+          "name": "Tackles won",
+          "home": "83%",
+          "away": "67%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 5,
+          "awayValue": 2,
+          "homeTotal": 6,
+          "awayTotal": 3,
+          "renderType": 4,
+          "key": "wonTacklePercent"
+         },
+         {
+          "name": "Total tackles",
+          "home": "6",
+          "away": "3",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 6,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "totalTackle"
+         },
+         {
+          "name": "Interceptions",
+          "home": "4",
+          "away": "4",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "interceptionWon"
+         },
+         {
+          "name": "Recoveries",
+          "home": "17",
+          "away": "19",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 17,
+          "awayValue": 19,
+          "renderType": 1,
+          "key": "ballRecovery"
+         },
+         {
+          "name": "Clearances",
+          "home": "12",
+          "away": "12",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 12,
+          "awayValue": 12,
+          "renderType": 1,
+          "key": "totalClearance"
+         }
+        ]
+       },
+       {
+        "groupName": "Goalkeeping",
+        "statisticsItems": [
+         {
+          "name": "Total saves",
+          "home": "0",
+          "away": "0",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "goalkeeperSaves"
+         },
+         {
+          "name": "Goal kicks",
+          "home": "5",
+          "away": "4",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 5,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "goalKicks"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "period": "2ND",
+      "groups": [
+       {
+        "groupName": "Match overview",
+        "statisticsItems": [
+         {
+          "name": "Ball possession",
+          "home": "53%",
+          "away": "47%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 53,
+          "awayValue": 47,
+          "renderType": 2,
+          "key": "ballPossession"
+         },
+         {
+          "name": "Big chances",
+          "home": "1",
+          "away": "1",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "bigChanceCreated"
+         },
+         {
+          "name": "Total shots",
+          "home": "10",
+          "away": "3",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 10,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "totalShotsOnGoal"
+         },
+         {
+          "name": "Goalkeeper saves",
+          "home": "1",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "goalkeeperSaves"
+         },
+         {
+          "name": "Corner kicks",
+          "home": "5",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 5,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "cornerKicks"
+         },
+         {
+          "name": "Passes",
+          "home": "179",
+          "away": "163",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 179,
+          "awayValue": 163,
+          "renderType": 1,
+          "key": "passes"
+         },
+         {
+          "name": "Tackles",
+          "home": "4",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "totalTackle"
+         },
+         {
+          "name": "Free kicks",
+          "home": "3",
+          "away": "9",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 9,
+          "renderType": 1,
+          "key": "freeKicks"
+         },
+         {
+          "name": "Yellow cards",
+          "home": "2",
+          "away": "0",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "yellowCards"
+         }
+        ]
+       },
+       {
+        "groupName": "Shots",
+        "statisticsItems": [
+         {
+          "name": "Total shots",
+          "home": "10",
+          "away": "3",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 10,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "totalShotsOnGoal"
+         },
+         {
+          "name": "Shots on target",
+          "home": "2",
+          "away": "2",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "shotsOnGoal"
+         },
+         {
+          "name": "Shots off target",
+          "home": "7",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 7,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "shotsOffGoal"
+         },
+         {
+          "name": "Blocked shots",
+          "home": "1",
+          "away": "0",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "blockedScoringAttempt"
+         },
+         {
+          "name": "Shots inside box",
+          "home": "7",
+          "away": "2",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 7,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "totalShotsInsideBox"
+         },
+         {
+          "name": "Shots outside box",
+          "home": "3",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "totalShotsOutsideBox"
+         }
+        ]
+       },
+       {
+        "groupName": "Attack",
+        "statisticsItems": [
+         {
+          "name": "Big chances missed",
+          "home": "1",
+          "away": "1",
+          "compareCode": 3,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "bigChanceMissed"
+         },
+         {
+          "name": "Fouled in final third",
+          "home": "0",
+          "away": "3",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 0,
+          "awayValue": 3,
+          "renderType": 1,
+          "key": "fouledFinalThird"
+         },
+         {
+          "name": "Offsides",
+          "home": "3",
+          "away": "0",
+          "compareCode": 1,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 3,
+          "awayValue": 0,
+          "renderType": 1,
+          "key": "offsides"
+         }
+        ]
+       },
+       {
+        "groupName": "Passes",
+        "statisticsItems": [
+         {
+          "name": "Accurate passes",
+          "home": "151",
+          "away": "130",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 151,
+          "awayValue": 130,
+          "renderType": 1,
+          "key": "accuratePasses"
+         },
+         {
+          "name": "Throw-ins",
+          "home": "7",
+          "away": "10",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 7,
+          "awayValue": 10,
+          "renderType": 1,
+          "key": "throwIns"
+         },
+         {
+          "name": "Final third entries",
+          "home": "24",
+          "away": "25",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 24,
+          "awayValue": 25,
+          "renderType": 1,
+          "key": "finalThirdEntries"
+         },
+         {
+          "name": "Long balls",
+          "home": "21/35 (60%)",
+          "away": "8/26 (31%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 21,
+          "awayValue": 8,
+          "homeTotal": 35,
+          "awayTotal": 26,
+          "renderType": 3,
+          "key": "accurateLongBalls"
+         },
+         {
+          "name": "Crosses",
+          "home": "4/10 (40%)",
+          "away": "2/6 (33%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 4,
+          "awayValue": 2,
+          "homeTotal": 10,
+          "awayTotal": 6,
+          "renderType": 3,
+          "key": "accurateCross"
+         }
+        ]
+       },
+       {
+        "groupName": "Duels",
+        "statisticsItems": [
+         {
+          "name": "Duels",
+          "home": "53%",
+          "away": "47%",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 53,
+          "awayValue": 47,
+          "renderType": 2,
+          "key": "duelWonPercent"
+         },
+         {
+          "name": "Dispossessed",
+          "home": "1",
+          "away": "4",
+          "compareCode": 2,
+          "statisticsType": "negative",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 4,
+          "renderType": 1,
+          "key": "dispossessed"
+         },
+         {
+          "name": "Ground duels",
+          "home": "7/17 (41%)",
+          "away": "10/17 (59%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 7,
+          "awayValue": 10,
+          "homeTotal": 17,
+          "awayTotal": 17,
+          "renderType": 3,
+          "key": "groundDuelsPercentage"
+         },
+         {
+          "name": "Aerial duels",
+          "home": "9/13 (69%)",
+          "away": "4/13 (31%)",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 9,
+          "awayValue": 4,
+          "homeTotal": 13,
+          "awayTotal": 13,
+          "renderType": 3,
+          "key": "aerialDuelsPercentage"
+         },
+         {
+          "name": "Dribbles",
+          "home": "0/0 (0%)",
+          "away": "2/2 (100%)",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 0,
+          "awayValue": 2,
+          "homeTotal": 0,
+          "awayTotal": 2,
+          "renderType": 3,
+          "key": "dribblesPercentage"
+         }
+        ]
+       },
+       {
+        "groupName": "Defending",
+        "statisticsItems": [
+         {
+          "name": "Tackles won",
+          "home": "100%",
+          "away": "100%",
+          "compareCode": 3,
+          "statisticsType": "positive",
+          "valueType": "team",
+          "homeValue": 4,
+          "awayValue": 1,
+          "homeTotal": 4,
+          "awayTotal": 1,
+          "renderType": 4,
+          "key": "wonTacklePercent"
+         },
+         {
+          "name": "Total tackles",
+          "home": "4",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "totalTackle"
+         },
+         {
+          "name": "Interceptions",
+          "home": "2",
+          "away": "1",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 2,
+          "awayValue": 1,
+          "renderType": 1,
+          "key": "interceptionWon"
+         },
+         {
+          "name": "Recoveries",
+          "home": "20",
+          "away": "14",
+          "compareCode": 1,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 20,
+          "awayValue": 14,
+          "renderType": 1,
+          "key": "ballRecovery"
+         },
+         {
+          "name": "Clearances",
+          "home": "5",
+          "away": "12",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 5,
+          "awayValue": 12,
+          "renderType": 1,
+          "key": "totalClearance"
+         }
+        ]
+       },
+       {
+        "groupName": "Goalkeeping",
+        "statisticsItems": [
+         {
+          "name": "Total saves",
+          "home": "1",
+          "away": "2",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 1,
+          "awayValue": 2,
+          "renderType": 1,
+          "key": "goalkeeperSaves"
+         },
+         {
+          "name": "Goal kicks",
+          "home": "4",
+          "away": "9",
+          "compareCode": 2,
+          "statisticsType": "positive",
+          "valueType": "event",
+          "homeValue": 4,
+          "awayValue": 9,
+          "renderType": 1,
+          "key": "goalKicks"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

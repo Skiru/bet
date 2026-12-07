@@ -310,6 +310,14 @@ and a miss recorded before a rule's switch never blocks that rule.
   switch is on refuses a replay without it), every football fit takes the
   flag and records it (`fitted_from.awarded_excluded`; prepare_refit warns
   on a replayed fitted file without it).
+- **Partial-feed placeholders** (`metrics.zero_pair_not_recorded`, a correctness
+  rule, live at once in SAMPLES, SETTLE and the cache replay): a pair without
+  `passes` totalling at most `PARTIAL_FEED_MIN_TOTAL` (corners 1, fouls 5,
+  throw-ins 16, goal kicks 4) is no count; from 2026-12-07 tackles have their
+  own feed marker (`OWN_FEED_MARKER`: `totalTackle` without `wonTacklePercent`
+  is no count at any size - the thin feed totals 5.6 a match vs 31.1, about
+  half the history; `docs/sofa/evidence/statystyka_2026-12-07/tackles_feed.md`).
+  Gap `ZERO_NOT_RECORDED` with its note.
 - **Confidence review 2026-10-27** (literature, every sport; report
   `docs/sofa/history/PRZEGLAD_PEWNOSCI_2026-10-27.md`, model-state.md): from
   2026-10-28 00:00Z a football joint's side with no quoted ladder gets its

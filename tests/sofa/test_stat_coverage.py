@@ -201,8 +201,10 @@ def test_cache_replay_carries_the_new_bases_and_refuses_placeholders(
     conn = sqlite3.connect(db)
     conn.execute("INSERT INTO sofa_entity_events VALUES (1, 'last', 0, 'x', ?)",
                  (json.dumps({"events": [event(10), event(11)]}),))
+    # totalTackle counts only beside its feed marker (metrics.OWN_FEED_MARKER).
     tracked = {"ALL": {"throwIns": (21, 19), "goalKicks": (7, 9),
-                       "totalTackle": (15, 12), "goalkeeperSaves": (2, 4)}}
+                       "totalTackle": (15, 12), "wonTacklePercent": (60, 50),
+                       "goalkeeperSaves": (2, 4)}}
     placeholder = {"ALL": {"throwIns": (0, 0), "goalKicks": (0, 0),
                            "totalTackle": (0, 11), "goalkeeperSaves": (0, 0)}}
     for eid, periods in ((10, tracked), (11, placeholder)):
