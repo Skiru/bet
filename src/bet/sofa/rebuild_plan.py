@@ -205,6 +205,10 @@ class DayState:
     # games_total / games_won_for rows lack its marker (SHEET --event-ids;
     # the samples are not touched)
     games_decider_reprice: tuple[int, ...] = ()
+    # epochs.PLAYER_CENTRE_SHRINK: open football fixtures whose rows of a
+    # listed player market lack its marker (SHEET --event-ids; the samples
+    # are not touched)
+    player_shrink_reprice: tuple[int, ...] = ()
     # epochs.STAKES_GROUPS_FROM_UTC: football fixtures of a national group
     # competition (stakes_groups.NATIONAL) not started yet - their teams'
     # listings are refreshed before the coupon (bet.sofa.stakes_listings)
@@ -640,6 +644,44 @@ def tennis_games_decider_stale(
         and starts_after(fx, None, status.get(eid), now)))
 
 
+def player_centre_shrink_stale(
+    runs_dir: str, date: str, now: datetime, sheet: list[dict[str, Any]],
+) -> tuple[int, ...]:
+    """epochs.PLAYER_CENTRE_SHRINK switched on (by the day and the clock)
+    after the day was priced: the football fixtures not yet started with a
+    row of a listed market (epochs.PLAYER_CENTRE_SHRINK_MARKETS) not
+    carrying PLAYER_CENTRE_SHRINK_MARKER - re-priced by SHEET --event-ids
+    (the shrink reads the samples as they are, no SAMPLES). Nothing while
+    the switch is off or the epoch is not stats-only (SHEET builds the rule
+    only there), for a sheet without such a row, or for a started fixture
+    (its legs are locked or gone)."""
+    if not (epochs.stats_only(date, now)
+            and epochs.player_centre_shrink(date, now)):
+        return ()
+    field_name, rule, sport = epochs.PLAYER_CENTRE_SHRINK_MARKER
+    lacking = {
+        r.get("sofascore_event_id") for r in sheet
+        if r.get("sport") == sport
+        and r.get("market") in epochs.PLAYER_CENTRE_SHRINK_MARKETS
+        and r.get(field_name) != rule}
+    lacking.discard(None)
+    if not lacking:
+        return ()
+    run = Path(runs_dir) / date
+    fixtures_path = run / "02_fixtures.json"
+    if not fixtures_path.exists():
+        return ()
+    fixtures = {f.get("sofascore_event_id"): f
+                for f in _load_json(fixtures_path) or []}
+    status = fs.load(run)
+    return tuple(sorted(
+        eid for eid in lacking
+        if isinstance(eid, int)
+        and (fx := fixtures.get(eid)) is not None
+        and fx.get("sport") == sport
+        and starts_after(fx, None, status.get(eid), now)))
+
+
 def after_fixture_check(runs_dir: str, date: str, now: datetime,
                         db_path: str | Path | None,
                         run_id: str = "rebuild") -> list[Step]:
@@ -744,6 +786,8 @@ def observe(runs_dir: str, date: str, now: datetime,
         runs_dir, date, now, sheet_rows)
     games_decider_reprice = tennis_games_decider_stale(
         runs_dir, date, now, sheet_rows)
+    player_shrink_reprice = player_centre_shrink_stale(
+        runs_dir, date, now, sheet_rows)
     c06 = run / "06_coupon.json"
     inputs = [p for p in (sheet_path, run / "vetoes.json", run / "reads.json")
               if p.exists()]
@@ -803,6 +847,7 @@ def observe(runs_dir: str, date: str, now: datetime,
         window_resample=window_resample,
         window_reprice=window_reprice,
         games_decider_reprice=games_decider_reprice,
+        player_shrink_reprice=player_shrink_reprice,
         stakes_national_open=(len(stakes_ls.open_national(fixtures, now))
                               if epochs.stakes_groups(date, now) else 0),
         **_late_work(runs_dir, date, now),
@@ -1039,8 +1084,14 @@ def build_plan(state: DayState, run_id: str = "rebuild",
     games_decider_reprice = (
         state.games_decider_reprice
         if stats_only and epochs.tennis_games_decider_format(d, now) else ())
+    # 1f. epochs.PLAYER_CENTRE_SHRINK likewise: the open football fixtures'
+    # listed player rows re-priced (no SAMPLES)
+    player_shrink_reprice = (
+        state.player_shrink_reprice
+        if stats_only and epochs.player_centre_shrink(d, now) else ())
     reprice_ids = tuple(sorted(set(identity_ids) | set(window_reprice)
-                               | set(games_decider_reprice)))
+                               | set(games_decider_reprice)
+                               | set(player_shrink_reprice)))
 
     # 2. SHEET only when CONFIDENCE would refuse it, or when the rating's
     # link rule of this build is not the one the sheet was rated under
@@ -1149,6 +1200,10 @@ def build_plan(state: DayState, run_id: str = "rebuild",
                        "with games_total / games_won_for rows priced without "
                        "the deciding-set format "
                        "(epochs.tennis_games_decider_format)")
+        if player_shrink_reprice:
+            why.append(f"{len(player_shrink_reprice)} open football fixtures "
+                       "with player rows priced without the centre shrink "
+                       "(epochs.player_centre_shrink)")
         plan.steps.append(Step(
             "SHEET", (PY, "scripts/sofa/run_sheet.py", "--date", d,
                       "--event-ids", ",".join(str(i) for i in reprice_ids)),
@@ -1242,6 +1297,7 @@ def state_summary(state: DayState) -> dict[str, Any]:
         "window_resample": len(state.window_resample),
         "window_reprice": len(state.window_reprice),
         "games_decider_reprice": len(state.games_decider_reprice),
+        "player_shrink_reprice": len(state.player_shrink_reprice),
         "sports": {
             k: {"events": s.events, "open": s.open_events,
                 "oldest_open_price": _z(s.oldest_open_price),

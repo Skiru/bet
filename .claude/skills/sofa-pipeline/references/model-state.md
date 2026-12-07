@@ -873,6 +873,31 @@ until then `THIN_SAMPLE_FOR_BUILDER` refused every derived football row.
 
 ### Measured and not switched on
 
+Player centre shrink + key-limited refit 2026-12-07 (operator's go 2026-12-07 "switch it on as soon as it is
+better"; report `docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md`, scratch `data/refit_2026-12-07c/`):
+- `PLAYER_CENTRE_SHRINK_FROM_UTC` = `None` (`player_centre_shrink_v1`, `bet.sofa.player_centre_shrink`):
+  coded - SHEET centre of a listed player market = (n x mean + K x pool) / (n + K) before the share / stretch,
+  marker `player_shrink_rule`, `rebuild_plan.player_centre_shrink_stale` (step 1f, SHEET --event-ids), replay
+  `calibrate_from_cache.py --player-centre-shrink` (flag key `player_centre_shrink` in `prepare_refit`
+  REPLAY_FLAG_KEYS / REPLAY_FLAG_WARNED_SWITCHES; `--markets` now also filters `--players only` without
+  `--player-share`); off = rows byte for byte (`tests/sofa/test_player_centre_shrink.py`, `test_off_identical_head`).
+  Listed: player_tackles_for (K 3, pool 1.0858 = DEV mean; `stat_2026-12-07` PREREG 2: clean -257 [-309, -205]
+  x1e-4 Poisson log score vs live, slope 0.61 -> 0.86). player_fouls_for NOT listed: its live centre is the share
+  model's (5,500 / 6,207 sheet units 11-20..12-06), shrunk mean vs live -8 [-53, +36] (the PREREG's -451 was vs the
+  raw mean). Replay on a `VACUUM INTO` copy, player rows only (`--players only --player-starts-only
+  --player-coverage --awarded-excluded --sample-conflict-cut --player-centre-shrink --markets
+  player_tackles_for`: 1,396,140 rows, 9 min, 2.6 GB). A/B frozen before results (12-04 rule; live rows re-priced
+  from their own n / mean / sd, reproduction median |dp| 2.5e-5): OVER history dLL -36.2 [-45.3, -26.6] x1e-4,
+  Superbet -30.1 [-46.7, -13.4], print-zone gap (>= 0.70) +3.3 -> +0.9 pp (history), +3.0 -> +0.5 pp (Superbet)
+  - **FAIL by condition 3 as written** (cand gap >= inst gap - 1 pp; it penalises a gap moving toward zero from
+  under-promising); UNDER PASS (-1.9 [-5.1, +1.4]; never quoted). Nothing staged, nothing on. Audit: simulated
+  print (>= 0.70, x >= 0.90, no line evidence) on Superbet lines 10-18..12-06: old p + installed -10.6 pp [-15.3,
+  -6.1] (420 legs) vs new p + candidate -8.8 [-14.1, -4.2] (356) - the printed shortfall is selection against the
+  price, not fixed by the shrink + refit. Thin tackles feed (team payload without `wonTacklePercent`,
+  `metrics.OWN_FEED_MARKER`): 5.4% of replay units, player actual 0.27 vs 1.37, OVER 0.5 hit 0.20 vs 0.68 -
+  placeholders; 0 of the live units; not handled for player rows (`feed_audit.json`). To re-propose: a gate
+  rule on |gap| frozen before a new A/B, the thin-feed player rows out of the replay and the pool.
+
 Verification follow-ups 2026-10-29 (report
 `docs/sofa/history/RAPORT_POPRAWKI_2026-10-30.md`):
 - `RATING_DOMAIN_CURRENT_LEAGUE` (`RatingBook.current_league_domain`, football):

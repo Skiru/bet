@@ -1475,6 +1475,20 @@ Bez refitu: krzywe punktowe dopasowane bez reguły
 (`fit_tennis_point_curves.py --decider-by-round` ją odtwarza). Pomiar:
 `docs/sofa/evidence/statystyka_2026-12-04/tennis_itf.md`.
 
+**Skurczenie środka zawodnika (przełącznik `epochs.PLAYER_CENTRE_SHRINK_FROM_UTC`,
+WYŁĄCZONY: `None`; pomiar i refit 2026-12-07).** Środek rynku zawodnika to
+surowa średnia jego ~8 występów (`NO_PRIOR`) albo - dla rynków udziału - środek
+modelu udziału. Pod przełącznikiem rynek z listy
+`PLAYER_CENTRE_SHRINK_MARKETS` (tylko player_tackles_for: K 3, pula 1,0858)
+dostaje środek (n · średnia + K · pula) / (n + K) (`bet.sofa.player_centre_shrink`),
+wiersz niesie `player_shrink_rule`, rebuild_plan przelicza otwarte mecze bez
+niego (SHEET `--event-ids`), replay ma flagę `--player-centre-shrink`. Refit
+krzywych ograniczony do klucza nie przeszedł zamrożonej reguły A/B (warunek
+strefy druku), więc nic nie włączono - szczegóły:
+`docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md`. player_fouls_for nie jest na
+liście: jego środek na żywo to model udziału, którego skurczona średnia nie
+poprawia.
+
 **Format decydującego seta w sumie gemów i gemach gracza (przełącznik
 `epochs.TENNIS_GAMES_DECIDER_FORMAT_FROM_UTC`, od **2026-12-05 00:00Z** razem z
 A0, którego flagę kwalifikacji czyta; przebieg „statystyka najpierw" 2026-12-04).** SHEET

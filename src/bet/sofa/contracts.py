@@ -450,6 +450,11 @@ class SheetRow(BaseModel):
     # deciding set counted in the fixture's format (bet.sofa.
     # tennis_games_decider); absent when off.
     tennis_games_decider_rule: str | None = None
+    # bet.sofa.epochs.PLAYER_CENTRE_SHRINK: the rule's name on every football
+    # row of a listed player market (epochs.PLAYER_CENTRE_SHRINK_MARKETS) of
+    # a sheet whose centre was shrunk toward the market's pool (bet.sofa.
+    # player_centre_shrink); absent when off.
+    player_shrink_rule: str | None = None
     # bet.sofa.epochs.FOOTBALL_SIM: the rule's name on every football row of
     # a sheet whose path-market rows (HT/FT, half results, ...) are priced by
     # the minute-by-minute simulator (bet.sofa.football_sim_sheet); absent

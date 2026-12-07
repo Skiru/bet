@@ -131,7 +131,8 @@ never cached as a verified name.
   per-set handicap from the point model (11-06 17:30Z), ITF decider format
   by round and its soft format in games totals (12-05). NBA player
   form (12-04 14:45Z), NBA quarter shape (12-04 16:30Z). Coded and off:
-  `HK_LATE_GOAL_IN_MEAN`, `CS2_DECIDER_MAP_POSTERIOR`, `FIRST_GOAL_NB_EXACT`.
+  `HK_LATE_GOAL_IN_MEAN`, `CS2_DECIDER_MAP_POSTERIOR`, `FIRST_GOAL_NB_EXACT`,
+  `PLAYER_CENTRE_SHRINK` (tackles; refit A/B 12-07 failed, model-state (b)).
 
 ### What prints
 

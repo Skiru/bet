@@ -288,6 +288,14 @@ and a miss recorded before a rule's switch never blocks that rule.
   is marked). Not replayed by a refit
   (`prepare_refit.py` warns). Measurement: model-state.md (a) "Statistics-first
   day".
+- **Player centre shrink - coded, OFF** (`PLAYER_CENTRE_SHRINK_FROM_UTC = None`,
+  `bet.sofa.player_centre_shrink`): under the switch a listed footballer market
+  (`PLAYER_CENTRE_SHRINK_MARKETS`: player_tackles_for, K 3, pool 1.0858) is
+  centred on (n x mean + K x pool) / (n + K) instead of his raw mean; marker
+  `player_shrink_rule`, `rebuild_plan` re-prices open fixtures lacking it, replay
+  `--player-centre-shrink`. Its key-limited refit failed the frozen A/B on
+  2026-12-07 (model-state.md (b)); today a player centre is still his own mean
+  (NO_PRIOR) or the share model's.
 - **Sample integrity** (`IDENTITY_GATE_PER_FAMILY`, from 10-21 10:50Z): a
   past match whose payload contradicts itself loses only the metrics that read
   the contradiction (`metrics.identity_gap_for_metric`: shots identity -> shot

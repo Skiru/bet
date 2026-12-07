@@ -18,6 +18,7 @@ from rapidfuzz import fuzz
 
 from bet.sofa import epochs, sheet_config
 from bet.sofa import football_sim_sheet as fss
+from bet.sofa import player_centre_shrink as pcs
 from bet.sofa import player_share as psh
 from bet.sofa import referees as referee_terms
 from bet.sofa import sample_window as swin
@@ -2638,6 +2639,21 @@ def stamp_games_decider(rows: list[SheetRow], on: bool) -> list[SheetRow]:
             for r in rows]
 
 
+def stamp_player_shrink(rows: list[SheetRow],
+                        markets: Mapping[str, tuple[float, float]] | None,
+                        ) -> list[SheetRow]:
+    """epochs.PLAYER_CENTRE_SHRINK_MARKER's rule name on every football row
+    of a listed market while the switch is on (`markets` not None;
+    rebuild_plan.player_centre_shrink_stale reads the same rows); rows
+    unchanged when off."""
+    if markets is None:
+        return rows
+    field_name, rule, sport = epochs.PLAYER_CENTRE_SHRINK_MARKER
+    return [r.model_copy(update={field_name: rule})
+            if r.sport == sport and r.market in markets else r
+            for r in rows]
+
+
 def sheet_row_json(row: SheetRow) -> dict[str, Any]:
     out = row.model_dump(mode="json")
     if out.get("epoch") is None:
@@ -2676,6 +2692,7 @@ def sheet_row_json(row: SheetRow) -> dict[str, Any]:
                                       "schedule_term",
                                       "p_central_no_schedule_term",
                                       "tennis_games_decider_rule",
+                                      "player_shrink_rule",
                                       "config_sha"):
         if out.get(key) is None:
             out.pop(key, None)
@@ -2884,6 +2901,7 @@ def process_fixture(
     base_sim_pricer: fss.SimPricer | None = None,
     sample_window: swin.SampleWindow | None = None,
     games_decider: tgd.FixtureDecider | None = None,
+    player_shrink: Mapping[str, tuple[float, float]] | None = None,
 ) -> tuple[list[SheetRow], list[tuple[Any, GapReason, str]]]:
     """`stats_only` (bet.sofa.epochs, from 2026-10-05): the price no longer
     enters p_central - no ladder centre, no rating blended with the price, no
@@ -2921,7 +2939,12 @@ def process_fixture(
     read its sample with each decider recounted and its tier prior moved
     (the row's sample_* fields and hits stay as played); the rating's
     games_total / games_won_for neighbours carry it on ``rating``
-    (MatchForecast.with_games_decider)."""
+    (MatchForecast.with_games_decider).
+
+    `player_shrink` (epochs.PLAYER_CENTRE_SHRINK; None = off, the rows as
+    they were): market -> (K, pool) - a listed footballer market's centre is
+    his sample mean shrunk toward the pool (bet.sofa.player_centre_shrink),
+    before the share / stretch terms."""
     rows: list[SheetRow] = []
     skipped: list[tuple[Any, GapReason, str]] = []
     # the football centre terms after sample_centre (bet.sofa.centre_chain)
@@ -3435,6 +3458,16 @@ def process_fixture(
                     f"{mean:.2f} (epochs.FOOTBALL_SAMPLE_WINDOW)")
             extra_notes.extend(centre_notes)
             row_unfitted.extend(centre_unfitted)
+            # epochs.PLAYER_CENTRE_SHRINK: a listed footballer market's
+            # centre (his own mean - NO_PRIOR) shrunk toward the market's
+            # pool, as the cache replay's --player-centre-shrink prices it
+            if player_shrink is not None and player_side is not None:
+                shrink_cell = pcs.cell(rung.market, player_shrink)
+                if shrink_cell is not None:
+                    k_s, pool_s = shrink_cell
+                    centre = pcs.shrunk_centre(n, centre, k_s, pool_s)
+                    extra_notes.append(
+                        pcs.describe(centre, n, mean, k_s, pool_s))
             side_key = determine_side(rung.subject, fixture) if rung.subject else None
             # venue prior .. goals stretch (bet.sofa.centre_chain - one chain
             # for this row and a joint's filled side, epochs.JOINT_FILLED_SIDE_CHAIN)
@@ -4213,6 +4246,12 @@ def _main() -> int:
     # epochs.TENNIS_SCOPED_TABLE: the day being built and the build clock
     tennis_scoped = (stats_only_epoch(args.date)
                      and epochs.tennis_scoped_table_enabled(args.date))
+    # epochs.PLAYER_CENTRE_SHRINK (None = off, byte for byte): the listed
+    # footballer markets' (K, pool)
+    player_shrink: Mapping[str, tuple[float, float]] | None = (
+        epochs.PLAYER_CENTRE_SHRINK_MARKETS
+        if stats_only_epoch(args.date)
+        and epochs.player_centre_shrink(args.date) else None)
     # epochs.TENNIS_GAMES_DECIDER_FORMAT (None = off, byte for byte): the
     # deciding-set format's as-of chance per fixture from the rating's own
     # history (read once, shared with the rating), strictly before the day
@@ -4640,6 +4679,7 @@ def _main() -> int:
                     base_sim_pricer=base_sim_pricer,
                     sample_window=sample_window,
                     games_decider=fixture_decider,
+                    player_shrink=player_shrink,
                 )
 
             rows, skipped = _priced(football_book, sample_corrector)
@@ -4736,6 +4776,9 @@ def _main() -> int:
         # games_won_for row (rebuild_plan.tennis_games_decider_stale reads
         # the same rows); absent while off
         all_rows = stamp_games_decider(all_rows, games_decider is not None)
+        # epochs.PLAYER_CENTRE_SHRINK: every football row of a listed
+        # market (rebuild_plan.player_centre_shrink_stale); absent while off
+        all_rows = stamp_player_shrink(all_rows, player_shrink)
         if football_book_table is not None:
             # which p each football row read (merge_form_table_rows)
             all_rows = [

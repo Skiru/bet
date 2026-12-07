@@ -4507,3 +4507,49 @@ def tennis_games_decider_format(date: str,
     """TENNIS_GAMES_DECIDER_FORMAT_FROM_UTC on the day being built and the
     build clock."""
     return _audit_1023_on(TENNIS_GAMES_DECIDER_FORMAT_FROM_UTC, date, build_at)
+
+
+# Statistics-first run 2026-12-07 (stat_2026-12-07 PREREG section 2): a
+# footballer's centre was the raw mean of his ~8 starts, no prior (NO_PRIOR).
+# Printed player_tackles_for OVER (mostly 0.5) realised -11.1 pp [-18.7,
+# -2.7] below confidence 11-07..12-06: the print gate picks players whose
+# mean is high by chance (slope of the actual count on the sample mean
+# 0.61). Under this switch a listed market's centre is (n x mean + K x pool)
+# / (n + K) (bet.sofa.player_centre_shrink), before the share / stretch terms
+# (neither covers a listed market). Pool = the market's mean actual count on
+# DEV (replay rows < 2026-06-01), K chosen on DEV from {1, 2, 3, 5, 8, 10,
+# 15, 20, 30, 50}; Poisson log score of the actual count x1e-4 per unit vs
+# live, match bootstrap: player_tackles_for K 3, pool 1.0858 - clean window
+# (live 10-17..12-06) -257 [-309, -205], hold-out -304 [-339, -270], slope
+# 0.61 -> 0.86 (data/stat_2026-12-07/results_player.json,
+# docs/sofa/evidence/statystyka_2026-12-07/fouls_tackles.md section 3).
+# The installed curve was fitted on the overstated p, so the shrink can only
+# ship with a key-limited refit of the market's curves. That refit (2026-12-07,
+# docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md) FAILED the frozen A/B for
+# player_tackles_for OVER (print-zone gap condition; dLL better) and the
+# simulated print stayed -8.8 pp below confidence (old -10.6): OFF (None),
+# nothing staged. player_fouls_for (K 8, pool
+# 0.9326) is NOT listed: its live centre is the share model's
+# (FOOTBALL_PLAYER_SHARE, 5,500 of 6,207 sheet units 11-20..12-06), and the
+# shrunk mean is no better than that centre (-8 [-53, +36] x1e-4,
+# data/refit_2026-12-07c/fouls_share_vs_shrink.json); the -451 of the PREREG
+# was against the raw mean. A row of a listed market priced under the switch
+# carries PLAYER_CENTRE_SHRINK_MARKER; rebuild_plan re-prices (SHEET
+# --event-ids, no SAMPLES) the open football fixtures whose rows of a listed
+# market lack it. The cache replay carries it with --player-centre-shrink
+# (prepare_refit REPLAY_FLAG_KEYS player_centre_shrink). By the day being
+# built and the build clock.
+PLAYER_CENTRE_SHRINK = "player_centre_shrink_v1"
+PLAYER_CENTRE_SHRINK_FROM_UTC: datetime | None = None
+PLAYER_CENTRE_SHRINK_MARKER = (
+    "player_shrink_rule", PLAYER_CENTRE_SHRINK, "football")
+# market -> (K, pool)
+PLAYER_CENTRE_SHRINK_MARKETS: Mapping[str, tuple[float, float]] = {
+    "player_tackles_for": (3.0, 1.0858),
+}
+
+
+def player_centre_shrink(date: str, build_at: datetime | None = None) -> bool:
+    """PLAYER_CENTRE_SHRINK_FROM_UTC on the day being built and the build
+    clock."""
+    return _audit_1023_on(PLAYER_CENTRE_SHRINK_FROM_UTC, date, build_at)

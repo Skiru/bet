@@ -107,6 +107,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from bet.sofa import epochs
+from bet.sofa import player_centre_shrink as pcs
 from bet.sofa import player_share as psh
 from bet.sofa import referees as referee_terms
 from bet.sofa import sample_window as swin
@@ -2513,6 +2514,7 @@ def player_rows_for_event(
     wide_history: dict[bool, list[Squad]] | None = None,
     sample_n: int | None = None,
     share: ShareContext | None = None,
+    centre_shrink: Mapping[str, tuple[float, float]] | None = None,
 ) -> list[SettledRow]:
     """Every settled player rung of one finished match.
 
@@ -2546,6 +2548,12 @@ def player_rows_for_event(
     his sample's starts against the side's team sample in the same matches;
     no team centre for his side or fewer than psh.MIN_SHARE_MATCHES matched
     starts keeps the old centre; a shared centre takes no player stretch.
+
+    `centre_shrink` (--player-centre-shrink, epochs.PLAYER_CENTRE_SHRINK):
+    market -> (K, pool); a listed market's centre is his sample mean shrunk
+    toward the pool (bet.sofa.player_centre_shrink, as run_sheet prices it),
+    before the share and the stretch; the spread follows the centre. None:
+    the rows as before.
     """
     woodwork_once = wide_history is not None
     tally: collections.Counter[str] = (
@@ -2617,6 +2625,11 @@ def player_rows_for_event(
                 variance = statistics.variance(sample) if n > 1 else 0.0
                 sample_sd = statistics.stdev(sample) if n > 1 else 0.0
                 centre = mean
+                shrink_cell = (pcs.cell(metric, centre_shrink)
+                               if centre_shrink is not None else None)
+                if shrink_cell is not None:
+                    centre = pcs.shrunk_centre(n, mean, *shrink_cell)
+                    tally[f"player_centre_shrink:{metric}"] += 1
                 shared = False
                 if share is not None:
                     s_centre = _share_centre(
@@ -2949,6 +2962,7 @@ def build_player_rows(
     share_centres: Mapping[int, Mapping[tuple[str, bool], float]] | None = None,
     conflict_cut: bool = False,
     only_events: frozenset[int] | None = None,
+    centre_shrink: Mapping[str, tuple[float, float]] | None = None,
 ) -> tuple[list[SettledRow], collections.Counter[str]]:
     """The player rows of every finished football match with a squad list
     (`starts_only`: starters' outcomes from their starts - the bet Superbet
@@ -2963,7 +2977,8 @@ def build_player_rows(
     SAMPLE_CONFLICT_CUT, audit 2026-10-23 P1): a side's history is cut at an
     ENTITY_CONFLICT clash instead of emptied (finish_history conflict_cut).
     `only_events`: rows for these target ids only (a verification harness;
-    None = every target)."""
+    None = every target). `centre_shrink` (--player-centre-shrink):
+    player_rows_for_event."""
     if share is not None and share_centres is None:
         raise ValueError("share needs the team replay's centres")
     if player_stretch is not None and football is None:
@@ -3108,6 +3123,7 @@ def build_player_rows(
                 wide_history=wide_history if coverage else None,
                 sample_n=sample_n,
                 share=share_ctx,
+                centre_shrink=centre_shrink,
             )
             counts["targets"] += 1
             if produced:
@@ -3335,8 +3351,13 @@ def replay_players(
     share: psh.ShareTable | None = None,
     share_centres: Mapping[int, Mapping[tuple[str, bool], float]] | None = None,
     conflict_cut: bool = False,
+    centre_shrink: Mapping[str, tuple[float, float]] | None = None,
+    markets: frozenset[str] | None = None,
 ) -> dict[str, Any]:
     """Append the player rows to `rows`; the summary's player metrics.
+    `centre_shrink` (--player-centre-shrink): build_player_rows. `markets`
+    (--markets with --players only): the printed ladder of these player
+    markets only (None: every printed player market).
     `football` (a fresh rating replay) with CENTRE_RULES.player_stretch:
     the shots centres carry the supremacy term. `share` / `share_centres`
     (--player-share) and `conflict_cut` (--sample-conflict-cut):
@@ -3349,6 +3370,8 @@ def replay_players(
         return {"player_replay": f"SKIPPED: baselines carry {carried}"}
     started = datetime.now(UTC)
     ladder = printed_player_ladder(runs_dir)
+    if markets is not None:
+        ladder = {m: lines for m, lines in ladder.items() if m in markets}
     stretch = CENTRE_RULES.player_stretch
     produced, counts = build_player_rows(
         db_path, ladder, sample_n=config.sample_n, min_sample=config.min_sample,
@@ -3359,6 +3382,7 @@ def replay_players(
         share=share,
         share_centres=share_centres,
         conflict_cut=conflict_cut,
+        centre_shrink=centre_shrink,
     )
     rows.extend(produced)
     by_market = collections.Counter(r.market for r in produced)
@@ -3368,6 +3392,8 @@ def replay_players(
         "player_coverage": coverage,
         "player_share": share is not None,
         "player_sample_conflict_cut": conflict_cut,
+        "player_centre_shrink": (None if centre_shrink is None
+                                 else dict(centre_shrink)),
         "player_rows": len(produced),
         "player_rows_by_market": dict(sorted(by_market.items())),
         "player_ladder": ladder,
@@ -3738,13 +3764,21 @@ def main() -> int:
         "refit; every match still builds every history and book). An "
         "upsert - delete those markets' cache-calibration rows first, or a "
         "line the new centre no longer reaches keeps its old row. Needs "
-        "--players skip",
+        "--players skip, or --players only without --player-share (the "
+        "printed player ladder of the listed markets)",
     )
     parser.add_argument(
         "--sports", default=None, metavar="LIST",
         help=f"comma list of {', '.join(REPLAYED_SPORTS)}: hold only these "
         "sports' matches (a side's history is keyed by team, so one sport's "
         "replay is the same replay). Default: every replayed sport",
+    )
+    parser.add_argument(
+        "--player-centre-shrink", action="store_true",
+        help="football player rows of epochs.PLAYER_CENTRE_SHRINK_MARKETS "
+        "centred on the sample mean shrunk toward the market's pool "
+        "(bet.sofa.player_centre_shrink), as SHEET prices them under "
+        "epochs.PLAYER_CENTRE_SHRINK (stat_2026-12-07). Default off",
     )
     parser.add_argument(
         "--sample-conflict-cut", action="store_true",
@@ -3795,9 +3829,12 @@ def main() -> int:
                     if args.markets is not None else None)
     if emit_markets is not None and not emit_markets:
         parser.error("--markets: no market listed")
-    if emit_markets is not None and args.players != "skip":
+    if emit_markets is not None and args.players != "skip" and not (
+            args.players == "only" and args.player_share is None):
         # the player rows and the share's team centres are not filtered
-        parser.error("--markets needs --players skip")
+        # (with --players only and no share: the printed player ladder is)
+        parser.error("--markets needs --players skip (or --players only "
+                     "without --player-share)")
     sports = (tuple(s.strip() for s in args.sports.split(",") if s.strip())
               if args.sports is not None else ())
     if set(sports) - set(REPLAYED_SPORTS) or (args.sports is not None
@@ -3989,6 +4026,9 @@ def main() -> int:
             share=share_table,
             share_centres=SHARE_TEAM_CENTRES,
             conflict_cut=SAMPLE_CONFLICT_CUT,
+            centre_shrink=(epochs.PLAYER_CENTRE_SHRINK_MARKETS
+                           if args.player_centre_shrink else None),
+            markets=(emit_markets if args.players == "only" else None),
         )
 
     # --player-share: the player rows read the team centres, so they are
@@ -4129,6 +4169,11 @@ def main() -> int:
                                  else share_table.path or "in-memory"),
                 "tennis_score_winner": bool(args.tennis_score_winner),
                 "sample_conflict_cut": SAMPLE_CONFLICT_CUT,
+                "player_centre_shrink": (
+                    {"rule": epochs.PLAYER_CENTRE_SHRINK,
+                     "markets": {m: list(v) for m, v in sorted(
+                         epochs.PLAYER_CENTRE_SHRINK_MARKETS.items())}}
+                    if args.player_centre_shrink else None),
                 "football_sample_window": (
                     None if SAMPLE_WINDOW is None else {
                         "path": SAMPLE_WINDOW.path,

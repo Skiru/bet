@@ -116,6 +116,8 @@ REPLAY_FLAG_KEYS: tuple[str, ...] = (
     "form_table_per_family", "cards_closeness_off",
     # statistics-first 2026-12-04 (REPLAY_FLAG_WARNED_SWITCHES)
     "football_sample_window", "tennis_games_decider",
+    # statistics-first 2026-12-07 (REPLAY_FLAG_WARNED_SWITCHES)
+    "player_centre_shrink",
 )
 
 
@@ -595,6 +597,7 @@ def rebuild_cache_rows(
     cards_closeness_off: bool = False,
     football_sample_window: bool = False,
     tennis_games_decider: bool = False,
+    player_centre_shrink: bool = False,
 ) -> dict[str, Any]:
     needs_rating = [name for name, on in (
         ("--rated-scope", rated_scope), ("--venue-prior", venue_prior),
@@ -863,6 +866,10 @@ def rebuild_cache_rows(
         # epochs.TENNIS_GAMES_DECIDER_FORMAT (calibrate_from_cache
         # --tennis-games-decider: the deciding set in the target's format)
         "tennis_games_decider": tennis_games_decider,
+        # epochs.PLAYER_CENTRE_SHRINK (calibrate_from_cache
+        # --player-centre-shrink: a listed player market's centre shrunk
+        # toward the market's pool)
+        "player_centre_shrink": player_centre_shrink,
     }
     for name, on in new_flags.items():
         if on:
@@ -2095,6 +2102,11 @@ REPLAY_FLAG_WARNED_SWITCHES: tuple[
      "the tennis games_total / games_won_for curves: every deciding set "
      "counted as played (a match tiebreak = 1 game), SHEET recounts it by "
      "the as-of match-tiebreak chance (bet.sofa.tennis_games_decider)"),
+    ("PLAYER_CENTRE_SHRINK", epochs.player_centre_shrink,
+     "player_centre_shrink",
+     "the curves of epochs.PLAYER_CENTRE_SHRINK_MARKETS: the replay priced "
+     "the player's raw sample mean, SHEET the mean shrunk toward the "
+     "market's pool (bet.sofa.player_centre_shrink)"),
 )
 
 
@@ -2548,6 +2560,12 @@ def build_parser() -> argparse.ArgumentParser:
         "carry it",
     )
     r.add_argument(
+        "--player-centre-shrink", action="store_true",
+        help="epochs.PLAYER_CENTRE_SHRINK (calibrate_from_cache "
+        "--player-centre-shrink). A refit after the switch is on should "
+        "carry it",
+    )
+    r.add_argument(
         "--referee", action="store_true",
         help="with --football-rating: epochs.FOOTBALL_REFEREE "
         "(calibrate_from_cache --referee; needs sofa_referee_effect.json in "
@@ -2796,6 +2814,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     cards_closeness_off=args.cards_closeness_off,
                     football_sample_window=args.football_sample_window,
                     tennis_games_decider=args.tennis_games_decider,
+                    player_centre_shrink=args.player_centre_shrink,
                 )["exit"]
             )
         if args.command == "fit":
