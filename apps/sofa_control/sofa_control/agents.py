@@ -211,7 +211,8 @@ def sofa_day_section(settings: Settings, heading_prefix: str) -> str:
 
 def read_report(settings: Settings, rel: str) -> str | None:
     p = (settings.repo_root / rel).resolve()
-    if not p.is_relative_to(settings.runs_dir.resolve()) or p.suffix != ".md" or not p.exists():
+    roots = [settings.runs_dir, settings.state_dir / "day_runs", settings.state_dir / "settle"]
+    if not any(p.is_relative_to(r.resolve()) for r in roots) or p.suffix != ".md" or not p.exists():
         return None
     return p.read_text(encoding="utf-8", errors="replace")
 

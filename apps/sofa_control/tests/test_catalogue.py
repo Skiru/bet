@@ -39,7 +39,13 @@ def test_real_catalogue_classes(cat_settings: Settings) -> None:
 ALLOWED_SCRIPTS = {
     "day_status.py", "audit_ledger.py", "audit_clv.py", "read_set.py", "rebuild_day.py", "build_coupon_html.py",
     "run_boosts.py", "report_market_coverage.py", "merge_reads.py",
+    # the day (plan section 2, sofa-day / sofa-settler order) - internal, started only by day_runner / flows
+    "ensure_bridge.py", "audit_settle_identity.py", "resettle_sweep.py", "audit_shadow.py", "audit_cs2.py",
+    "record_results.py", "audit_settlement.py", "audit_day_deep.py", "audit_niches.py", "paper_bb_handicap.py",
+    "cs2_daily.py", "shadow_daily.py", "capture_closing.py",
 }
+# The panel's own modules a command may run (cwd apps/sofa_control).
+PANEL_MODULES = {"sofa_control.flows", "sofa_control.day_runner"}
 DYNAMIC = {"agent_verifier", "verify_flow", "diagnose"}  # argv built by agents.py / flows.py (own tests)
 # run_pipeline --only values that are coupon stages (never from the panel; SHEET only with a go - not here)
 FORBIDDEN_ONLY = {"SHEET", "COUPON", "CONFIDENCE", "COUPON_ASSEMBLY", "PDF", "FIXTURE_CHECK", "SPORT_CONFIDENCE"}
@@ -49,9 +55,13 @@ def test_registry_never_holds_coupon_stages_or_refits() -> None:
     """Rule guard (plan section 8): the static registry."""
     dummy = Settings()
     for cmd in commands.REGISTRY.values():
-        argv = cmd.argv(dummy, {"date": "2026-12-06", "report": "runs/sofa/2026-12-06/x.md"}, dummy.state_dir)
+        params = {"date": "2026-12-06", "report": "runs/sofa/2026-12-06/x.md", "run_id": "r", "stage": "RESOLVE"}
+        argv = cmd.argv(dummy, params, dummy.state_dir)
         if not argv:
             assert cmd.id in DYNAMIC, cmd.id
+            continue
+        if argv[1] == "-m":
+            assert cmd.cwd_app and argv[2] in PANEL_MODULES, cmd.id
             continue
         script = argv[1].rsplit("/", 1)[-1]
         assert script in ALLOWED_SCRIPTS or script == "run_pipeline.py", (cmd.id, script)

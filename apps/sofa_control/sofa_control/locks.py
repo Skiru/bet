@@ -69,10 +69,20 @@ class Holder:
     job_id: str | None
 
 
+def descends_from(pid: int, roots: set[int]) -> bool:
+    """True when pid or one of its ancestors is in roots (a panel job's own process tree)."""
+    if pid in roots:
+        return True
+    try:
+        return any(parent.pid in roots for parent in psutil.Process(pid).parents())
+    except (psutil.Error, OSError):
+        return False
+
+
 def external_holders(skip_pids: set[int]) -> list[Holder]:
     out: list[Holder] = []
     for p in procs.scan():
-        if p.pid in skip_pids or p.script in NEVER_BLOCK or under_loop(p.pid):
+        if descends_from(p.pid, skip_pids) or p.script in NEVER_BLOCK or under_loop(p.pid):
             continue
         res = external_resources(p.script, p.date)
         if not res:

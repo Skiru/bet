@@ -21,6 +21,7 @@ from . import (
     commands,
     coupon,
     dates,
+    day_runner,
     daystate,
     diagram,
     flows,
@@ -32,6 +33,7 @@ from . import (
     status,
 )
 from .config import Settings, load_settings, panel_token, settings_to_json
+from .pipeline import read_tail
 from .security import LocalGuard
 
 PKG_DIR = Path(__file__).resolve().parent
@@ -88,6 +90,12 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
     )
     templates.env.filters["utc"] = lambda ts: datetime.fromtimestamp(float(ts), UTC).strftime("%Y-%m-%d %H:%M:%SZ")
     templates.env.filters["md"] = agents.render_markdown
+    templates.env.filters["hm"] = lambda iso: (str(iso)[11:19] + "Z") if iso else ""
+    templates.env.globals["settings_execute"] = settings.execute_enabled
+    templates.env.globals["state_pl"] = {
+        "WAITING": "czeka", "READY": "gotowy", "RUNNING": "trwa", "DONE": "zrobione", "SKIP": "pominięty",
+        "STOP": "STOP",
+    }
     app.state.settings = settings
     app.state.templates = templates
 
@@ -170,6 +178,8 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
         holders = jobs.all_holders(settings)
         rows = []
         for cmd in commands.REGISTRY.values():
+            if cmd.internal:
+                continue
             blocked = commands_blocked(cmd, {"date": date}, holders)
             rows.append({"cmd": cmd, "blocked": blocked})
         recent = jobs.list_jobs(settings, date=date, limit=12)
@@ -186,7 +196,7 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
     @app.post("/actions/{command_id}")
     def start_action(request: Request, command_id: str, date: str = Form(""), confirm: str = Form("")) -> Response:
         cmd = commands.get(command_id)
-        if cmd is None:
+        if cmd is None or cmd.internal:
             raise HTTPException(status_code=404, detail="Nieznana komenda.")
         if cmd.needs_date:
             check_date(date)
@@ -276,6 +286,99 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
         p = settings.repo_root / str(job["log_path"])
         return p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
 
+    def write_flow_settings() -> Path:
+        settings.state_dir.mkdir(parents=True, exist_ok=True)
+        spath = Path(commands.flow_settings(settings))
+        spath.write_text(settings_to_json(settings), encoding="utf-8")
+        return spath
+
+    # ------------------------------------------------------------ K9 / K10: the day runner
+    def runner_job(date: str) -> dict[str, Any] | None:
+        a, b = latest_job(date, "day_runner"), latest_job(date, "day_runner_shadow")
+        found = [j for j in (a, b) if j]
+        return max(found, key=lambda j: str(j["started_utc"])) if found else None
+
+    @app.get("/day/{date}/runner", response_class=HTMLResponse)
+    def runner_fragment(request: Request, date: str) -> HTMLResponse:
+        check_date(date)
+        jobs.refresh(settings)
+        job = runner_job(date)
+        row = day_runner.latest(settings, date)
+        live_run = day_runner.Run(date=date, mode="shadow")
+        if row:
+            live_run.jobs = dict(row["state"].get("jobs") or {})
+            live_run.retries = dict(row["state"].get("retries") or {})
+            live_run.mode = row["mode"]
+        obs = day_runner.observe(settings, date)
+        day_runner.attach_texts(settings, obs)
+        views = day_runner.evaluate(obs, live_run)
+        stops = []
+        for v in views:
+            if v.state != "STOP":
+                continue
+            tail = ""
+            if v.log:
+                with contextlib.suppress(OSError):
+                    tail = "\n".join(read_tail(settings.repo_root / v.log, 40_000).splitlines()[-30:])
+            stops.append({"view": v, "tail": tail, "hint": day_runner.HINTS.get(v.id, "")})
+        running = bool(job and job["status"] == "RUNNING")
+        executing = running and job is not None and job["command_id"] == "day_runner"
+        built = (settings.day_dir(date) / "11_coupon.json").exists()
+        late = day_runner.late_start(date) and not built
+        report = None
+        if row:
+            rp = day_runner.report_path(settings, day_runner.Run(date=date, mode=row["mode"]))
+            report = str(rp) if rp.exists() else None
+        return page(request, "_runner.html", date=date, job=job, row=row, views=views, stops=stops,
+                    running=running, executing=executing, late=late, report=report,
+                    timeline=day_runner.timeline(row) if row else [],
+                    decisions=(row["decisions"][-40:][::-1] if row else []))
+
+    @app.post("/day/{date}/runner/start")
+    def runner_start(request: Request, date: str, mode: str = Form("shadow"), confirm: str = Form(""),
+                     late_ok: str = Form("")) -> Response:
+        check_date(date)
+        if mode not in ("shadow", "execute"):
+            raise HTTPException(status_code=400)
+        if mode == "execute":
+            if confirm != "1":
+                return HTMLResponse('<p class="err">Wymaga potwierdzenia.</p>', status_code=409)
+            built = (settings.day_dir(date) / "11_coupon.json").exists()
+            if day_runner.late_start(date) and not built and late_ok != "1":
+                return HTMLResponse(
+                    '<p class="err">Po 09:00Z na dzień pełny (sofa-day: "nigdy po 09:00Z") - zaznacz, że świadomie '
+                    "startujesz późno; raport poda udział meczów już rozpoczętych.</p>", status_code=409)
+        write_flow_settings()
+        cid = "day_runner" if mode == "execute" else "day_runner_shadow"
+        try:
+            started = jobs.start(settings, cid, {"date": date})
+        except jobs.JobRefused as exc:
+            return HTMLResponse(f'<p class="err">{exc}</p>', status_code=409)
+        return redirect(request, f"/jobs/{started.job_id}")
+
+    @app.post("/day/{date}/runner/stop")
+    def runner_stop(request: Request, date: str) -> Response:
+        check_date(date)
+        p = day_runner.stop_path(settings, date)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(dates.utc_now_iso(), encoding="utf-8")
+        return HTMLResponse('<p class="ok">Zatrzymanie po bieżącym kroku - trwające joby kończą się same.</p>')
+
+    @app.post("/day/{date}/runner/retry/{step}")
+    def runner_retry(request: Request, date: str, step: str, confirm: str = Form("")) -> Response:
+        check_date(date)
+        if step not in day_runner.TITLES:
+            raise HTTPException(status_code=404)
+        job = runner_job(date)
+        if not (job and job["status"] == "RUNNING" and job["command_id"] == "day_runner"):
+            return HTMLResponse('<p class="err">Ponowienie tylko przy przebiegu w trybie wykonania.</p>', 409)
+        if confirm != "1":
+            return HTMLResponse('<p class="err">Wymaga potwierdzenia.</p>', status_code=409)
+        p = day_runner.runs_dir(settings, date) / f"retry_{step}"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(dates.utc_now_iso(), encoding="utf-8")
+        return HTMLResponse(f'<p class="ok">{day_runner.TITLES[step]}: ponowienie przy następnym kroku przebiegu.</p>')
+
     @app.get("/day/{date}/verify", response_class=HTMLResponse)
     def verify_fragment(request: Request, date: str) -> HTMLResponse:
         check_date(date)
@@ -296,9 +399,7 @@ def create_app(settings: Settings | None = None, scan_interval: float = 5.0) -> 
         if confirm != "1":
             return HTMLResponse('<p class="err">Wymaga potwierdzenia.</p>', status_code=409)
         st = daystate.build(settings, date)
-        settings.state_dir.mkdir(parents=True, exist_ok=True)
-        spath = settings.state_dir / "settings.flow.json"
-        spath.write_text(settings_to_json(settings), encoding="utf-8")
+        spath = write_flow_settings()
         try:
             started = jobs.start(settings, "verify_flow", {"date": date},
                                  argv_override=flows.flow_argv(settings, "verify", date, spath, st.run_id))

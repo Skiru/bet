@@ -13,6 +13,10 @@
   {% if not day_exists %}<p class="muted">Brak katalogu <code>runs/sofa/{{ date }}/</code> - dzień nie był budowany.</p>{% endif %}
   <section class="card"><div id="live" hx-get="/day/{{ date }}/live" hx-trigger="load, every 15s" hx-swap="innerHTML"><span class="muted">mostek i pętle…</span></div></section>
   <section class="card">
+    <h2>Start dnia</h2>
+    <div id="runner" hx-get="/day/{{ date }}/runner" hx-trigger="load, every 15s" hx-swap="innerHTML"><p class="muted">Liczę plan dnia…</p></div>
+  </section>
+  <section class="card">
     <div class="card-head"><h2>Przebieg dnia</h2></div>
     <div id="board" hx-get="/day/{{ date }}/board" hx-trigger="load, every 15s" hx-swap="innerHTML"><p class="muted">Czytam logi…</p></div>
   </section>

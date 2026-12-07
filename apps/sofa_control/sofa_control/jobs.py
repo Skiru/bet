@@ -65,8 +65,16 @@ def panel_holders(settings: Settings) -> list[locks.Holder]:
 def all_holders(settings: Settings) -> list[locks.Holder]:
     refresh(settings)
     mine = panel_holders(settings)
-    skip = {h.pid for h in mine if h.pid}
-    return mine + locks.external_holders(skip)
+    return mine + locks.external_holders(panel_pids(settings))
+
+
+def panel_pids(settings: Settings) -> set[int]:
+    """Every running panel job's runner and child: their process trees are the panel's own."""
+    out: set[int] = set()
+    for job in list_jobs(settings, status="RUNNING"):
+        if job["origin"] == "panel":
+            out |= {int(x) for x in (job.get("runner_pid"), job.get("child_pid")) if x}
+    return out
 
 
 def start(
@@ -252,7 +260,7 @@ def abort(settings: Settings, job_id: str) -> str:
 def record_external(settings: Settings) -> None:
     """ps scan: live scripts/sofa processes not started by the panel become rows."""
     refresh(settings)
-    mine = {j["child_pid"] for j in list_jobs(settings, status="RUNNING") if j["origin"] == "panel"}
+    mine = panel_pids(settings)
     with db.connect(settings) as conn:
         known = {
             (r["child_pid"], round(r["child_create_time"] or 0))
@@ -261,7 +269,7 @@ def record_external(settings: Settings) -> None:
             )
         }
         for p in procs.scan():
-            if p.pid in mine or (p.pid, round(p.started)) in known or locks.under_loop(p.pid):
+            if locks.descends_from(p.pid, mine) or (p.pid, round(p.started)) in known or locks.under_loop(p.pid):
                 continue
             if p.script in locks.LOOP_SCRIPTS or p.script == "bridge_server.py":
                 continue

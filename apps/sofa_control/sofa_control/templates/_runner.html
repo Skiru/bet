@@ -1,0 +1,65 @@
+{# K9 / K10: the day runner - start, plan, timeline, failure cards. #}
+<div class="runner-head">
+  {% if running %}
+  <p>Przebieg trwa: <a href="/jobs/{{ job.id }}">{{ job.title }}</a> · od {{ job.started_utc|hm }}
+    <button class="btn" hx-post="/day/{{ date }}/runner/stop" hx-target="#runner-msg"
+            hx-confirm="Zatrzymać przebieg po bieżącym kroku? Trwające joby kończą się same (nic nie jest zabijane).">Zatrzymaj po bieżącym kroku</button></p>
+  {% else %}
+  <form class="action" hx-post="/day/{{ date }}/runner/start" hx-target="#runner-msg">
+    <input type="hidden" name="mode" value="shadow">
+    <button class="btn">Cień: obserwuj dzień</button>
+    <span class="muted small">Faza B: panel patrzy na prawdziwy dzień (/sofa-day) i zapisuje, co i kiedy by uruchomił. Nic nie uruchamia.</span>
+  </form>
+  <form class="action" hx-post="/day/{{ date }}/runner/start" hx-target="#runner-msg"
+        hx-confirm="Start dnia: panel wykona sofa-day krok po kroku (mostek, rozliczenie D-1, budowa, przebudowa, weryfikacja, status). Kontynuować?">
+    <input type="hidden" name="mode" value="execute">
+    <input type="hidden" name="confirm" value="1">
+    {% if late %}<label class="small warn"><input type="checkbox" name="late_ok" value="1"> po 09:00Z - startuję świadomie późno</label>{% endif %}
+    <button class="btn btn-danger" {% if not settings_execute %}disabled title="Akcje piszące wyłączone (execute_enabled=false)."{% endif %}>Start dnia</button>
+    <span class="muted small">Faza C. Analitycy - na żądanie (/sofa-analyze), nie w starcie.</span>
+  </form>
+  {% endif %}
+  <div id="runner-msg"></div>
+</div>
+
+{% for s in stops %}
+<div class="failure">
+  <h3>✖ {{ s.view.title }} - STOP</h3>
+  <p><b>Co się stało:</b> {{ s.view.reason }}</p>
+  {% if s.tail %}<details open><summary>Ostatnie linie {% if s.view.log %}<span class="mono small">{{ s.view.log }}</span>{% endif %}</summary><pre class="log small">{{ s.tail }}</pre></details>{% endif %}
+  {% if s.hint %}<p><b>Co zrobić:</b> {{ s.hint }}</p>{% endif %}
+  <p>
+    <a class="btn" hx-get="/day/{{ date }}/live" hx-target="#live" href="#live">Sprawdź mostek</a>
+    <button class="btn" hx-post="/day/{{ date }}/runner/retry/{{ s.view.id }}" hx-target="#runner-msg" hx-vals='{"confirm": "1"}'
+            hx-confirm="Ponowić krok {{ s.view.title }}?" {% if not executing %}disabled title="Tylko przy przebiegu w trybie wykonania."{% endif %}>Ponów krok</button>
+    {% if s.view.job_id %}<button class="btn" hx-post="/jobs/{{ s.view.job_id }}/diagnose" hx-vals='{"confirm": "1"}' hx-target="#runner-msg"
+            hx-confirm="Claude (Sonnet, tylko odczyt: Read/Grep/Glob) przeczyta log i sofa-day - kosztuje do 2 USD.">Poproś Claude'a o diagnozę</button>{% endif %}
+  </p>
+</div>
+{% endfor %}
+
+<h3>Plan teraz {% if row %}<span class="muted small">(przebieg {{ row.mode }} od {{ row.created_utc|hm }})</span>{% else %}<span class="muted small">(podgląd - bez przebiegu)</span>{% endif %}</h3>
+<table class="t compact">
+  <tr><th>krok</th><th>stan</th><th>dlaczego</th></tr>
+  {% for v in views %}
+  <tr class="rs-{{ v.state }}"><td>{{ v.title }}</td><td><span class="pill p-{{ v.state }}">{{ state_pl[v.state] }}</span></td>
+    <td class="small">{{ v.reason }}{% if v.job_id %} · <a href="/jobs/{{ v.job_id }}">job</a>{% endif %}{% if v.log %} · <a href="/logs/view?path={{ v.log|urlencode }}">log</a>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+
+{% if timeline %}
+<h3>Oś czasu (faza B: kiedy panel by uruchomił vs kiedy ruszyło)</h3>
+<table class="t compact">
+  <tr><th>krok</th><th>gotowy (panel)</th><th>ruszył</th><th>koniec</th><th>różnica</th><th>STOP</th></tr>
+  {% for t in timeline %}{% if t.ready or t.running or t.done or t.stop %}
+  <tr><td>{{ t.title }}</td><td class="mono small">{{ t.ready|hm }}</td><td class="mono small">{{ t.running|hm }}</td><td class="mono small">{{ t.done|hm }}</td><td>{{ t.lag }}</td><td class="mono small">{{ t.stop|hm }}</td></tr>
+  {% endif %}{% endfor %}
+</table>
+{% endif %}
+
+{% if decisions %}
+<details><summary>Decyzje przebiegu ({{ row.decisions|length }})</summary>
+<table class="t compact">{% for d in decisions %}<tr><td class="mono small">{{ d.at|hm }}</td><td>{{ d.step }}</td><td>{{ d.decision }}</td><td class="small">{{ d.reason }}</td></tr>{% endfor %}</table>
+</details>
+{% endif %}
+{% if report %}<p><a href="/reports/view?path={{ report|urlencode }}">Raport przebiegu</a></p>{% endif %}

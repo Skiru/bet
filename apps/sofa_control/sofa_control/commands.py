@@ -49,6 +49,7 @@ class Command:
     group: str = "akcje"
     cwd_app: bool = False  # run in apps/sofa_control (panel modules: flows)
     needs_execute: bool | None = None  # None = by effect (WRITE yes, READ no, AGENT yes)
+    internal: bool = False  # started only by a flow / the day runner, never as a loose button
 
     @property
     def gated(self) -> bool:
@@ -241,6 +242,7 @@ register(
         argv=lambda s, p, jd: py(s, "merge_reads.py", "--date", p["date"], "--report", p["report"],
                                  "--author", "verifier", "--dry-run"),
         group="weryfikacja",
+        internal=True,
     )
 )
 register(
@@ -255,6 +257,7 @@ register(
                                  "--author", "verifier"),
         resources=lambda p: {day_res(p["date"])},
         group="weryfikacja",
+        internal=True,
     )
 )
 register(
@@ -266,6 +269,7 @@ register(
         argv=lambda s, p, jd: [],  # built by the flow (agents.dispatcher_argv)
         resources=lambda p: {day_res(p["date"])},
         group="weryfikacja",
+        internal=True,
     )
 )
 register(
@@ -283,6 +287,7 @@ register(
         ),
         group="weryfikacja",
         cwd_app=True,
+        internal=True,
     )
 )
 register(
@@ -295,8 +300,156 @@ register(
         group="diagnoza",
         needs_execute=False,
         needs_date=False,
+        internal=True,
     )
 )
+
+
+# ---------------------------------------------------------------- the day (K9 / K10)
+# sofa-day's run order (plan section 2); each started only by day_runner / flows.
+
+
+def flows_argv(settings: Settings, *args: str) -> list[str]:
+    import sys
+
+    return [sys.executable, "-m", "sofa_control.flows", *args]
+
+
+def flow_settings(settings: Settings) -> str:
+    """The settings file a flow / the day runner reads (written by the app before a start)."""
+    return str(settings.state_dir / "settings.flow.json")
+
+
+def settle_log(name: str) -> Callable[[Settings, dict[str, str]], Path | None]:
+    """sofa-settler's outputs: apps/sofa_control/state/settle/<D-1>/<name>.txt (plan 2a)."""
+    return lambda s, p: s.state_dir / "settle" / shift(p["date"], -1) / f"{name}.txt"
+
+
+def _step(cid: str, title: str, description: str, argv: Callable[[Settings, dict[str, str], Path], list[str]],
+          resources: Callable[[dict[str, str]], set[str]] = lambda p: set(),
+          log: Callable[[Settings, dict[str, str]], Path | None] = lambda s, p: None,
+          append_log: bool = False, cwd_app: bool = False, effect: str = WRITE) -> None:
+    register(Command(id=cid, title=title, effect=effect, description=description, argv=argv, resources=resources,
+                     log=log, append_log=append_log, group="dzień", internal=True, cwd_app=cwd_app))
+
+
+def _prev(p: dict[str, str]) -> str:
+    return shift(p["date"], -1)
+
+
+_step("ensure_bridge", "0 Mostek (ensure_bridge)",
+      "ensure_bridge.py - zawsze pierwszy; exit 1 zdegradowany, 2 = zamknij Chrome (Cmd+Q) i ponów.",
+      lambda s, p, jd: py(s, "ensure_bridge.py"), resources=lambda p: {BRIDGE_DB})
+_step("settle_flow", "1 Rozliczenie D-1 (lista settlera)",
+      "Lista sofa-settler bez modelu (plan 2a): SETTLE, CS2/SHADOW_SETTLE wg sond, audyty, sweep, ledger.",
+      lambda s, p, jd: flows_argv(s, "settle", "--date", p["date"], "--settings", flow_settings(s)),
+      cwd_app=True)
+_step("settle_main", "SETTLE D-1", "run_pipeline.py --date D-1 --only SETTLE",
+      lambda s, p, jd: py(s, "run_pipeline.py", "--date", _prev(p), "--only", "SETTLE"),
+      resources=lambda p: {day_res(_prev(p)), BRIDGE_DB}, log=settle_log("settle"))
+_step("settle_cs2", "CS2_SETTLE D-1", "run_pipeline.py --date D-1 --only CS2_SETTLE (gdy pętla D-1 skończona / martwa)",
+      lambda s, p, jd: py(s, "run_pipeline.py", "--date", _prev(p), "--only", "CS2_SETTLE"),
+      resources=lambda p: {day_res(_prev(p)), BRIDGE_DB}, log=settle_log("cs2_settle"))
+_step("settle_shadow", "SHADOW_SETTLE D-1", "run_pipeline.py --date D-1 --only SHADOW_SETTLE (gdy pętla D-1 nie żyje)",
+      lambda s, p, jd: py(s, "run_pipeline.py", "--date", _prev(p), "--only", "SHADOW_SETTLE"),
+      resources=lambda p: {day_res(_prev(p)), BRIDGE_DB}, log=settle_log("shadow_settle"))
+_step("settle_identity", "audit_settle_identity D-1", "audit_settle_identity.py --from D-1 --to D-1 --sport all",
+      lambda s, p, jd: py(s, "audit_settle_identity.py", "--from", _prev(p), "--to", _prev(p), "--sport", "all"),
+      resources=lambda p: {BRIDGE_DB}, log=settle_log("identity"))
+_step("settle_sweep", "resettle_sweep D-14..D-2 + D-5",
+      "resettle_sweep.py --from D-14 --to D-2 --include-day D-5 (przed ledgerem)",
+      lambda s, p, jd: py(s, "resettle_sweep.py", "--from", shift(p["date"], -14), "--to", shift(p["date"], -2),
+                          "--include-day", shift(p["date"], -5)),
+      resources=lambda p: {BRIDGE_DB, LEDGER}, log=settle_log("sweep"))
+_step("settle_audit_shadow", "audit_shadow D-1", "audit_shadow.py --from D-1 --to D-1",
+      lambda s, p, jd: py(s, "audit_shadow.py", "--from", _prev(p), "--to", _prev(p)), log=settle_log("shadow"))
+_step("settle_audit_cs2", "audit_cs2 D-1", "audit_cs2.py --from D-1 --to D-1",
+      lambda s, p, jd: py(s, "audit_cs2.py", "--from", _prev(p), "--to", _prev(p)), log=settle_log("cs2"))
+_step("settle_record", "record_results",
+      "record_results.py --from <od> --to D-1 (domyślnie D-8; starszy regrade = wcześniej)",
+      lambda s, p, jd: py(s, "record_results.py", "--from", p.get("from") or shift(p["date"], -8), "--to", _prev(p)),
+      resources=lambda p: {LEDGER}, log=settle_log("record"))
+_step("settle_ledger", "audit_ledger D-7..D-1", "audit_ledger.py --from D-7 --to D-1; MISMATCH = defekt, STOP",
+      lambda s, p, jd: py(s, "audit_ledger.py", "--from", shift(p["date"], -7), "--to", _prev(p)),
+      log=settle_log("ledger"))
+_step("settle_clv", "audit_clv D-2..D-1", "audit_clv.py --from D-2 --to D-1",
+      lambda s, p, jd: py(s, "audit_clv.py", "--from", shift(p["date"], -2), "--to", _prev(p)), log=settle_log("clv"))
+_step("settle_settlement", "audit_settlement D-1 (7c, 7i)",
+      "audit_settlement.py --date D-1 --out <state>/settlement.md",
+      lambda s, p, jd: py(s, "audit_settlement.py", "--date", _prev(p), "--out",
+                          str(s.state_dir / "settle" / _prev(p) / "settlement.md")),
+      log=settle_log("settlement_run"))
+_step("settle_deep", "audit_day_deep D-1", "audit_day_deep.py --date D-1 --out <state>/deep.md",
+      lambda s, p, jd: py(s, "audit_day_deep.py", "--date", _prev(p), "--out",
+                          str(s.state_dir / "settle" / _prev(p) / "deep.md")),
+      log=settle_log("deep_run"))
+_step("settle_niches", "audit_niches", "audit_niches.py --from 2026-09-17 --to D-1",
+      lambda s, p, jd: py(s, "audit_niches.py", "--from", "2026-09-17", "--to", _prev(p)), log=settle_log("niches"))
+_step("board", "2 BOARD",
+      "run_pipeline.py --date D --only BOARD > pipeline_board.log (tylko Superbet; obok rozliczenia)",
+      lambda s, p, jd: py(s, "run_pipeline.py", "--date", p["date"], "--only", "BOARD"),
+      resources=lambda p: {day_res(p["date"])}, log=day_log("pipeline_board.log"))
+_step("paper", "1c Test papierowy", "paper_bb_handicap.py --date D-1 --pending --report (exit 1 = oczekujące)",
+      lambda s, p, jd: py(s, "paper_bb_handicap.py", "--date", _prev(p), "--pending", "--report"),
+      resources=lambda p: {BRIDGE_DB})
+_step("bridge_part", "1a Mostek: historia i statystyki",
+      "refresh_sport_history, 3x backfill_event_stats, backfill_referees, BRIDGE_PART_DONE > line_evidence_bridge.log",
+      lambda s, p, jd: flows_argv(s, "bridge-part", "--date", p["date"], "--settings", flow_settings(s)),
+      resources=lambda p: {BRIDGE_DB}, log=day_log("line_evidence_bridge.log"), cwd_app=True)
+_step("loop_cs2", "1b Pętla CS2", "cs2_daily.py --date D --chain >> runs/sofa/cs2/daily_D.log (exit 2 = już działa)",
+      lambda s, p, jd: py(s, "cs2_daily.py", "--date", p["date"], "--chain"),
+      log=lambda s, p: Path("runs/sofa/cs2") / f"daily_{p['date']}.log", append_log=True)
+_step("loop_shadow", "1b Pętla sportów", "shadow_daily.py --date D --chain >> runs/sofa/shadow/daily_D.log",
+      lambda s, p, jd: py(s, "shadow_daily.py", "--date", p["date"], "--chain"),
+      log=lambda s, p: Path("runs/sofa/shadow") / f"daily_{p['date']}.log", append_log=True)
+_step("resolve", "2 RESOLVE..COUPON",
+      "run_pipeline.py --date D --from-stage <etap> --run-id <id> > pipeline_resolve.log",
+      lambda s, p, jd: py(s, "run_pipeline.py", "--date", p["date"], "--from-stage", p.get("stage") or "RESOLVE",
+                          "--run-id", p["run_id"]),
+      resources=lambda p: {day_res(p["date"]), BRIDGE_DB}, log=day_log("pipeline_resolve.log"))
+_step("fits", "1a Fity", "refresh_line_evidence.py --before D --skip-history; EXIT n > refresh_line_evidence.log",
+      lambda s, p, jd: flows_argv(s, "fits", "--date", p["date"], "--settings", flow_settings(s)),
+      log=day_log("refresh_line_evidence.log"), cwd_app=True)
+_step("sport_shadow", "4 SHADOW", "run_pipeline.py --date D --only SHADOW",
+      lambda s, p, jd: py(s, "run_pipeline.py", "--date", p["date"], "--only", "SHADOW"),
+      resources=lambda p: {day_res(p["date"]), BRIDGE_DB})
+_step("sport_cs2", "4 CS2", "run_pipeline.py --date D --only CS2",
+      lambda s, p, jd: py(s, "run_pipeline.py", "--date", p["date"], "--only", "CS2"),
+      resources=lambda p: {day_res(p["date"]), BRIDGE_DB})
+_step("sport_cs2_next", "4 CS2 (D+1)", "run_pipeline.py --date D+1 --only CS2",
+      lambda s, p, jd: py(s, "run_pipeline.py", "--date", shift(p["date"], 1), "--only", "CS2"),
+      resources=lambda p: {day_res(shift(p["date"], 1)), BRIDGE_DB})
+_step("sport_identity", "4 SPORT_IDENTITY", "run_pipeline.py --date D --only SPORT_IDENTITY (403 = stop, bez ponowień)",
+      lambda s, p, jd: py(s, "run_pipeline.py", "--date", p["date"], "--only", "SPORT_IDENTITY"),
+      resources=lambda p: {day_res(p["date"]), BRIDGE_DB})
+_step("capture_closing", "9 capture_closing",
+      "capture_closing.py --date D --loop - tylko na WARN loop:capture_closing (2b)",
+      lambda s, p, jd: py(s, "capture_closing.py", "--date", p["date"], "--loop"),
+      log=day_log("capture_closing.log"), append_log=True)
+
+
+def _runner_argv(mode: str) -> Callable[[Settings, dict[str, str], Path], list[str]]:
+    return lambda s, p, jd: [sys_python(), "-m", "sofa_control.day_runner", "--date", p["date"], "--mode", mode,
+                             "--settings", flow_settings(s)]
+
+
+register(Command(
+    id="day_runner_shadow", title="Przebieg dnia - cień", effect=READ,
+    description=("day_runner w trybie cienia: obserwuje prawdziwy dzień i zapisuje, co i kiedy by uruchomił "
+                 "(plan 9 faza B). Nic nie uruchamia poza day_status."),
+    argv=_runner_argv("shadow"), resources=lambda p: {f"PRZEBIEG({p['date']})"}, cwd_app=True, internal=True,
+    group="dzień"))
+register(Command(
+    id="day_runner", title="Przebieg dnia - wykonanie", effect=WRITE,
+    description="day_runner wykonuje sofa-day krok po kroku (plan 2, faza C). Zatrzymanie: po bieżącym kroku.",
+    argv=_runner_argv("execute"), resources=lambda p: {f"PRZEBIEG({p['date']})"}, cwd_app=True, internal=True,
+    group="dzień"))
+
+
+def sys_python() -> str:
+    import sys
+
+    return sys.executable
 
 
 def get(command_id: str) -> Command | None:

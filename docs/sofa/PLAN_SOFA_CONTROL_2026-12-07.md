@@ -456,3 +456,24 @@ w katalogu dnia). Panel uruchamia go więc jako
 `read_set.py --date D --unread --no-dossier --no-forecast --out-dir <katalog joba>/read_set`:
 ta sama lista nóg bez odczytu, zero zapisu w dniu, zero mostka (sprawdzone na 12-07: katalog
 dnia bez zmian). Pełny `read_set` (z dossier) zostaje krokiem `/sofa-analyze` (K12).
+
+**K9 / K10 - jak zbudowane (2026-12-07).** Jeden planista (`apps/sofa_control/sofa_control/day_runner.py`,
+`evaluate`) dla obu trybów; ten sam stan dnia daje te same decyzje. Sprawdzone na prawdziwych
+dniach 12-06 i 12-07 (podgląd planu): każdy krok z pkt 2 rozpoznany jako zrobiony, z dowodem z
+artefaktu lub logu. Uwagi:
+- **Cień widzi krótkie kroki tylko przez skan `ps` co 5 s.** `ensure_bridge`, `merge_reads`,
+  SHADOW / CS2 / SPORT_IDENTITY trwają sekundy - jeśli skan ich nie złapał, krok jest
+  "wnioskowany" z późniejszego (np. `sport_fixtures.json` nowszy niż koniec PIPELINE) i tak
+  opisany. Merge weryfikatora: "zapisał" = `reads.json` / `vetoes.json` nowsze niż raport.
+- **Rozliczenie D-1 w trybie wykonania** = przepływ `flows.py settle` (lista 2a, każdy skrypt
+  osobnym jobem, wyjścia w `apps/sofa_control/state/settle/<D-1>/`). `ensure_bridge` settlera
+  pominięty (krok 0 przebiegu go zrobił). `record_results` od daty starszego regrade: każda
+  data spoza linii `PLAN` / `SOFA_SUMMARY` w wyjściu sweepa (nadmiar = ponowny zapis tych
+  samych dni, idempotentny).
+- **Blok mostka 1a i fity** idą przez `flows.py bridge-part` / `fits` (bez powłoki), z tymi
+  samymi liniami w tych samych logach (`<name> exit n`, `BRIDGE_PART_DONE`, `EXIT n`).
+- **Analitycy przy starcie** nie są oferowani: odczyty są na żądanie (`/sofa-analyze`, K12).
+- **Zatrzymanie przebiegu** = plik `stop` (koniec po bieżącym kroku); nic nie jest zabijane (D5).
+  "Ponów krok" na ekranie awarii = plik `retry_<krok>`; krok liczony od nowa przy następnym ticku.
+- Blokady: procesy potomne joba panelu (np. skrypty w bloku mostka) liczą się jako panelowe,
+  nie "uruchomione poza panelem".
