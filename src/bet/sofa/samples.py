@@ -144,19 +144,28 @@ def awarded_out_on(fixture: Fixture) -> bool:
     return epochs.awarded_excluded(fixture.kickoff_utc.strftime("%Y-%m-%d"))
 
 
+def extra_time_samples_on(fixture: Fixture) -> bool:
+    """epochs.extra_time_samples for a football fixture's (UTC) day at the
+    build clock: the extra-time matches' 90-minute counts join its samples."""
+    return fixture.sport == "football" and epochs.extra_time_samples(
+        fixture.kickoff_utc.strftime("%Y-%m-%d"))
+
+
 def _team_id(team: Mapping[str, Any]) -> int | None:
     value = team.get("id")
     return value if isinstance(value, int) else None
 
 
 def _against(metric: str, sport: str, flat_stats: Any, incidents_json: Any,
-             event: dict[str, Any], is_home: bool) -> float | None:
+             event: dict[str, Any], is_home: bool,
+             extra_time: bool = False) -> float | None:
     """The opponent's value of a side metric ("_for") in the same match - the
     observation's "against" (audit 2026-10-13 B13); None for a total, a gap or
     a player metric."""
     if not metric.endswith("_for"):
         return None
-    val = extract_metric(metric, sport, flat_stats, incidents_json, event, not is_home)
+    val = extract_metric(metric, sport, flat_stats, incidents_json, event,
+                         not is_home, extra_time_regulation=extra_time)
     return None if isinstance(val, GapReason) else float(val)
 
 
@@ -1144,6 +1153,8 @@ def process_historical_event(
     # Tennis is played on neutral ground; calling slot 1 "home" invents a fact (L7).
     venue: str | None = None if sport == "tennis" else ("home" if is_home else "away")
 
+    # epochs.EXTRA_TIME_SAMPLES_FROM_UTC: a code 110 / 120 match's counts
+    extra_time = extra_time_samples_on(fixture)
     collected: dict[str, Observation | GapReason] = {}
     # Why a 0-0 was refused, per metric, for the gap entry (2026-10-03).
     zero_notes: dict[str, str] = {}
@@ -1155,7 +1166,8 @@ def process_historical_event(
             collected[metric] = metric_gap
             continue
 
-        val = extract_metric(metric, sport, flat_stats, incidents_json, event, is_home)
+        val = extract_metric(metric, sport, flat_stats, incidents_json, event,
+                             is_home, extra_time_regulation=extra_time)
         if incidents_faulted and metric in INCIDENT_METRICS:
             # Named as the provider fault it was, so SAMPLES' verdict sees it
             # (provider_fault_fixtures), not as a match without incidents.
@@ -1186,7 +1198,7 @@ def process_historical_event(
                 venue=venue,  # type: ignore[arg-type]
                 opponent_id=opponent_id,
                 against=_against(metric, sport, flat_stats, incidents_json, event,
-                                 is_home),
+                                 is_home, extra_time),
             )
 
     home_id = home_team.get("id")
@@ -2083,6 +2095,9 @@ def process_fixture_samples(
         result = _blocked(fixture, GapReason.CIRCUIT_OPEN, str(exc))
     except ProviderError as exc:
         result = _blocked(fixture, GapReason.PROVIDER_ERROR, str(exc))
+    if extra_time_samples_on(fixture):
+        result = result.model_copy(
+            update={"extra_time_samples": epochs.EXTRA_TIME_SAMPLES_MARKER})
     if per_family_identity:
         # epochs.IDENTITY_GATE_MARKER: what rebuild_plan reads to know this
         # fixture was sampled under the switch (a provider-fault entry that

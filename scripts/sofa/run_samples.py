@@ -59,7 +59,8 @@ def absent_fields(samples: FixtureSamples) -> set[str] | None:
     when unset (epochs.IDENTITY_GATE_PER_FAMILY's marker,
     epochs.FOOTBALL_SAMPLE_WINDOW's window): with the switches off the
     artifact is byte-for-byte what it was."""
-    out = {name for name in ("identity_gate", "window_metrics", "sample_window")
+    out = {name for name in ("identity_gate", "window_metrics", "sample_window",
+                 "extra_time_samples")
            if getattr(samples, name) is None}
     return out or None
 
@@ -110,6 +111,7 @@ def carry_over_on_provider_fault(
                 # ... and the previous run's sample window (or none)
                 "window_metrics": previous.window_metrics,
                 "sample_window": previous.sample_window,
+                "extra_time_samples": previous.extra_time_samples,
                 "gaps": [
                     *fresh.gaps,
                     GapEntry(

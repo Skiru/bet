@@ -293,6 +293,10 @@ class FixtureSamples(BaseModel):
     # such an open football fixture.
     window_metrics: dict[str, MetricSample] | None = None
     sample_window: str | None = None
+    # epochs.EXTRA_TIME_SAMPLES_MARKER when sampled with the extra-time
+    # matches' 90-minute counts (epochs.EXTRA_TIME_SAMPLES_FROM_UTC); not
+    # written when None - a rebuild re-samples such an open football fixture.
+    extra_time_samples: str | None = None
 
 
 class PricedRung(BaseModel):

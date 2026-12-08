@@ -9,6 +9,7 @@ outage (reviewer's sim, 2026-10-02).
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -32,7 +33,8 @@ class NoSofa:
 
 def _fixture(ids: list[str]) -> Fixture:
     return Fixture.model_construct(
-        sofascore_event_id=77, superbet_event_ids=ids, sport="football"
+        sofascore_event_id=77, superbet_event_ids=ids, sport="football",
+        kickoff_utc=datetime(2026, 10, 1, 18, 0, tzinfo=UTC),
     )
 
 

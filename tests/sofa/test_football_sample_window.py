@@ -375,11 +375,12 @@ def test_window_metric_samples_reads_the_older_matches_by_the_sample_code(
 
 def test_the_artifact_leaves_an_unset_window_out_and_a_carry_over_keeps_it() -> None:
     plain = make_samples(window=False)
-    assert absent_fields(plain) == {"identity_gate", "window_metrics", "sample_window"}
+    assert absent_fields(plain) == {"identity_gate", "window_metrics", "sample_window",
+                                    "extra_time_samples"}
     dumped = plain.model_dump(mode="json", exclude=absent_fields(plain))
     assert "window_metrics" not in dumped and "sample_window" not in dumped
     windowed = make_samples(window=True)
-    assert absent_fields(windowed) == {"identity_gate"}
+    assert absent_fields(windowed) == {"identity_gate", "extra_time_samples"}
     fresh = FixtureSamples(sofascore_event_id=1, readiness="BLOCKED", metrics={},
                            gaps=[GapEntry(reason=GapReason.PROVIDER_ERROR,
                                           metric="all", detail="x")])

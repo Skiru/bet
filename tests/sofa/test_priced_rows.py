@@ -70,6 +70,10 @@ def test_no_gate_stage_or_grader_reads_the_record() -> None:
                # read-only evidence (11-05 lineup signal): our confidence
                # of graded legs, never a gate
                "scripts/sofa/measure_lineup_price_signal.py",
+               # read-only evidence (stat-market audit 2026-12-08): which
+               # gate cut a stat leg and how the cut legs realised
+               "scripts/sofa/measure_shape_gates_team.py",
+               "scripts/sofa/measure_stat_refusals.py",
                # the statistics section's record (display only, epochs.
                # STAT_SECTION_FROM_UTC): COUPON_ASSEMBLY writes
                # stat_section.json from it beside the coupon, no gate reads it

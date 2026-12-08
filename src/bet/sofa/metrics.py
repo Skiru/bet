@@ -1708,8 +1708,14 @@ def extract_metric(
     is_home: bool,
     *,
     settling: bool = False,
+    extra_time_regulation: bool = False,
 ) -> float | GapReason:
     """One side's (or the total's) value of a metric off a finished event.
+
+    ``extra_time_regulation`` (epochs.EXTRA_TIME_SAMPLES_FROM_UTC, SAMPLES
+    only): reads a code 110 / 120 match's counts as ``settling`` does - a
+    shootout-only match on its whole-match statistics, a match that played
+    extra time on its 90 minutes - and nothing else of ``settling``.
 
     ``settling``: SETTLE grading a printed / sheet row. A match that went
     from 90 minutes straight to penalties (played_extra_time False) is then
@@ -1724,6 +1730,7 @@ def extract_metric(
     """
     metrics_map = FOOTBALL_METRICS if sport == "football" else TENNIS_METRICS
     scoped = sport == "football" and metric_name in CARD_INCIDENT_SCOPES
+    regulation_read = settling or extra_time_regulation
     if metric_name not in metrics_map and not scoped:
         return GapReason.STAT_KEY_ABSENT
 
@@ -1732,7 +1739,7 @@ def extract_metric(
         # penalties by side / half (a row exists only while it is on). Each
         # reads regulation-time incidents only (card_half, read_incidents),
         # so SETTLE grades them after extra time too (2026-12-04).
-        if is_extra_time_event(listing_event) and not settling:
+        if is_extra_time_event(listing_event) and not regulation_read:
             return GapReason.EVENT_NOT_FINISHED
         return card_incident_value(
             metric_name, flat_stats, incidents, listing_event, is_home)
@@ -1755,9 +1762,9 @@ def extract_metric(
     if (
         is_extra_time_event(listing_event)
         and not str(sofascore_key).startswith("goals")
-        and (not settling or played_extra_time(listing_event))
+        and (not regulation_read or played_extra_time(listing_event))
     ):
-        if not settling:
+        if not regulation_read:
             return GapReason.EVENT_NOT_FINISHED
         if sofascore_key == "cards_points_from_incidents":
             regulation = regulation_cards_points(incidents, flat_stats.get("ALL"))

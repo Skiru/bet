@@ -195,6 +195,9 @@ class DayState:
     # 03_samples.json entry lacks epochs.IDENTITY_GATE_MARKER and holds an
     # INTERNAL_INCONSISTENT gap (only those can gain observations)
     identity_unsampled: tuple[int, ...] = ()
+    # epochs.EXTRA_TIME_SAMPLES_FROM_UTC: open football fixtures whose
+    # 03_samples.json entry lacks epochs.EXTRA_TIME_SAMPLES_MARKER
+    extra_time_unsampled: tuple[int, ...] = ()
     # epochs.FOOTBALL_SAMPLE_WINDOW: open football fixtures whose sheet rows
     # of a window family carry no sample_window_rule (window_reprice: SHEET
     # --event-ids), and of them those whose 03_samples.json entry was not
@@ -536,6 +539,36 @@ def identity_unsampled(runs_dir: str, date: str,
     return tuple(sorted(out))
 
 
+def extra_time_unsampled(runs_dir: str, date: str,
+                         now: datetime) -> tuple[int, ...]:
+    """Football fixtures not yet started whose 03_samples.json entry was
+    sampled before epochs.EXTRA_TIME_SAMPLES_FROM_UTC (no extra_time_samples
+    marker): re-sampled and re-priced. Nothing while the switch is off or
+    with no samples; a started fixture is never touched (its legs are
+    locked or gone)."""
+    if not epochs.extra_time_samples(date, now):
+        return ()
+    run = Path(runs_dir) / date
+    samples_path, fixtures_path = run / "03_samples.json", run / "02_fixtures.json"
+    if not samples_path.exists() or not fixtures_path.exists():
+        return ()
+    fixtures = {f.get("sofascore_event_id"): f
+                for f in _load_json(fixtures_path) or []}
+    status = fs.load(run)
+    out: list[int] = []
+    for entry in _load_json(samples_path) or []:
+        eid = entry.get("sofascore_event_id")
+        fx = fixtures.get(eid)
+        if (eid is None or fx is None or fx.get("sport") != "football"
+                or entry.get("extra_time_samples")
+                == epochs.EXTRA_TIME_SAMPLES_MARKER):
+            continue
+        if not starts_after(fx, None, status.get(eid), now):
+            continue
+        out.append(int(eid))
+    return tuple(sorted(out))
+
+
 def sample_window_stale(
     runs_dir: str, date: str, now: datetime, sheet: list[dict[str, Any]],
     window: swin.SampleWindow | None = None, sample_n: int | None = None,
@@ -844,6 +877,7 @@ def observe(runs_dir: str, date: str, now: datetime,
         coupon06_stale=coupon06_stale,
         referee_now_known=referee_now_known(runs_dir, date, now, db_path),
         identity_unsampled=identity_unsampled(runs_dir, date, now),
+        extra_time_unsampled=extra_time_unsampled(runs_dir, date, now),
         window_resample=window_resample,
         window_reprice=window_reprice,
         games_decider_reprice=games_decider_reprice,
@@ -1053,7 +1087,12 @@ def build_plan(state: DayState, run_id: str = "rebuild",
     window_on = epochs.football_sample_window(d, now)
     window_resample = state.window_resample if window_on else ()
     window_reprice = state.window_reprice if window_on else ()
-    resample_ids = tuple(sorted(set(identity_ids) | set(window_resample)))
+    # 1d'. epochs.EXTRA_TIME_SAMPLES_FROM_UTC likewise: open football
+    # fixtures whose entry lacks its marker are sampled and re-priced again
+    extra_time_ids = (state.extra_time_unsampled
+                      if epochs.extra_time_samples(d, now) else ())
+    resample_ids = tuple(sorted(set(identity_ids) | set(window_resample)
+                                | set(extra_time_ids)))
     if resample_ids:
         ids_arg = ",".join(str(i) for i in resample_ids)
         if not bridge_planned:
@@ -1069,6 +1108,11 @@ def build_plan(state: DayState, run_id: str = "rebuild",
                 "whole-match identity gate with an INTERNAL_INCONSISTENT gap "
                 "(epochs.identity_gate_per_family): each identity now blocks "
                 "only its own family")
+        if extra_time_ids:
+            why.append(
+                f"{len(extra_time_ids)} open football fixtures sampled "
+                "without the extra-time matches' 90-minute counts "
+                "(epochs.extra_time_samples)")
         if window_resample:
             why.append(
                 f"{len(window_resample)} open football fixtures sampled "
@@ -1089,7 +1133,8 @@ def build_plan(state: DayState, run_id: str = "rebuild",
     player_shrink_reprice = (
         state.player_shrink_reprice
         if stats_only and epochs.player_centre_shrink(d, now) else ())
-    reprice_ids = tuple(sorted(set(identity_ids) | set(window_reprice)
+    reprice_ids = tuple(sorted(set(identity_ids) | set(extra_time_ids)
+                               | set(window_reprice)
                                | set(games_decider_reprice)
                                | set(player_shrink_reprice)))
 
@@ -1294,6 +1339,7 @@ def state_summary(state: DayState) -> dict[str, Any]:
         "late_candidates": state.late_candidates,
         "late_pending": state.late_pending,
         "identity_unsampled": len(state.identity_unsampled),
+        "extra_time_unsampled": len(state.extra_time_unsampled),
         "window_resample": len(state.window_resample),
         "window_reprice": len(state.window_reprice),
         "games_decider_reprice": len(state.games_decider_reprice),
