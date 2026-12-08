@@ -738,6 +738,26 @@ Report `docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md`, scratch `data/refit_20
   10-18..12-06 old p + installed -10.6 pp [-15.3, -6.1] (420 legs) -> new p + candidate -8.0 [-12.7, -3.3] (397) -
   the printed shortfall is mostly selection against the price; the switch narrows it, does not close it.
 
+### Stat-market audit (2026-12-08, operator's go ~14:45Z "włącz je od dzisiaj"; ledger groups "12-08 mieszany", then "od 12-09")
+- `TEAM_SHAPE_GATES_FROM_UTC` / `TEAM_SHAPE_GATES_LIFTED` (per gate clock; leg marker `team_shape_rule`, never in a
+  builder; every other gate stays). THIN_SAMPLE_FOR_BUILDER 15:00Z for football corners_for, corners_1h_for,
+  corners_2h_for, shots_on_target_for, shots_for down to `TEAM_THIN_MIN_SAMPLE` 8 - cut team singles realise
+  +0.0 pp [-1.5, +1.5] (3,919 legs / 1,010 matches, 10-21..12-07); saves_for -3.4, cards_points_for -2.7 stay gated
+  (`docs/sofa/evidence/stat_refusals_audit_2026-12-08.md`). LINE_BEYOND_SAMPLE / MODE_LOSES 15:20Z for 19 football /
+  tennis keys passing on their own (>= 100 matches, >= -1 pp, FIRED - KEPT reaching 0; none NOT_PASSED; the history
+  replay did not run - 35 GB; `shape_gates_team_2026-12-08.md`). E2E on a 12-08 copy at 07:45Z: THIN +18, LINE /
+  MODE +138 legs, 0 lost, 0 confidence changed. Measured sports never pass these gates.
+- `EXTRA_TIME_SAMPLES_FROM_UTC` 15:20Z: SAMPLES reads a code 110 / 120 football match as SETTLE does (shootout-only
+  whole match, extra time 1ST + 2ND, cards from regulation incidents); ratings / replays still refuse them (a refit
+  does not replay it). Entry marker `extra_time_samples`; rebuild_plan re-samples open unmarked fixtures.
+- Correctness (live at once): RESOLVE re-asks a cached /event the found event contradicts
+  (`resolve.cached_detail_is_stale`; Millwall - Sheffield United 12-08 pinned to an 11-13 payload, 600.75 h gap).
+- Data, verified 12-08: refetch of 722 provisional stat rows recovered 10 (0 x 403); live probes of 20 gap events
+  (FA Cup, U19, Ligue 2 Gr. 2, county cups) - Sofascore publishes nothing more; the remaining NO_STATISTICS is
+  source-limited. Forecast scoreboard / coverage: `stat_forecast_scoreboard_2026-12-08.md`,
+  `stat_market_coverage_2026-12-08.md` (open: player assists / offsides / SOT / shots centre shrink, basketball
+  counts never reach 0.70, CS2 map-1 rounds base rate, volleyball set-1 points).
+
 ### Measured sports - other live facts
 
 - Basketball A7 hybrid (2026-10-15 11:29:38Z, operator "WŁĄCZ JUŻ DZISIAJ",
@@ -1738,7 +1758,9 @@ Groups are never pooled.
 | "od 11-08" | 11-08 | SAME_EVENT_DEDUP 00:00Z - one leg per (match, event), two market names of one outcome print once (audit 2026-11-07); TENNIS_POINT_POOL_SPLIT (line evidence fitted for 11-08 on: the tennis pool without the point model's rows) |
 | "11-09 mieszany" | 11-09 | SCHEDULE_TERM moved by the operator into the built day at 11:30Z (legs printed before stay locked; line evidence refitted after 11:30Z with the corrected p) |
 | "od 11-10" | 11-10 .. 11-21 | CARDS_CLOSENESS_OFF from 00:00Z (cards out of the closeness term); SCHEDULE_TERM from the day's start - football 1X2 / DNB / DC / score / first goal / simulator path markets (not the 4 floor keys) read the rating goals centres x exp(schedule term), their curves `.next.2026-11-09.json` + simulator `.next.2026-11-09.json` (exam 2026-11-09: football_result PASS) |
-| "od 12-08" | 12-08 .. | current; PRICE_GAP_SHRINK_K_800, BB_PRICE_GAP_OFFSET and LINE_EVIDENCE_OFFSET_SCOPE 00:00Z (their sections); PLAYER_CENTRE_SHRINK 00:00Z - player_tackles_for centred on the shrunk mean (K 3, pool 1.3652) with its key-limited curves in `.next.2026-12-08.json`; every other rule as "od 12-05" |
+| "od 12-09" | 12-09 .. | current; every rule of "12-08 mieszany" from the day's start |
+| "12-08 mieszany" | 12-08 | the "od 12-08" rules from 00:00Z, then the stat-market audit moved into the built day: TEAM_SHAPE_GATES THIN 15:00Z, LINE / MODE 15:20Z, EXTRA_TIME_SAMPLES 15:20Z (open football fixtures re-sampled and re-priced); RESOLVE stale-detail fix (correctness) |
+| "od 12-08" | none | holds no day (its rules are in "12-08 mieszany"); PRICE_GAP_SHRINK_K_800, BB_PRICE_GAP_OFFSET and LINE_EVIDENCE_OFFSET_SCOPE 00:00Z (their sections); PLAYER_CENTRE_SHRINK 00:00Z - player_tackles_for centred on the shrunk mean (K 3, pool 1.3652) with its key-limited curves in `.next.2026-12-08.json`; every other rule as "od 12-05" |
 | "od 12-05" | 12-05 .. 12-07 | FOOTBALL_SAMPLE_WINDOW from the day's start (five football families' centres from their own recipe, fouls_1h_total joins at 12-05 00:00Z); TENNIS_ITF_DECIDER and TENNIS_GAMES_DECIDER_FORMAT (12-05 00:00Z); the key-limited refit `.next.2026-12-05.json` (16 units, 12-05 00:00Z); BB_NBA_SHAPE (NBA quarter shares + noise x1.1); NBA_PLAYER_FORM (snapshot clock 12-04 14:45Z, no NBA player leg prints); every other rule as "od 12-02" |
 | "12-04 mieszany" | 12-04 | FOOTBALL_SAMPLE_WINDOW moved by the operator into the built day at 15:00Z (legs printed before stay locked; open fixtures re-sampled and re-priced by the rebuild); BB_NBA_SHAPE at 16:30Z (NBA score-model legs of the sport day built after it) |
 | "od 12-02" | 12-02, 12-03 | READ_REMOVALS_ANNOTATE 00:00Z - only a defect read / veto removes a leg, a judgement read stays printed as `read_flag`; every other rule as "od 11-22" |

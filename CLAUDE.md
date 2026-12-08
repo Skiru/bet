@@ -125,6 +125,9 @@ never cached as a verified name.
   (12-04 15:00Z, `FOOTBALL_SAMPLE_WINDOW`; fouls_1h_total from 12-05);
   player tackles centre shrink with its own curves (12-08,
   `PLAYER_CENTRE_SHRINK`).
+  Stat-market audit (12-08 15:00/15:20Z, 12-08 mixed): team shape gates lifted per
+  measured key (`TEAM_SHAPE_GATES`), extra-time matches in football samples on their
+  90 minutes (`EXTRA_TIME_SAMPLES`).
   Line evidence gap offset K 800 (12-08, `PRICE_GAP_SHRINK_K_800`;
   football / tennis / hockey; K by the day, never by the file); basketball
   on the gap offset and bb / vb / CS2 offset only on curve >= 0.70 (12-08,
