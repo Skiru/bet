@@ -318,8 +318,10 @@ def test_sport_identity_stops_at_the_first_refusal_and_resumes(
     assert status["1"][0] == status["2"][0] == si.IDENTIFIED
     assert status["3"] == status["4"] == (si.NOT_IDENTIFIED, "BRIDGE_ABORTED")
     # the refused request once (a transport failure: once more), then nothing
-    assert len(transport.calls) == 3 + (then == "gone")
-    assert doc["aborted"]
+    # - and from 2026-12-08 the run's one retry after ABORT_RETRY_WAIT_S asks
+    # the first aborted event once more (refused again: the abort stands)
+    assert len(transport.calls) == 2 * (1 + (then == "gone")) + 2
+    assert doc["aborted"] and doc["aborted_then_retried"]
     # the bridge is back: only the two not yet identified are asked
     again = ChaosTransport(_sport_router)
     doc2, code2 = rsi.run("2026-10-06", ["hockey"], str(tmp_path / "runs"),

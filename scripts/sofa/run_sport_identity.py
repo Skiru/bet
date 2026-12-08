@@ -9,8 +9,11 @@ volleyball and CS2 Superbet event of the day, before it starts (plan
 
 Needs the bridge: one `team/<id>/events/next/0` request per match (cached
 with the events TTL), once a day, after the day's SHADOW and CS2 snapshots.
-A refusal stops the run (no retry); a re-run asks only for the events not
-yet identified - an IDENTIFIED record is pinned and never asked again, and
+A refusal stops the pass; from 2026-12-08 the run then waits
+ABORT_RETRY_WAIT_S and asks the BRIDGE_ABORTED events once more (a second
+refusal stands, `aborted_then_retried` names the first). A re-run asks only
+for the events not yet identified - an IDENTIFIED record is pinned and
+never asked again, and
 an event that has started keeps its last (pre-start) record, unasked: the
 `events/next` listing no longer shows a game under way.
 
@@ -32,6 +35,9 @@ import argparse
 import json
 import sqlite3
 import sys
+import time
+from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +54,9 @@ from bet.sofa.stage import set_stage  # noqa: E402
 from bet.sofa.timeutil import frozen_clock_refusal, now  # noqa: E402
 
 NOTHING_TO_DO = 3  # internal: --if-snapshot and no snapshot (exit 0)
+# A pass aborted by one refusal waits this long (past the breaker's 30 s
+# cooldown), then asks its BRIDGE_ABORTED events once more (2026-12-08).
+ABORT_RETRY_WAIT_S = 120
 
 
 def learn(db_path: str, doc: dict[str, Any], sports: list[str]) -> dict[str, Any]:
@@ -76,7 +85,8 @@ def learn(db_path: str, doc: dict[str, Any], sports: list[str]) -> dict[str, Any
 
 def run(date: str, sports: list[str], runs_dir: str, client: si.ListingClient,
         cache: si.ListingCache | None, conn: sqlite3.Connection,
-        if_snapshot: bool = False, tournament_day: Any = None
+        if_snapshot: bool = False, tournament_day: Any = None,
+        sleep: Callable[[float], None] | None = None,
         ) -> tuple[dict[str, Any], int]:
     at = now()
     out = Path(runs_dir) / date / si.FIXTURES_FILE
@@ -93,15 +103,35 @@ def run(date: str, sports: list[str], runs_dir: str, client: si.ListingClient,
                 "aborted": None}, NOTHING_TO_DO
     resolver = si.TeamResolver(conn, int(at.timestamp()),
                                learned=entity_map.learned_reads(date, at))
-    records, summary = si.identify(events, client, cache, resolver.team_id, at,
-                                   date, pinned, resolver.query_id,
-                                   day_anchor=epochs.day_anchor(date, at),
-                                   tournament_day=tournament_day
-                                   if epochs.tournament_day(date, at) else None,
-                                   absence=epochs.not_on_sofascore(date, at),
-                                   # audit 2026-10-23 P4: the query anchor's
-                                   # veto, read only under its switch
-                                   anchor_opponents=resolver.query_ids)
+
+    def identify(at: datetime, pinned: dict[str, dict[str, Any]]
+                 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        return si.identify(events, client, cache, resolver.team_id, at,
+                           date, pinned, resolver.query_id,
+                           day_anchor=epochs.day_anchor(date, at),
+                           tournament_day=tournament_day
+                           if epochs.tournament_day(date, at) else None,
+                           absence=epochs.not_on_sofascore(date, at),
+                           # audit 2026-10-23 P4: the query anchor's
+                           # veto, read only under its switch
+                           anchor_opponents=resolver.query_ids)
+
+    records, summary = identify(at, pinned)
+    if summary["aborted"] is not None and any(
+            r.get("reason") == "BRIDGE_ABORTED" for r in records):
+        # One refusal aborted the pass: every event after it went
+        # BRIDGE_ABORTED (12-08 18:02Z: one 403 among 200s cost 7 open
+        # events until the next loop pass). Wait, then ask the aborted ones
+        # once more; a second refusal stands.
+        first = summary["aborted"]
+        (sleep or time.sleep)(ABORT_RETRY_WAIT_S)
+        again = {str(r["superbet_event_id"]): r for r in records}
+        records, summary = identify(now(), again)
+        for r in records:  # pinned = carried from an EARLIER run only
+            prev = pinned.get(str(r["superbet_event_id"]))
+            if r.get("pinned") and not (prev and prev.get("status") == si.IDENTIFIED):
+                r.pop("pinned")
+        summary = {**summary, "aborted_then_retried": first}
     # Sports not asked this run keep their earlier records.
     kept = [r for r in (prior or {}).get("fixtures") or []
             if r.get("sport") not in sports]

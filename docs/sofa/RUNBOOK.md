@@ -838,6 +838,12 @@ razem z grupą procesów i zapisany `STEP_FAILED TIMEOUT` - pętla idzie dalej j
 każdym błędzie. `day_status.py` ostrzega też o identyfikacji meczów sportów
 (`identity`: każde BRIDGE_ABORTED albo udział poniżej hokej 85% / koszykówka 75% /
 CS2 45% / siatkówka 25% przy >= 10 meczach; duplikaty 1x1 CS2 nie liczą się).
+Od 2026-12-08 przebieg SPORT_IDENTITY przerwany jednym 403 (`aborted`)
+czeka `ABORT_RETRY_WAIT_S` (120 s) i raz jeszcze pyta mecze `BRIDGE_ABORTED`
+(`aborted_then_retried` w pliku); drugie 403 zostaje. 12-08 o 18:02Z jedno
+403 wśród odpowiedzi 200 zostawiło 7 otwartych meczów bez identyfikacji do
+następnego przebiegu pętli. Po epizodzie 403 sprawdź też
+`runs/sofa/run.log.jsonl` (`"status": 403`) - log mostka kodów nie zapisuje.
 
 
 | sytuacja | reakcja |
