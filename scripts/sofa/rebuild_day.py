@@ -16,7 +16,10 @@ bet.sofa.rebuild_plan (offline, tested) from the files' ages and the clock:
 2. SHEET only when CONFIDENCE would refuse the sheet (epoch); COUPON
    (06_coupon.json, audit_coupon's input, not the coupon) when it is older
    than the sheet / vetoes / reads;
-3. ensure_bridge + FIXTURE_CHECK, (SHEET again when FIXTURE_CHECK's fresh
+3. OFFER again right before FIXTURE_CHECK when the rebuild's own steps
+   (late RESOLVE, a resample, a SHEET) aged the prices past the trigger
+   (rebuild_plan.offer_before_confidence, 2026-12-08),
+   ensure_bridge + FIXTURE_CHECK, (SHEET again when FIXTURE_CHECK's fresh
    /event names a referee the sheet priced without - rebuild_plan.
    after_fixture_check, epochs.FOOTBALL_REFEREE: step 2 runs before
    FIXTURE_CHECK and cannot see it; COUPON again after such a SHEET while
@@ -165,8 +168,8 @@ def main() -> int:
     db_path = str(Path(config.db_path).resolve())
     at = now()
     run_id = "rebuild-" + uuid.uuid4().hex[:8]
-    state = rp.observe(runs_dir, args.date, at, timedelta(
-        minutes=config.price_max_age_min), db_path=db_path)
+    price_max_age = timedelta(minutes=config.price_max_age_min)
+    state = rp.observe(runs_dir, args.date, at, price_max_age, db_path=db_path)
     plan = rp.build_plan(state, run_id=run_id, skip_audits=args.skip_audits)
 
     print(f"REBUILD {args.date} epoch={plan.epoch} sports_on_coupon="
@@ -207,10 +210,22 @@ def main() -> int:
     print(f"log: {log}", flush=True)
     results: list[dict[str, Any]] = []
     stopped_by: str | None = None
+    offer_rechecked = False
     i = 0
     while i < len(plan.steps):
         step = plan.steps[i]
         i += 1
+        if (step.name in ("FIXTURE_CHECK", "CONFIDENCE") and not offer_rechecked
+                and stopped_by is None):
+            # the plan judged the offer's age at its start: a long SAMPLES /
+            # SHEET since then must not leave CONFIDENCE on stale prices
+            offer_rechecked = True
+            again = rp.offer_before_confidence(
+                runs_dir, args.date, now(), price_max_age, plan.steps[i - 1:])
+            if again:
+                plan.steps[i - 1:i - 1] = again
+                step = plan.steps[i - 1]
+                print(f"    + {step.name}: {step.reason}", flush=True)
         if stopped_by is not None:
             results.append({"step": step.name, "verdict": "SKIPPED", "exit": None,
                             "soft": step.soft, "summary": None})

@@ -729,6 +729,37 @@ def after_fixture_check(runs_dir: str, date: str, now: datetime,
                                "after FIXTURE_CHECK's /event")]
 
 
+def offer_before_confidence(runs_dir: str, date: str, now: datetime,
+                            price_max_age: timedelta,
+                            remaining: list[Step]) -> list[Step]:
+    """OFFER again right before the rebuild's FIXTURE_CHECK / CONFIDENCE when
+    the steps it ran since the plan was made aged the open prices past the
+    refresh trigger. The plan judges the offer's age at its start; a late
+    RESOLVE, a resample or a SHEET can take longer than OFFER_REFRESH_MARGIN
+    (2026-12-08 15:33Z: the plan saw a 12-min-old offer, SAMPLES + SHEET of
+    89 fixtures ran 35 min, CONFIDENCE at 16:11Z refused 29,531 rows
+    STALE_PRICE and only 7 fixtures kept legs). Nothing when no CONFIDENCE is
+    still to run, an OFFER is still to run, or no fixture is open."""
+    names = {s.name for s in remaining}
+    if "CONFIDENCE" not in names or "OFFER" in names:
+        return []
+    run = Path(runs_dir) / date
+    fixtures_path, offer_path = run / "02_fixtures.json", run / "04_offer.json"
+    if not fixtures_path.exists() or not offer_path.exists():
+        return []
+    _, open_n, oldest, _ = observe_offer(
+        _load_json(fixtures_path), _load_json(offer_path), fs.load(run), now)
+    trigger = price_max_age - OFFER_REFRESH_MARGIN
+    if not open_n or oldest is None or now - oldest <= trigger:
+        return []
+    return [Step(
+        "OFFER", (PY, "scripts/sofa/run_offer.py", "--date", date,
+                  "--min-minutes-to-kickoff", str(OFFER_MIN_MINUTES_TO_KICKOFF)),
+        f"oldest price of {open_n} open fixtures is {_age_min(now, oldest)} old "
+        f"> {trigger.total_seconds() / 60:.0f} min after the rebuild's own "
+        "steps (CONFIDENCE would refuse it STALE_PRICE)")]
+
+
 def coupon_after_late_sheet(added: list[Step], remaining: list[Step],
                             date: str, run_id: str = "rebuild") -> list[Step]:
     """`added` (the steps inserted mid-rebuild, after_fixture_check) with

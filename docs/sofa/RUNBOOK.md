@@ -484,6 +484,14 @@ ręczny ciąg skryptów etapów. 2026-10-05 dwie przebudowy poszły na starych
 cenach: CONFIDENCE na ofercie starszej niż 45 min opróżnił
 `08_confidence.json` do nóg zablokowanych (`STALE_PRICE`), a SHADOW z
 domyślnym horyzontem 3 h pominął mecz hokeja o 15:30Z.
+Od 2026-12-08 przebudowa sprawdza wiek cen **drugi raz, tuż przed
+FIXTURE_CHECK / CONFIDENCE** (`rebuild_plan.offer_before_confidence`): plan
+ocenia ofertę na starcie, a własne kroki przebudowy (LATE_RESOLVE, SAMPLES /
+SHEET po przełączniku) potrafią trwać dłużej niż margines 15 min. 12-08
+15:33Z plan widział ofertę 12-minutową, SAMPLES + SHEET 89 meczów trwały
+35 min i CONFIDENCE o 16:11Z odrzuciło 29 531 wierszy `STALE_PRICE` (nogi
+zostały w 7 meczach); teraz w takiej sytuacji przed FIXTURE_CHECK wchodzi
+OFFER (`+ OFFER` w logu).
 
 ```bash
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <data> --dry-run   # plan z powodami, nic nie uruchamia
