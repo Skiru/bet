@@ -1845,6 +1845,13 @@ def parse_fixture(
     # late and a frozen empty referee is worse than the requests it saves.
     match_rule = event.get("_match_rule")
     details = cache.get_event_detail(event["id"]) if cache else None
+    if details is not None and cached_detail_is_stale(details, event):
+        # 2026-12-08: Millwall - Sheffield United (16391301) sat in the cache
+        # as finished 1-2 on 11-13 (fetched 11-14) while the listing and
+        # Sofascore said 12-08 19:45Z, not started; a finished payload is kept
+        # for good, so the fixture took the 11-13 clock and status (600.75 h
+        # clock gap, the whole match NO_PRICE). The fresh listing wins: ask.
+        details = None
     if details is None:
         details = client.event(event["id"])
         if cache and details:
@@ -1907,6 +1914,29 @@ def parse_fixture(
         national_teams=national_teams(event),
         match_rule=match_rule if isinstance(match_rule, str) else None,
     )
+
+
+STALE_DETAIL_CLOCK_S = 15 * 60
+
+
+def cached_detail_is_stale(details: dict[str, Any], event: dict[str, Any]) -> bool:
+    """Does the cached /event payload contradict the event RESOLVE just found?
+
+    The cache keeps a finished payload for good, which is right for a match
+    that was played and wrong for one Sofascore has since rescheduled: the
+    event found today (listing / search) carries its own startTimestamp and
+    status. A cached start more than STALE_DETAIL_CLOCK_S away from it, or a
+    cached "finished" beside a found "notstarted", is stale."""
+    cached = details.get("event") if isinstance(details.get("event"), dict) else None
+    if cached is None:
+        return False
+    found_ts, cached_ts = event.get("startTimestamp"), cached.get("startTimestamp")
+    if (isinstance(found_ts, (int, float)) and isinstance(cached_ts, (int, float))
+            and abs(found_ts - cached_ts) > STALE_DETAIL_CLOCK_S):
+        return True
+    found_status = (event.get("status") or {}).get("type")
+    cached_status = (cached.get("status") or {}).get("type")
+    return cached_status == "finished" and found_status == "notstarted"
 
 
 def national_teams(event: dict[str, Any]) -> bool | None:
