@@ -955,14 +955,39 @@ def player_sample_gates_off(date: str, build_at: datetime | None = None) -> bool
 # -0.9 [-5.0, +2.9] 470, shots_for -0.6 [-6.3, +4.9] 322; all THIN 3,919 legs /
 # 1,010 matches +0.0 [-1.5, +1.5]). Not lifted: saves_for -3.4 [-9.4, +2.4],
 # cards_points_for -2.7 [-8.9, +3.4] (below -1 pp), offsides_for (45 legs).
+# LINE / MODE on 2026-12-08 15:20Z (docs/sofa/evidence/
+# shape_gates_team_2026-12-08.md, settled days 10-21..12-07, FIRED = the
+# gate the only failure; PASS = >= 100 matches, >= -1 pp, FIRED - KEPT CI
+# reaching 0; no scope NOT_PASSED; the history replay did not run - memory):
+# only the (sport, market) keys that pass on their own. Family figures e.g.
+# LINE corners +0.1 [-2.9, +2.7] (490 matches), goals -0.8 [-2.8, +1.5] (998),
+# tennis set games +1.4 [-0.8, +3.6] (746); MODE corners +2.1 [-1.7, +5.7]
+# (425), goals +0.6 [-2.3, +3.9] (703). E2E on a copy of 12-08 at 07:45Z:
+# +138 legs, 0 lost, 0 confidence changed.
 TEAM_SHAPE_GATES_FROM_UTC: dict[str, datetime] = {
     "THIN_SAMPLE_FOR_BUILDER": datetime(2026, 12, 8, 15, 0, tzinfo=UTC),
+    "LINE_BEYOND_SAMPLE": datetime(2026, 12, 8, 15, 20, tzinfo=UTC),
+    "MODE_LOSES": datetime(2026, 12, 8, 15, 20, tzinfo=UTC),
 }
 TEAM_SHAPE_GATES_LIFTED: dict[str, frozenset[tuple[str, str]]] = {
     "THIN_SAMPLE_FOR_BUILDER": frozenset({
         ("football", "corners_for"), ("football", "corners_1h_for"),
         ("football", "corners_2h_for"), ("football", "shots_on_target_for"),
         ("football", "shots_for"),
+    }),
+    "LINE_BEYOND_SAMPLE": frozenset({
+        ("football", "corners_1h_for"), ("football", "corners_total"),
+        ("football", "goals_2h_total"), ("football", "goals_for"),
+        ("football", "goals_total"), ("football", "shots_on_target_for"),
+        ("tennis", "games_set1_total"), ("tennis", "games_won_for"),
+        ("tennis", "games_won_set1_for"), ("tennis", "games_won_set2_for"),
+    }),
+    "MODE_LOSES": frozenset({
+        ("football", "corners_1h_total"), ("football", "corners_total"),
+        ("football", "goals_1h_total"), ("football", "goals_2h_total"),
+        ("football", "goals_for"), ("football", "goals_total"),
+        ("tennis", "games_set1_total"), ("tennis", "games_total"),
+        ("tennis", "games_won_set1_for"),
     }),
 }
 TEAM_SHAPE_MARKER = "team_shape_rule"
@@ -4438,7 +4463,9 @@ def football_sample_window(date: str, build_at: datetime | None = None) -> bool:
 # --event-ids) an open football fixture whose entry lacks it. SHEET rows need
 # no marker: they price the sample the entry holds. OFF until set.
 EXTRA_TIME_SAMPLES_MARKER = "extra_time_regulation_v1"
-EXTRA_TIME_SAMPLES_FROM_UTC: datetime | None = None
+# ON 2026-12-08 15:20Z (operator go, stat-market audit; 12-08 mixed): E2E on
+# a copy - Man City saves_for 9 -> 10 values (17124624 shootout-only).
+EXTRA_TIME_SAMPLES_FROM_UTC: datetime | None = datetime(2026, 12, 8, 15, 20, tzinfo=UTC)
 
 
 def extra_time_samples(date: str, build_at: datetime | None = None) -> bool:

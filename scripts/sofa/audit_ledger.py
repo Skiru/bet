@@ -364,7 +364,9 @@ PRICE_GAP_K800_EPOCH_FROM_DATE = "2026-12-08"
 # The stat-market audit of 2026-12-08 (operator go ~14:45Z, "włącz je od
 # dzisiaj"): epochs.TEAM_SHAPE_GATES (THIN_SAMPLE_FOR_BUILDER lifted for five
 # football team markets from 15:00Z, docs/sofa/evidence/
-# stat_refusals_audit_2026-12-08.md) moved into the built day - legs printed
+# stat_refusals_audit_2026-12-08.md; LINE_BEYOND_SAMPLE / MODE_LOSES for 19
+# football / tennis keys and epochs.EXTRA_TIME_SAMPLES from 15:20Z,
+# shape_gates_team_2026-12-08.md) moved into the built day - legs printed
 # before stay locked, so 12-08 is mixed, its own group (K800's first day
 # with it); from 12-09 a new epoch.
 STAT_AUDIT_1208_MIXED_DATE = "2026-12-08"

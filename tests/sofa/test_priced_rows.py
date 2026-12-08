@@ -74,6 +74,7 @@ def test_no_gate_stage_or_grader_reads_the_record() -> None:
                # gate cut a stat leg and how the cut legs realised
                "scripts/sofa/measure_shape_gates_team.py",
                "scripts/sofa/measure_stat_refusals.py",
+               "scripts/sofa/measure_stat_forecast_scoreboard.py",
                # the statistics section's record (display only, epochs.
                # STAT_SECTION_FROM_UTC): COUPON_ASSEMBLY writes
                # stat_section.json from it beside the coupon, no gate reads it
