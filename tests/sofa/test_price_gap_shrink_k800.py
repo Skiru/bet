@@ -84,10 +84,12 @@ def test_every_evidence_loader_passes_the_day_k() -> None:
 
 def test_ledger_opens_an_epoch_on_12_08() -> None:
     group = audit_ledger.epoch_group
-    assert audit_ledger.EPOCH_GROUPS[-1] == "od 12-08"
+    # 12-08 became mixed when the stat-market audit's THIN lift moved into
+    # the built day (audit_ledger.STAT_AUDIT_1208_MIXED_DATE); 12-09 opens
+    assert audit_ledger.EPOCH_GROUPS[-2:] == ("12-08 mieszany", "od 12-09")
     assert audit_ledger.PRICE_GAP_K800_EPOCH_FROM_DATE == (
         epochs.PRICE_GAP_SHRINK_K_800_FROM_UTC.strftime("%Y-%m-%d")
         if epochs.PRICE_GAP_SHRINK_K_800_FROM_UTC else None)
     assert group({"date": "2026-12-07", "epoch": "stats_only"}) == "od 12-05"
-    assert group({"date": "2026-12-08", "epoch": "stats_only"}) == "od 12-08"
-    assert group({"date": "2026-12-20", "epoch": "stats_only"}) == "od 12-08"
+    assert group({"date": "2026-12-08", "epoch": "stats_only"}) == "12-08 mieszany"
+    assert group({"date": "2026-12-20", "epoch": "stats_only"}) == "od 12-09"

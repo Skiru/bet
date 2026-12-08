@@ -153,7 +153,7 @@ EPOCH_GROUPS = ("do 10-04", "10-05 rano", "stats_only", "od 10-09", "od 10-12",
                 "od 11-02", "od 11-03", "11-05 mieszany", "od 11-06",
                 "11-06 mieszany", "od 11-07", "od 11-08",
                 "11-09 mieszany", "od 11-10", "od 11-22", "od 12-02",
-                "12-04 mieszany", "od 12-05", "od 12-08")
+                "12-04 mieszany", "od 12-05", "12-08 mieszany", "od 12-09")
 REFIT_EPOCH_FROM_DATE = "2026-10-09"
 PLAYER_EPOCH_FROM_DATE = "2026-10-12"
 REFIT_1013_MIXED_DATE = "2026-10-13"
@@ -361,12 +361,22 @@ STATS_FIRST_EPOCH_FROM_DATE = "2026-12-05"
 # centred on the shrunk mean, key-limited curves in .next.2026-12-08.json,
 # docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md) - the same group.
 PRICE_GAP_K800_EPOCH_FROM_DATE = "2026-12-08"
+# The stat-market audit of 2026-12-08 (operator go ~14:45Z, "włącz je od
+# dzisiaj"): epochs.TEAM_SHAPE_GATES (THIN_SAMPLE_FOR_BUILDER lifted for five
+# football team markets from 15:00Z, docs/sofa/evidence/
+# stat_refusals_audit_2026-12-08.md) moved into the built day - legs printed
+# before stay locked, so 12-08 is mixed, its own group (K800's first day
+# with it); from 12-09 a new epoch.
+STAT_AUDIT_1208_MIXED_DATE = "2026-12-08"
+STAT_AUDIT_EPOCH_FROM_DATE = "2026-12-09"
 
 
 def epoch_group(row: dict[str, Any]) -> str:
     if row.get("epoch") == "stats_only":
-        if str(row.get("date", "")) >= PRICE_GAP_K800_EPOCH_FROM_DATE:
-            return "od 12-08"
+        if str(row.get("date", "")) >= STAT_AUDIT_EPOCH_FROM_DATE:
+            return "od 12-09"
+        if str(row.get("date", "")) == STAT_AUDIT_1208_MIXED_DATE:
+            return "12-08 mieszany"
         if str(row.get("date", "")) >= STATS_FIRST_EPOCH_FROM_DATE:
             return "od 12-05"
         if str(row.get("date", "")) == STATS_FIRST_1204_MIXED_DATE:

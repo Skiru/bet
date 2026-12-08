@@ -948,8 +948,23 @@ def player_sample_gates_off(date: str, build_at: datetime | None = None) -> bool
 # is lifted only down to TEAM_THIN_MIN_SAMPLE values
 # (docs/sofa/evidence/stat_refusals_audit_2026-12-08.md: n=9 -0.6 pp
 # [-2.4, +1.2], n=8 +2.2 [-1.0, +5.1], n=7 72 legs - too few).
-TEAM_SHAPE_GATES_FROM_UTC: dict[str, datetime] = {}
-TEAM_SHAPE_GATES_LIFTED: dict[str, frozenset[tuple[str, str]]] = {}
+# THIN on (operator go 2026-12-08 ~14:45Z, moved into the built day - 12-08
+# mixed): the scopes at >= -1 pp with the interval reaching 0 (stat_refusals
+# audit: corners_for -0.3 [-2.7, +1.9] 1,519 legs, corners_1h_for +2.0
+# [-0.5, +4.7] 921, corners_2h_for +1.6 [-3.5, +6.2] 250, shots_on_target_for
+# -0.9 [-5.0, +2.9] 470, shots_for -0.6 [-6.3, +4.9] 322; all THIN 3,919 legs /
+# 1,010 matches +0.0 [-1.5, +1.5]). Not lifted: saves_for -3.4 [-9.4, +2.4],
+# cards_points_for -2.7 [-8.9, +3.4] (below -1 pp), offsides_for (45 legs).
+TEAM_SHAPE_GATES_FROM_UTC: dict[str, datetime] = {
+    "THIN_SAMPLE_FOR_BUILDER": datetime(2026, 12, 8, 15, 0, tzinfo=UTC),
+}
+TEAM_SHAPE_GATES_LIFTED: dict[str, frozenset[tuple[str, str]]] = {
+    "THIN_SAMPLE_FOR_BUILDER": frozenset({
+        ("football", "corners_for"), ("football", "corners_1h_for"),
+        ("football", "corners_2h_for"), ("football", "shots_on_target_for"),
+        ("football", "shots_for"),
+    }),
+}
 TEAM_SHAPE_MARKER = "team_shape_rule"
 TEAM_THIN_MIN_SAMPLE = 8
 
