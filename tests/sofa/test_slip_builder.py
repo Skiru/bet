@@ -1450,7 +1450,26 @@ def test_stat_markets_keep_football_counts_other_than_goals() -> None:
     assert sb.is_stat_market({"market": "cards_points_for"})
     assert not sb.is_stat_market({"sport": "football", "market": "both_over_goals_2h"})
     assert not sb.is_stat_market({"sport": "football", "market": "goals_total"})
-    assert not sb.is_stat_market({"sport": "volleyball", "market": "points_total"})
+    assert not sb.is_stat_market({"sport": "football", "market": "double_chance"})
+    assert not sb.is_stat_market({"sport": "football", "market": "first_goal"})
+    assert sb.is_stat_market({"sport": "football", "market": "both_over_goal_kicks"})
+
+
+def test_stat_markets_every_sport_counts_not_results() -> None:
+    """Operator 2026-12-08 "wszystkie sporty, rynki statystyczne": the
+    count markets of every sport, never a winner, handicap or goals total."""
+    assert sb.is_stat_market({"sport": "tennis", "market": "games_total"})
+    assert sb.is_stat_market({"sport": "tennis", "market": "games_won_set1_for"})
+    assert sb.is_stat_market({"sport": "tennis", "market": "sets_total"})
+    assert not sb.is_stat_market({"sport": "tennis", "market": "match_won_for"})
+    assert not sb.is_stat_market({"sport": "tennis", "market": "set_score"})
+    assert sb.is_stat_market({"sport": "volleyball", "market": "points_total"})
+    assert not sb.is_stat_market({"sport": "volleyball", "market": "set_handicap"})
+    assert sb.is_stat_market({"sport": "hockey", "market": "player_pp_points"})
+    assert not sb.is_stat_market({"sport": "hockey", "market": "total"})
+    assert not sb.is_stat_market({"sport": "hockey", "market": "handicap"})
+    assert not sb.is_stat_market({"sport": "basketball", "market": "winner"})
+    assert not sb.is_stat_market({"sport": "cs2", "market": "maps_handicap"})
 
 
 def test_no_shaky_refuses_a_leg_read_chwiejna() -> None:

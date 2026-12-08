@@ -528,8 +528,10 @@ def main(argv: list[str] | None = None) -> int:
                     help="leave out every match of the day's earlier slips "
                     "(runs/sofa/<d>/slips/*.json)")
     ap.add_argument("--stat-markets", action="store_true",
-                    help="football count markets other than goals only (operator's "
-                    "choice, not an edge)")
+                    help="count markets only, every sport (football without goals "
+                    "and result markets; tennis games / sets / tie-breaks; volleyball "
+                    "sets / points; hockey player props) - operator's choice, "
+                    "not an edge")
     ap.add_argument("--sport", action="append", default=[],
                     help="only legs of this sport (repeatable) - the operator's "
                          "choice, not an edge")
@@ -608,7 +610,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.stat_markets:
         singles = [g for g in singles if sb.is_stat_market(g)]
         builders = []
-        print("--stat-markets: tylko rynki statystyczne piłki (bez goli) - wybór "
+        print("--stat-markets: tylko rynki statystyczne (piłka bez goli i rynków "
+              "wyniku; tenis gemy / sety / tie-breaki; siatkówka sety / punkty; "
+              "hokej zawodnicy) - wybór "
               "operatora, nie przewaga: przy tej samej cenie żaden rynek nie "
               "odróżnia dobrej nogi od złej (31.10)")
     if args.sport:

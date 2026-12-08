@@ -422,13 +422,37 @@ class Result:
     safe: bool = False  # the safest slip (SAFE_TARGET, whole-pool search)
 
 
+# Football markets settled on the score or the result, not on a count
+# (`is_stat_market`): the goal markets are caught by "goals" in the key.
+FOOTBALL_RESULT_MARKETS = frozenset({
+    "btts_any_half", "btts_or_over", "dc_and_over", "dc_and_under",
+    "double_chance", "draw_no_bet", "first_goal", "result_handicap",
+    "result_or_btts", "result_or_clean_sheet", "result_or_over",
+    "result_or_under", "team_scores_both_halves",
+})
+# The count markets of the other sports (operator 2026-12-08: "wszystkie
+# sporty, rynki statystyczne"): tennis games / sets / tie-breaks, volleyball
+# sets / points, hockey player points. Goals, winners, handicaps and
+# basketball's and CS2's result markets are not statistics markets.
+SPORT_STAT_MARKETS: dict[str, tuple[str, ...]] = {
+    "tennis": ("games_", "sets_total", "tiebreaks_total"),
+    "volleyball": ("sets_total", "points_total"),
+    "hockey": ("player_",),
+}
+
+
 def is_stat_market(leg: Mapping[str, Any]) -> bool:
-    """A football count market other than goals (corners, cards, shots,
-    fouls, offsides, saves, player props) - `--stat-markets`, the operator's
-    taste (2026-11-02), never a measured edge: at one price no market family
-    tells a good leg from a bad one (kupon_od_nowa_2026-10-31)."""
-    return (str(leg.get("sport") or "football") == "football"
-            and "goals" not in str(leg.get("market") or ""))
+    """A count market other than goals and the result - `--stat-markets`,
+    the operator's taste (2026-11-02; every sport from 2026-12-08), never a
+    measured edge: at one price no market family tells a good leg from a bad
+    one (kupon_od_nowa_2026-10-31). Football: corners, cards, shots, fouls,
+    offsides, saves, penalties, player props; other sports:
+    `SPORT_STAT_MARKETS` (a key starting with one of its prefixes)."""
+    sport = str(leg.get("sport") or "football")
+    market = str(leg.get("market") or "")
+    if sport == "football":
+        return "goals" not in market and market not in FOOTBALL_RESULT_MARKETS
+    return market.startswith(SPORT_STAT_MARKETS.get(sport, ())) if market else False
 
 
 def family_key(leg: Mapping[str, Any]) -> str:
