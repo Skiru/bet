@@ -1187,6 +1187,23 @@ def shape_gate_refusal(
     return None
 
 
+def shape_gates_failing(
+    line: float, direction: str, values: list[float],
+    mode_sample: list[float] | None = None,
+    min_values: int = MIN_BUILDER_SAMPLE,
+) -> list[str]:
+    """Every sample-shape gate that refuses a leg, in shape_gate_refusal's
+    order (its first element is shape_gate_refusal's answer)."""
+    failing: list[str] = []
+    if line_is_beyond_sample(line, direction, values):
+        failing.append("LINE_BEYOND_SAMPLE")
+    if mode_loses(line, direction, values if mode_sample is None else mode_sample):
+        failing.append("MODE_LOSES")
+    if len(values) < min_values:
+        failing.append("THIN_SAMPLE_FOR_BUILDER")
+    return failing
+
+
 def derived_sample_refusal(side_counts: Sequence[int]) -> str | None:
     """epochs.DERIVED_SAMPLE_GATES: a football derived joint's sample gate
     reads its two sides' marginal samples - each needs MIN_BUILDER_SAMPLE

@@ -86,6 +86,7 @@ from bet.sofa.confidence import (  # noqa: E402
     player_shape_gate_scope,
     reads_catch_all_bucket,
     shape_gate_refusal,
+    shape_gates_failing,
     too_close_to_kickoff,
 )
 from bet.sofa.config import SofaConfig  # noqa: E402
@@ -100,6 +101,8 @@ from bet.sofa.epochs import (  # noqa: E402
     PLAYER_MIN_SAMPLE,
     PLAYER_SAMPLE_MARKER,
     STATS_ONLY,
+    TEAM_SHAPE_MARKER,
+    TEAM_THIN_MIN_SAMPLE,
     TENNIS_TOTALS_FLOOR_MARKER,
     derived_curves,
     derived_sample_gates,
@@ -113,6 +116,7 @@ from bet.sofa.epochs import (  # noqa: E402
     pool_neighbour_cap,
     settleability_gate,
     sheet_epoch,
+    team_shape_gates_lifted,
 )
 from bet.sofa.epochs import stats_only as stats_only_epoch  # noqa: E402
 from bet.sofa.football_1x2_dnb import (  # noqa: E402
@@ -917,6 +921,9 @@ def main() -> int:
         # gates would have refused carries the lifted gate as its marker and
         # stays out of a builder
         lifted: str | None = None
+        # epochs.TEAM_SHAPE_GATES: the measured line / mode gates lifted for
+        # this (sport, market); the leg carries them and stays out of a builder
+        team_lifted: list[str] = []
         derived_counts: list[int] | None = None
         if derived_sides is not None:
             # epochs.DERIVED_SAMPLE_GATES: each side's own sample must hold
@@ -945,8 +952,18 @@ def main() -> int:
                     continue
                 lifted = gate
             elif gate is not None:
-                rec.refuse(gate)
-                continue
+                skip = team_shape_gates_lifted(
+                    args.date, row.get("sport"), row["market"], now)
+                failing = shape_gates_failing(
+                    row["line"], row["direction"], values, mode_values(row, values))
+                remaining = [
+                    g for g in failing
+                    if g not in skip or (g == "THIN_SAMPLE_FOR_BUILDER"
+                                         and len(values) < TEAM_THIN_MIN_SAMPLE)]
+                if remaining:
+                    rec.refuse(remaining[0])
+                    continue
+                team_lifted = [g for g in failing if g in skip]
         national_age: list[str] = []
         if oldest_days is not None and oldest_days > MAX_BUILDER_SAMPLE_AGE_DAYS:
             # epochs.NATIONAL_SAMPLE_AGE_FROM_UTC: two national teams play
@@ -1057,6 +1074,7 @@ def main() -> int:
                 # `overround` is None by construction (epochs.ONE_SIDED_SINGLES).
                 **({"one_sided_market": True} if key in one_sided else {}),
                 **({PLAYER_SAMPLE_MARKER: lifted} if lifted else {}),
+                **({TEAM_SHAPE_MARKER: team_lifted} if team_lifted else {}),
                 # epochs.TENNIS_TOTALS_FLOOR: printed on its own lower floor
                 **({TENNIS_TOTALS_FLOOR_MARKER: row_floor}
                    if below_profile_floor else {}),
@@ -1252,6 +1270,9 @@ def main() -> int:
         # epochs.PLAYER_SAMPLE_GATES: admitted as a single on the singles'
         # measurement; a builder still needs the sample the gates ask for
         if leg.get(PLAYER_SAMPLE_MARKER):
+            continue
+        # epochs.TEAM_SHAPE_GATES: measured as singles only
+        if leg.get(TEAM_SHAPE_MARKER):
             continue
         # epochs.TENNIS_TOTALS_FLOOR: measured as singles only
         if leg.get(TENNIS_TOTALS_FLOOR_MARKER) is not None:

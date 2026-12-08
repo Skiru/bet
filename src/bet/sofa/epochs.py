@@ -932,6 +932,42 @@ def player_sample_gates_off(date: str, build_at: datetime | None = None) -> bool
             and at >= PLAYER_SAMPLE_GATES_FROM_UTC)
 
 
+# Stat-market audit 2026-12-08 (operator: "nothing that could win is cut by
+# name"): CONFIDENCE's line / mode shape gates (confidence.line_is_beyond_sample,
+# confidence.mode_loses) were written by hand after one leg (AC Milan goals
+# UNDER 5.5 @1.08) and never measured on team markets; 12-08 alone they cut
+# 356 team legs at confidence >= 0.70 and x >= 0.90 (e.g. Manchester City
+# saves UNDER 6.5 @1.10, confidence 0.855, sample max 4). Measured per sport x
+# market in docs/sofa/evidence/shape_gates_team_2026-12-08.md. From the switch
+# a row whose (sport, market) is in TEAM_SHAPE_GATES_LIFTED[gate] skips that
+# gate (only that one: every other gate, the curve, the line evidence, the
+# floor and x still apply); the leg carries the lifted gates under
+# TEAM_SHAPE_MARKER and never joins a builder (the measurement was of singles).
+# Each gate has its own clock (a gate goes on when its own measurement passes).
+# THIN_SAMPLE_FOR_BUILDER (a single's team sample < confidence.MIN_BUILDER_SAMPLE)
+# is lifted only down to TEAM_THIN_MIN_SAMPLE values
+# (docs/sofa/evidence/stat_refusals_audit_2026-12-08.md: n=9 -0.6 pp
+# [-2.4, +1.2], n=8 +2.2 [-1.0, +5.1], n=7 72 legs - too few).
+TEAM_SHAPE_GATES_FROM_UTC: dict[str, datetime] = {}
+TEAM_SHAPE_GATES_LIFTED: dict[str, frozenset[tuple[str, str]]] = {}
+TEAM_SHAPE_MARKER = "team_shape_rule"
+TEAM_THIN_MIN_SAMPLE = 8
+
+
+def team_shape_gates_lifted(
+    date: str, sport: object, market: str, build_at: datetime | None = None,
+) -> frozenset[str]:
+    """The shape gates TEAM_SHAPE_GATES_FROM_UTC lifts for this (sport,
+    market) on the day built and the build clock; empty when none."""
+    at = build_at if build_at is not None else timeutil.now()
+    key = (str(sport), market)
+    return frozenset(
+        g for g, scope in TEAM_SHAPE_GATES_LIFTED.items()
+        if key in scope and g in TEAM_SHAPE_GATES_FROM_UTC
+        and date >= TEAM_SHAPE_GATES_FROM_UTC[g].strftime("%Y-%m-%d")
+        and at >= TEAM_SHAPE_GATES_FROM_UTC[g])
+
+
 # Night plan 2026-10-12 C1: OFFER reads the MAPPABLE Superbet families of
 # bet.sofa.market_coverage - a statistic sofa already samples, a name nobody
 # mapped (903 occurrences on 2026-10-12): "<club> strzeli gola" and its halves
@@ -4369,6 +4405,31 @@ def football_sample_window(date: str, build_at: datetime | None = None) -> bool:
     """FOOTBALL_SAMPLE_WINDOW_FROM_UTC on the day being built and the build
     clock."""
     return _audit_1023_on(FOOTBALL_SAMPLE_WINDOW_FROM_UTC, date, build_at)
+
+
+# Extra-time matches in the football count samples (2026-12-08; evidence
+# docs/sofa/evidence/stat_refusals_audit_2026-12-08.md: of 1,763 thin team
+# legs 159 lost their 10th value only to a match that went from 90 minutes
+# straight to penalties, 331 to ET / penalty matches). SAMPLES refused every
+# status 110 / 120 match's non-goal counts (EVENT_NOT_FINISHED). Under the
+# switch SAMPLES reads them as SETTLE does since 2026-12-04
+# (metrics.extract_metric extra_time_regulation): a shootout-only match on its
+# whole-match statistics, a match that played extra time on its 90 minutes
+# (1ST + 2ND, cards from the regulation-time incidents); whatever
+# regulation_statistic refuses stays refused. Goals unchanged. SAMPLES ONLY -
+# ratings and the cache replays keep refusing these matches. A fixture
+# sampled under it carries `extra_time_samples` = EXTRA_TIME_SAMPLES_MARKER;
+# rebuild_plan re-samples (SAMPLES --event-ids) and re-prices (SHEET
+# --event-ids) an open football fixture whose entry lacks it. SHEET rows need
+# no marker: they price the sample the entry holds. OFF until set.
+EXTRA_TIME_SAMPLES_MARKER = "extra_time_regulation_v1"
+EXTRA_TIME_SAMPLES_FROM_UTC: datetime | None = None
+
+
+def extra_time_samples(date: str, build_at: datetime | None = None) -> bool:
+    """EXTRA_TIME_SAMPLES_FROM_UTC on the day being built and the build
+    clock."""
+    return _audit_1023_on(EXTRA_TIME_SAMPLES_FROM_UTC, date, build_at)
 
 
 # Statistics-first run 2026-12-04 (nba_players): the player model

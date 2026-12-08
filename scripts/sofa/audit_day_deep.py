@@ -59,6 +59,7 @@ from bet.sofa.epochs import (  # noqa: E402
     DERIVED_SAMPLE_MARKER,
     PLAYER_MIN_SAMPLE,
     PLAYER_SAMPLE_MARKER,
+    TEAM_SHAPE_MARKER,
 )
 from bet.sofa.players import is_player_metric, player_observations  # noqa: E402
 from bet.sofa.settle import line_value  # noqa: E402
@@ -108,6 +109,10 @@ def shape_gates_failed(
         failed.append("MODE_LOSES")
     if len(vals) < MIN_BUILDER_SAMPLE:
         failed.append("THIN_SAMPLE_FOR_BUILDER")
+    # epochs.TEAM_SHAPE_GATES: the gates the leg carries were lifted for it
+    team_lifted = leg.get(TEAM_SHAPE_MARKER)
+    if isinstance(team_lifted, list):
+        failed = [g for g in failed if g not in team_lifted]
     return failed
 
 
