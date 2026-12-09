@@ -61,6 +61,7 @@ from bet.sofa import stakes_listings as stakes_ls
 from bet.sofa.config import SofaConfig
 from bet.sofa.football_score_markets import MARKETS as SCORE_MARKETS
 from bet.sofa.locked_print import starts_after
+from bet.sofa.market_mapper import derived_base, derived_side_metric, is_derived
 from bet.sofa.tennis_sets import SET_SCORE_NOT
 from bet.sofa.tennis_winner import MATCH_WON_FOR
 
@@ -212,6 +213,10 @@ class DayState:
     # listed player market lack its marker (SHEET --event-ids; the samples
     # are not touched)
     player_shrink_reprice: tuple[int, ...] = ()
+    # epochs.DERIVED_MARGINAL_CENTRES_V2: open football fixtures whose shots /
+    # fouls / offsides joint rows lack its marker (SHEET --event-ids; the
+    # samples are not touched)
+    joint_centres_reprice: tuple[int, ...] = ()
     # epochs.STAKES_GROUPS_FROM_UTC: football fixtures of a national group
     # competition (stakes_groups.NATIONAL) not started yet - their teams'
     # listings are refreshed before the coupon (bet.sofa.stakes_listings)
@@ -715,6 +720,55 @@ def player_centre_shrink_stale(
         and starts_after(fx, None, status.get(eid), now)))
 
 
+def joint_centres_v2_market(market: Any) -> bool:
+    """A football joint (both_over_ / most_ / handicap_) of a side metric in
+    epochs.DERIVED_MARGINAL_CENTRES_V2_METRICS."""
+    if not isinstance(market, str) or not is_derived(market):
+        return False
+    base = derived_base(market)
+    return (base is not None and derived_side_metric(base)
+            in epochs.DERIVED_MARGINAL_CENTRES_V2_METRICS)
+
+
+def joint_centres_v2_stale(
+    runs_dir: str, date: str, now: datetime, sheet: list[dict[str, Any]],
+) -> tuple[int, ...]:
+    """epochs.DERIVED_MARGINAL_CENTRES_V2 switched on (by the day and the
+    clock) after the day was priced: the football fixtures not yet started
+    with a shots / fouls / offsides joint row not carrying
+    DERIVED_MARGINAL_CENTRES_V2_MARKER - re-priced by SHEET --event-ids (the
+    joint reads the marginal rows SHEET prices from the samples as they are,
+    no SAMPLES). Nothing while the switch or DERIVED_MARGINAL_CENTRES is off
+    or the epoch is not stats-only (SHEET builds the rule only there), for a
+    sheet without such a row, or for a started fixture."""
+    if not (epochs.stats_only(date, now)
+            and epochs.derived_marginal_centres_enabled(date, now)
+            and epochs.derived_marginal_centres_v2(date, now)):
+        return ()
+    field_name, rule, sport = epochs.DERIVED_MARGINAL_CENTRES_V2_MARKER
+    lacking = {
+        r.get("sofascore_event_id") for r in sheet
+        if r.get("sport") == sport
+        and joint_centres_v2_market(r.get("market"))
+        and r.get(field_name) != rule}
+    lacking.discard(None)
+    if not lacking:
+        return ()
+    run = Path(runs_dir) / date
+    fixtures_path = run / "02_fixtures.json"
+    if not fixtures_path.exists():
+        return ()
+    fixtures = {f.get("sofascore_event_id"): f
+                for f in _load_json(fixtures_path) or []}
+    status = fs.load(run)
+    return tuple(sorted(
+        eid for eid in lacking
+        if isinstance(eid, int)
+        and (fx := fixtures.get(eid)) is not None
+        and fx.get("sport") == sport
+        and starts_after(fx, None, status.get(eid), now)))
+
+
 def after_fixture_check(runs_dir: str, date: str, now: datetime,
                         db_path: str | Path | None,
                         run_id: str = "rebuild") -> list[Step]:
@@ -852,6 +906,8 @@ def observe(runs_dir: str, date: str, now: datetime,
         runs_dir, date, now, sheet_rows)
     player_shrink_reprice = player_centre_shrink_stale(
         runs_dir, date, now, sheet_rows)
+    joint_centres_reprice = joint_centres_v2_stale(
+        runs_dir, date, now, sheet_rows)
     c06 = run / "06_coupon.json"
     inputs = [p for p in (sheet_path, run / "vetoes.json", run / "reads.json")
               if p.exists()]
@@ -913,6 +969,7 @@ def observe(runs_dir: str, date: str, now: datetime,
         window_reprice=window_reprice,
         games_decider_reprice=games_decider_reprice,
         player_shrink_reprice=player_shrink_reprice,
+        joint_centres_reprice=joint_centres_reprice,
         stakes_national_open=(len(stakes_ls.open_national(fixtures, now))
                               if epochs.stakes_groups(date, now) else 0),
         **_late_work(runs_dir, date, now),
@@ -1164,10 +1221,16 @@ def build_plan(state: DayState, run_id: str = "rebuild",
     player_shrink_reprice = (
         state.player_shrink_reprice
         if stats_only and epochs.player_centre_shrink(d, now) else ())
+    # 1g. epochs.DERIVED_MARGINAL_CENTRES_V2 likewise: the open football
+    # fixtures' shots / fouls / offsides joints re-priced (no SAMPLES)
+    joint_centres_reprice = (
+        state.joint_centres_reprice
+        if stats_only and epochs.derived_marginal_centres_v2(d, now) else ())
     reprice_ids = tuple(sorted(set(identity_ids) | set(extra_time_ids)
                                | set(window_reprice)
                                | set(games_decider_reprice)
-                               | set(player_shrink_reprice)))
+                               | set(player_shrink_reprice)
+                               | set(joint_centres_reprice)))
 
     # 2. SHEET only when CONFIDENCE would refuse it, or when the rating's
     # link rule of this build is not the one the sheet was rated under
@@ -1280,6 +1343,11 @@ def build_plan(state: DayState, run_id: str = "rebuild",
             why.append(f"{len(player_shrink_reprice)} open football fixtures "
                        "with player rows priced without the centre shrink "
                        "(epochs.player_centre_shrink)")
+        if joint_centres_reprice:
+            why.append(f"{len(joint_centres_reprice)} open football fixtures "
+                       "with shots / fouls / offsides joints priced without "
+                       "the marginal centres "
+                       "(epochs.derived_marginal_centres_v2)")
         plan.steps.append(Step(
             "SHEET", (PY, "scripts/sofa/run_sheet.py", "--date", d,
                       "--event-ids", ",".join(str(i) for i in reprice_ids)),
@@ -1375,6 +1443,7 @@ def state_summary(state: DayState) -> dict[str, Any]:
         "window_reprice": len(state.window_reprice),
         "games_decider_reprice": len(state.games_decider_reprice),
         "player_shrink_reprice": len(state.player_shrink_reprice),
+        "joint_centres_reprice": len(state.joint_centres_reprice),
         "sports": {
             k: {"events": s.events, "open": s.open_events,
                 "oldest_open_price": _z(s.oldest_open_price),

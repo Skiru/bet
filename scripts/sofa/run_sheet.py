@@ -198,6 +198,7 @@ from bet.sofa.rating_weight import RatingWeightTable
 from bet.sofa.rating_weight import blend as rating_blend
 from bet.sofa.rating_weight import load_table as load_rating_weight_table
 from bet.sofa.rating_weight import weight_for as rating_weight_for
+from bet.sofa.rebuild_plan import joint_centres_v2_market
 from bet.sofa.referees import (
     RefereeEffectTable,
     RefereeRead,
@@ -1450,10 +1451,13 @@ def sheet_derived_margins(
     men_friendly_baseline: FriendlyBaseline | None = None,
     centre_terms: CentreTerms | None = None,
     sample_corrector: SampleCorrector | None = None,
+    metrics: frozenset[str] = DERIVED_MARGINAL_CENTRES_METRICS,
 ) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
     """epochs.DERIVED_SHEET_MARGINS (audit 2026-10-13 B3). Fills, IN PLACE,
     `marginal_centres` for every side of a football joint's metric
-    (DERIVED_MARGINAL_CENTRES_METRICS) that has no marginal row - Superbet
+    (`metrics`: DERIVED_MARGINAL_CENTRES_METRICS, with epochs.
+    DERIVED_MARGINAL_CENTRES_V2 also shots_for / fouls_for / offsides_for)
+    that has no marginal row - Superbet
     quoted no ladder for that side - with the centre the marginal row would
     have had (sample_centre: prior, K_CENTRE shrink, W_FOOTBALL_RATING x the
     rating), instead of letting the joint fall back to both raw samples. A
@@ -1487,7 +1491,7 @@ def sheet_derived_margins(
                 "and their leagues' strengths are unmeasured - the joint's "
                 "margins describe other leagues (epochs.DERIVED_SHEET_MARGINS)"
             )
-        if side_metric not in DERIVED_MARGINAL_CENTRES_METRICS:
+        if side_metric not in metrics:
             continue
         sample = samples.metrics.get(side_metric)
         if sample is None:
@@ -2654,6 +2658,20 @@ def stamp_player_shrink(rows: list[SheetRow],
             for r in rows]
 
 
+def stamp_joint_centres_v2(rows: list[SheetRow], on: bool) -> list[SheetRow]:
+    """epochs.DERIVED_MARGINAL_CENTRES_V2_MARKER's rule name on every
+    football joint row (both_over_ / most_ / handicap_) of a side metric in
+    epochs.DERIVED_MARGINAL_CENTRES_V2_METRICS while the switch is on
+    (rebuild_plan.joint_centres_v2_stale reads the same rows); rows
+    unchanged when off."""
+    if not on:
+        return rows
+    field_name, rule, sport = epochs.DERIVED_MARGINAL_CENTRES_V2_MARKER
+    return [r.model_copy(update={field_name: rule})
+            if r.sport == sport and joint_centres_v2_market(r.market) else r
+            for r in rows]
+
+
 def sheet_row_json(row: SheetRow) -> dict[str, Any]:
     out = row.model_dump(mode="json")
     if out.get("epoch") is None:
@@ -2693,6 +2711,7 @@ def sheet_row_json(row: SheetRow) -> dict[str, Any]:
                                       "p_central_no_schedule_term",
                                       "tennis_games_decider_rule",
                                       "player_shrink_rule",
+                                      "joint_centres_rule",
                                       "config_sha"):
         if out.get(key) is None:
             out.pop(key, None)
@@ -2902,6 +2921,7 @@ def process_fixture(
     sample_window: swin.SampleWindow | None = None,
     games_decider: tgd.FixtureDecider | None = None,
     player_shrink: Mapping[str, tuple[float, float]] | None = None,
+    marginal_centre_metrics: frozenset[str] = DERIVED_MARGINAL_CENTRES_METRICS,
 ) -> tuple[list[SheetRow], list[tuple[Any, GapReason, str]]]:
     """`stats_only` (bet.sofa.epochs, from 2026-10-05): the price no longer
     enters p_central - no ladder centre, no rating blended with the price, no
@@ -2944,7 +2964,12 @@ def process_fixture(
     `player_shrink` (epochs.PLAYER_CENTRE_SHRINK; None = off, the rows as
     they were): market -> (K, pool) - a listed footballer market's centre is
     his sample mean shrunk toward the pool (bet.sofa.player_centre_shrink),
-    before the share / stretch terms."""
+    before the share / stretch terms.
+
+    `marginal_centre_metrics` (epochs.derived_marginal_centres_metrics): the
+    side metrics whose joints read the marginal centres; default the
+    DERIVED_MARGINAL_CENTRES set (epochs.DERIVED_MARGINAL_CENTRES_V2 adds
+    shots_for, fouls_for, offsides_for)."""
     rows: list[SheetRow] = []
     skipped: list[tuple[Any, GapReason, str]] = []
     # the football centre terms after sample_centre (bet.sofa.centre_chain)
@@ -4082,7 +4107,7 @@ def process_fixture(
     if fixture.sport == "football" and marginal_centres_on:
         marginal_centres = {}
         for marginal in rows:
-            if (marginal.market in DERIVED_MARGINAL_CENTRES_METRICS
+            if (marginal.market in marginal_centre_metrics
                     and marginal.subject and marginal.centre is not None):
                 msd = determine_side(marginal.subject, fixture)
                 if msd in ("side_a", "side_b"):
@@ -4104,6 +4129,7 @@ def process_fixture(
             # epochs.JOINT_FILLED_SIDE_CHAIN (review 2026-10-27 R1; off: None)
             centre_terms=centre_terms if joint_side_chain_on else None,
             sample_corrector=sample_corrector if joint_side_chain_on else None,
+            metrics=marginal_centre_metrics,
         )
     derived_rating_p: Callable[[str, str | None, float, str], float | None] | None = (
         rating.probability if rating is not None and not stats_only
@@ -4364,6 +4390,11 @@ def _main() -> int:
     # epochs.TENNIS_ACES_OPPONENT: aces centres x the returner's factor
     aces_opponent_on = stats_only and epochs.tennis_aces_opponent(args.date)
     marginal_centres_on = stats_only and derived_marginal_centres_enabled(args.date)
+    # epochs.DERIVED_MARGINAL_CENTRES_V2: the shots / fouls / offsides joints
+    # read the marginal centres too (off: the 10-07 set, byte for byte)
+    marginal_centre_metrics = epochs.derived_marginal_centres_metrics(args.date)
+    joint_centres_v2_on = (marginal_centres_on
+                           and epochs.derived_marginal_centres_v2(args.date))
     # epochs.DERIVED_SHEET_MARGINS (audit 2026-10-13 B3): a joint's side with
     # no quoted ladder priced by the SHEET formula (off: byte-identical)
     sheet_margins_on = marginal_centres_on and epochs.derived_sheet_margins(args.date)
@@ -4680,6 +4711,7 @@ def _main() -> int:
                     sample_window=sample_window,
                     games_decider=fixture_decider,
                     player_shrink=player_shrink,
+                    marginal_centre_metrics=marginal_centre_metrics,
                 )
 
             rows, skipped = _priced(football_book, sample_corrector)
@@ -4779,6 +4811,10 @@ def _main() -> int:
         # epochs.PLAYER_CENTRE_SHRINK: every football row of a listed
         # market (rebuild_plan.player_centre_shrink_stale); absent while off
         all_rows = stamp_player_shrink(all_rows, player_shrink)
+        # epochs.DERIVED_MARGINAL_CENTRES_V2: every football shots / fouls /
+        # offsides joint row (rebuild_plan.joint_centres_v2_stale); absent
+        # while off
+        all_rows = stamp_joint_centres_v2(all_rows, joint_centres_v2_on)
         if football_book_table is not None:
             # which p each football row read (merge_form_table_rows)
             all_rows = [

@@ -72,9 +72,13 @@ for _p in (str(_REPO), str(_REPO / "src")):
 from bet.sofa.comparability import MatchKind  # noqa: E402
 from bet.sofa.confidence import CLASS_WOMEN  # noqa: E402
 from bet.sofa.config import config_path  # noqa: E402
-from bet.sofa.epochs import DERIVED_MARGINAL_CENTRES_METRICS  # noqa: E402
+from bet.sofa.epochs import (  # noqa: E402
+    DERIVED_MARGINAL_CENTRES_METRICS,
+    DERIVED_MARGINAL_CENTRES_V2_METRICS,
+)
 from bet.sofa.line_curves import SECTION as LINE_SECTION  # noqa: E402
 from bet.sofa.line_curves import line_label  # noqa: E402
+from bet.sofa.market_mapper import derived_base  # noqa: E402
 from bet.sofa.samples import FRIENDLY_COMPETITION_IDS  # noqa: E402
 from scripts.sofa import new_market_gate as gm  # noqa: E402
 from scripts.sofa.calibrate_from_cache import (  # noqa: E402
@@ -98,10 +102,14 @@ CORRELATIONS_FILE = "sofa_side_correlations.json"
 # Every football base whose joints SHEET prices from the raw samples and
 # Superbet offers (04_offer.json 10-10..10-20; throw-ins / goal kicks /
 # tackles both-over and the shots handicaps from epochs.
-# FOOTBALL_STAT_VARIANTS). Never a base of DERIVED_MARGINAL_CENTRES_METRICS:
-# those joints read the marginal rows' centres and have their curves.
+# FOOTBALL_STAT_VARIANTS). Never a base of DERIVED_MARGINAL_CENTRES_METRICS
+# or (from 2026-12-10) DERIVED_MARGINAL_CENTRES_V2_METRICS: those joints read
+# the marginal rows' centres - their rows come from calibrate_from_cache
+# --derived and are fitted here with --replayed-rows.
+MARGINAL_CENTRE_METRICS = (DERIVED_MARGINAL_CENTRES_METRICS
+                           | DERIVED_MARGINAL_CENTRES_V2_METRICS)
 DEFAULT_BASES: tuple[str, ...] = (
-    "fouls", "shots", "offsides", "saves", "throw_ins", "goal_kicks",
+    "saves", "throw_ins", "goal_kicks",
     "tackles", "goals_1h", "goals_2h", "corners_1h", "corners_2h",
     "shots_1h", "shots_2h", "saves_1h")
 
@@ -255,6 +263,58 @@ def women_from_stored(
             elif ts < h1:
                 out.holdout[key].append((obs[0], obs[1], eid, label))
     return out
+
+
+def rows_from_replay(
+    path: Path, ts_by_event: Mapping[int, int], women: frozenset[int],
+    h0: int, h1: int, cut: int,
+) -> BaseResult:
+    """Every class's joint keys from calibrate_from_cache --derived replay
+    rows (CSV: event id, competition id, market, line, direction, p_central,
+    outcome) - the joints built from the sides' marginal centres
+    (epochs.DERIVED_MARGINAL_CENTRES_V2): split by the match's kickoff
+    (`ts_by_event`, a match before `cut` only), friendly competitions out,
+    then `accumulate`'s rule (every row into the unclassed key, a women's
+    match also into its class's key; a holdout only of the matches that read
+    the key)."""
+    out = BaseResult("replayed", 0.0)
+    by_event: dict[int, list[JointRow]] = collections.defaultdict(list)
+    with path.open() as fh:
+        for rec in csv.reader(fh):
+            event, comp, market, line, direction, p, outcome = rec
+            if outcome not in ("WIN", "LOSS"):
+                continue
+            if comp and int(comp) in FRIENDLY_COMPETITION_IDS:
+                continue
+            eid = int(event)
+            ts = ts_by_event.get(eid)
+            if ts is None or ts >= cut:
+                continue
+            by_event[eid].append((f"{market}|{direction}", float(p),
+                                  1 if outcome == "WIN" else 0, float(line)))
+    for eid, rows in by_event.items():
+        accumulate_at(out, eid, ts_by_event[eid], rows, h0, h1, women)
+    return out
+
+
+def accumulate_at(out: BaseResult, event_id: int, timestamp: int,
+                  rows: Iterable[JointRow], h0: int, h1: int,
+                  women: frozenset[int]) -> None:
+    """`accumulate` for a match known by its id and kickoff only."""
+    out.matches += 1
+    is_women = event_id in women
+    for key, p, y, line in rows:
+        label = line_label(line)
+        obs = (p, y, label)
+        targets = [(key, not is_women)]
+        if is_women:
+            targets.append((f"{CLASS_WOMEN}:{key}", True))
+        for k, hold in targets:
+            out.final[k].append(obs)
+            if timestamp < h0:
+                out.train[k].append(obs)
+            elif timestamp < h1 and hold:
+                out.holdout[k].append((p, y, event_id, label))
 
 
 def measure_rho(played: Iterable[Played], base: str, before: int
@@ -496,10 +556,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--awarded-excluded", action="store_true",
                     help="football results awarded at the table (isAwarded) out "
                     "of the replay (calibrate_from_cache --awarded-excluded)")
+    ap.add_argument("--replayed-rows", help="CSV of calibrate_from_cache "
+                    "--derived replay rows of joints built from the marginal "
+                    "centres (event, competition, market, line, direction, "
+                    "p_central, outcome): fit every class's keys from them "
+                    "(rows_from_replay; epochs.DERIVED_MARGINAL_CENTRES_V2) "
+                    "instead of replaying the raw samples")
     args = ap.parse_args(argv)
     bases = [b for b in args.bases.split(",") if b]
-    joint_metrics = {b for b in bases if f"{b}_for" in DERIVED_MARGINAL_CENTRES_METRICS}
-    if joint_metrics:
+    joint_metrics = {b for b in bases if f"{b}_for" in MARGINAL_CENTRE_METRICS}
+    if joint_metrics and not args.replayed_rows:
         ap.error(f"{sorted(joint_metrics)} read the marginal centres "
                  "(calibrate_from_cache --derived), not the raw samples")
     out = Path(args.out_dir)
@@ -544,7 +610,14 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({b: [measured[b][0], rhos[b]] for b in bases}), flush=True)
 
     keys: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
-    if args.stored_rows:
+    if args.replayed_rows:
+        ts_by_event = {m.event_id: m.timestamp for m in _PLAYED}
+        results = [rows_from_replay(Path(args.replayed_rows), ts_by_event,
+                                    _WOMEN, h0, h1, cut)]
+        replay_text = (f"calibrate_from_cache --derived rows "
+                       f"({args.replayed_rows}): joints from the sides' "
+                       "marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)")
+    elif args.stored_rows:
         ts_by_event = {m.event_id: m.timestamp for m in _PLAYED}
         res = women_from_stored(Path(args.stored_rows), ts_by_event, _WOMEN,
                                 h0, h1, cut)
@@ -566,14 +639,21 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({k: (g["pass"], g.get("n"), g.get("gap"))
                           for k, (g, _) in sorted(keys.items())}, indent=1))
         return 0
-    with mp.get_context("fork").Pool(args.jobs) as pool:
-        results = [replay_parallel(pool, b, rhos[b], h0, h1, cut) for b in bases]
+    else:
+        with mp.get_context("fork").Pool(args.jobs) as pool:
+            results = [replay_parallel(pool, b, rhos[b], h0, h1, cut)
+                       for b in bases]
+        replay_text = ("calibrate_from_cache.football_joint_rows, raw samples "
+                       "(no marginal centres), side correlations "
+                       "side_correlations.json")
     lines_by_key: dict[str, dict[str, tuple[dict[str, Any], dict[str, Any]]]] = {}
     for res in results:
         for key in sorted(res.final):
             g, fc = gate_key(res.train.get(key, []), res.holdout.get(key, []),
                              res.final[key])
-            g["side_correlation"] = res.rho
+            g["side_correlation"] = (
+                rhos.get(str(derived_base(key.split(":")[-1].split("|")[0])))
+                if args.replayed_rows else res.rho)
             keys[key] = (g, fc)
             if ":" not in key:
                 # a class leg never reads a line curve (Calibration.realised)
@@ -593,9 +673,7 @@ def main(argv: list[str] | None = None) -> int:
         "fitted_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "script": "scripts/sofa/fit_joint_curves.py",
         "awarded_excluded": bool(args.awarded_excluded),
-        "replay": "calibrate_from_cache.football_joint_rows, raw samples "
-                  "(no marginal centres), side correlations "
-                  "side_correlations.json"}
+        "replay": replay_text}
     write_group(out / GROUP, keys, fitted_from, rhos, lines_by_key)
     print(json.dumps({k: (g["pass"], g.get("n"), g.get("gap"))
                       for k, (g, _) in sorted(keys.items())}, indent=1))

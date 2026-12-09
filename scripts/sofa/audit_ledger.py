@@ -153,7 +153,8 @@ EPOCH_GROUPS = ("do 10-04", "10-05 rano", "stats_only", "od 10-09", "od 10-12",
                 "od 11-02", "od 11-03", "11-05 mieszany", "od 11-06",
                 "11-06 mieszany", "od 11-07", "od 11-08",
                 "11-09 mieszany", "od 11-10", "od 11-22", "od 12-02",
-                "12-04 mieszany", "od 12-05", "12-08 mieszany", "od 12-09")
+                "12-04 mieszany", "od 12-05", "12-08 mieszany", "od 12-09",
+                "od 12-10")
 REFIT_EPOCH_FROM_DATE = "2026-10-09"
 PLAYER_EPOCH_FROM_DATE = "2026-10-12"
 REFIT_1013_MIXED_DATE = "2026-10-13"
@@ -371,10 +372,17 @@ PRICE_GAP_K800_EPOCH_FROM_DATE = "2026-12-08"
 # with it); from 12-09 a new epoch.
 STAT_AUDIT_1208_MIXED_DATE = "2026-12-08"
 STAT_AUDIT_EPOCH_FROM_DATE = "2026-12-09"
+# epochs.DERIVED_MARGINAL_CENTRES_V2 (2026-12-10 00:00Z, track A H2,
+# docs/sofa/history/TOR_A_H2_PRZELACZNIK_2026-12-09.md): the football shots /
+# fouls / offsides joints read the sides' marginal centres, with their
+# key-limited curves in .next.2026-12-10.json - a new epoch.
+JOINT_CENTRES_V2_EPOCH_FROM_DATE = "2026-12-10"
 
 
 def epoch_group(row: dict[str, Any]) -> str:
     if row.get("epoch") == "stats_only":
+        if str(row.get("date", "")) >= JOINT_CENTRES_V2_EPOCH_FROM_DATE:
+            return "od 12-10"
         if str(row.get("date", "")) >= STAT_AUDIT_EPOCH_FROM_DATE:
             return "od 12-09"
         if str(row.get("date", "")) == STAT_AUDIT_1208_MIXED_DATE:

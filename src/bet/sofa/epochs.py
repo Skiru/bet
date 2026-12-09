@@ -237,6 +237,53 @@ def derived_marginal_centres_enabled(
             and at >= DERIVED_MARGINAL_CENTRES_FROM_UTC)
 
 
+# Track A H2 (2026-12-09): the shots, fouls and offsides joints (both_over_ /
+# most_ / handicap_ of shots_for, fouls_for, offsides_for) read the sides'
+# marginal centres too, as the goals / corners / shots-on-target / cards
+# joints do since DERIVED_MARGINAL_CENTRES (the 10-07 decision left them on
+# the raw ten, never measured). Measured on a year of football history
+# (scripts/sofa/measure_track_a_residuals.py, H2; docs/sofa/evidence/
+# tor_a_reszty_srodka_2026-12-09.md): hold-out line log loss x1e3, joint
+# from the marginal centres minus joint from the raw sample, match bootstrap:
+# shots -57.77 [-67.04, -48.28], fouls -23.01 [-28.73, -17.62], offsides
+# -16.30 [-21.26, -12.23]; from 10-21 shots -65.3 [-84.0, -49.1]. It moves
+# the joints' p, so it ships with a key-limited refit of their curves
+# (config/sofa_confidence_calibration.next.2026-12-10.json). A football row
+# of these joints priced under it carries DERIVED_MARGINAL_CENTRES_V2_MARKER;
+# rebuild_plan re-prices (SHEET --event-ids, no SAMPLES) an open football
+# fixture whose such rows lack it. The cache replay carries it with
+# calibrate_from_cache --derived shots,fouls,offsides (prepare_refit warns
+# while on and the replay's `derived` flag lacks a base). Operator go
+# 2026-12-09 ~15:05Z; by the day being built and the build clock; needs
+# DERIVED_MARGINAL_CENTRES (and SHEET builds it only stats-only).
+DERIVED_MARGINAL_CENTRES_V2 = "derived_marginal_centres_v2"
+DERIVED_MARGINAL_CENTRES_V2_FROM_UTC: datetime | None = datetime(
+    2026, 12, 10, 0, 0, tzinfo=UTC)
+DERIVED_MARGINAL_CENTRES_V2_MARKER = (
+    "joint_centres_rule", DERIVED_MARGINAL_CENTRES_V2, "football")
+DERIVED_MARGINAL_CENTRES_V2_METRICS = frozenset(
+    {"shots_for", "fouls_for", "offsides_for"})
+
+
+def derived_marginal_centres_v2(
+    date: str, build_at: datetime | None = None
+) -> bool:
+    """DERIVED_MARGINAL_CENTRES_V2_FROM_UTC on the day being built and the
+    build clock."""
+    return _audit_1023_on(DERIVED_MARGINAL_CENTRES_V2_FROM_UTC, date, build_at)
+
+
+def derived_marginal_centres_metrics(
+    date: str, build_at: datetime | None = None
+) -> frozenset[str]:
+    """The side metrics whose football joints read the marginal centres on
+    the day being built at the build clock: DERIVED_MARGINAL_CENTRES_METRICS,
+    plus DERIVED_MARGINAL_CENTRES_V2_METRICS under that switch."""
+    if derived_marginal_centres_v2(date, build_at):
+        return DERIVED_MARGINAL_CENTRES_METRICS | DERIVED_MARGINAL_CENTRES_V2_METRICS
+    return DERIVED_MARGINAL_CENTRES_METRICS
+
+
 # Audit 2026-10-13 B3: a football joint (both_over_* / most_* / handicap_* of
 # DERIVED_MARGINAL_CENTRES_METRICS) read its two margins from the marginal
 # rows only when Superbet quoted BOTH sides' ladders; with one ladder missing

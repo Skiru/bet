@@ -148,7 +148,10 @@ from bet.sofa.engine import (
     uses_empirical_frequency,
     winning_boundary,
 )
-from bet.sofa.epochs import DERIVED_MARGINAL_CENTRES_METRICS
+from bet.sofa.epochs import (
+    DERIVED_MARGINAL_CENTRES_METRICS,
+    DERIVED_MARGINAL_CENTRES_V2_METRICS,
+)
 from bet.sofa.football_rating import (
     RATED_SCOPE_MARKETS,
     VENUE_PRIOR_MARKETS,
@@ -1614,9 +1617,12 @@ class ReplayOpponentCorrection:
 # sides' K_CENTRE-shrunk centres, variance scaled and inflated by
 # marginal_centred_stats, the measured side correlation. Not replayed: the
 # football rating blended into the centre (W_FOOTBALL_RATING), as for every
-# football marginal row.
+# football marginal row. epochs.DERIVED_MARGINAL_CENTRES_V2 (2026-12-10) adds
+# shots, fouls and offsides: `--derived shots,fouls,offsides` replays their
+# joints from the same centres (the rule a refit must carry while it is on).
 JOINT_BASES: frozenset[str] = frozenset(
-    m[: -len("_for")] for m in DERIVED_MARGINAL_CENTRES_METRICS)
+    m[: -len("_for")] for m in (DERIVED_MARGINAL_CENTRES_METRICS
+                                | DERIVED_MARGINAL_CENTRES_V2_METRICS))
 # half-lines either side of the centre a joint grid reaches
 JOINT_REACH = 3
 

@@ -79,7 +79,10 @@ _NEW_MARKERS = ("dispersion_rule", "tennis_table_rule", "k_rule", "cards_rule",
                 "tennis_games_decider_rule",
                 # a footballer's centre shrunk toward the market's pool
                 # (PLAYER_CENTRE_SHRINK)
-                "player_shrink_rule")
+                "player_shrink_rule",
+                # shots / fouls / offsides joints on the marginal centres
+                # (DERIVED_MARGINAL_CENTRES_V2)
+                "joint_centres_rule")
 
 
 def _row(r: Any) -> dict[str, Any]:

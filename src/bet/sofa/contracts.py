@@ -459,6 +459,12 @@ class SheetRow(BaseModel):
     # a sheet whose centre was shrunk toward the market's pool (bet.sofa.
     # player_centre_shrink); absent when off.
     player_shrink_rule: str | None = None
+    # bet.sofa.epochs.DERIVED_MARGINAL_CENTRES_V2: the rule's name on every
+    # football joint row (both_over_ / most_ / handicap_) of shots_for,
+    # fouls_for, offsides_for of a sheet whose joints read the sides'
+    # marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2_METRICS); absent
+    # when off.
+    joint_centres_rule: str | None = None
     # bet.sofa.epochs.FOOTBALL_SIM: the rule's name on every football row of
     # a sheet whose path-market rows (HT/FT, half results, ...) are priced by
     # the minute-by-minute simulator (bet.sofa.football_sim_sheet); absent

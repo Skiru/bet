@@ -1275,6 +1275,22 @@
         {"source": "src/bet/sofa/epochs.py", "line": 4435, "quote": "TENNIS_GAMES_DECIDER_FORMAT_FROM_UTC: datetime | None = datetime("},
         {"source": "tests/sofa/test_tennis_games_decider.py", "line": 1, "quote": "\"\"\"epochs.TENNIS_GAMES_DECIDER_FORMAT (statistics-first run 2026-12-04, arms"}
       ]
+    },
+    {
+      "id": "T-JOINT-CENTRES-V2-FORWARD",
+      "registered_on": "2026-12-09",
+      "status": "REGISTERED",
+      "hypothesis": "The football shots / fouls / offsides joints (both_over_ / most_ / handicap_ of shots_for, fouls_for, offsides_for) priced from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2, 2026-12-10 00:00Z) and read through their key-limited refitted curves (config/sofa_confidence_calibration.next.2026-12-10.json) realise at their confidence on Superbet's lines: realised minus confidence of the rows at confidence >= 0.70 is not below -3 pp. Measured on the history 2026-12-09 (track A H2, docs/sofa/evidence/tor_a_reszty_srodka_2026-12-09.md): hold-out line log loss x1e3 shots -57.77 [-67.04, -48.28], fouls -23.01 [-28.73, -17.62], offsides -16.30 [-21.26, -12.23].",
+      "rule": "Per (event, market, subject, line, direction) one row of 08_confidence.json (the day's last CONFIDENCE before the start) carrying joint_centres_rule (copied from 05_sheet.json), confidence >= 0.70, graded WIN / LOSS by SETTLE (sofa_settled_row, the ledger's grade); realised hit rate minus mean confidence, per base (shots, fouls, offsides) and pooled over the three bases (the pooling named), 95% match bootstrap (1000); the log loss of the confidence against the outcome reported beside it.",
+      "population": "Football rows of the nine joint markets from run date 2026-12-10, printed or not; refunds, abandoned and ungraded events out.",
+      "data_window": {"from": "2026-12-10", "to": null},
+      "required_n": {"legs": 300, "matches_min": 150, "basis": "The 12-08 / 12-09 offers held ~200-260 shots / fouls / offsides joint rungs a day over ~60-100 fixtures; the rows at >= 0.70 are a fraction of those, so about a month."},
+      "evaluation": "Script not yet written (to be written before the first look, reading only the rows above).",
+      "stop_criterion": "PASSED when the pooled difference's lower 95% bound is above -3 pp at the required n; FAILED when its upper bound is below 0 at the required n (the refitted joints over-promise; reported to the operator, who decides about the switch).",
+      "evidence": [
+        {"source": "src/bet/sofa/epochs.py", "line": 260, "quote": "DERIVED_MARGINAL_CENTRES_V2_FROM_UTC: datetime | None = datetime("},
+        {"source": "docs/sofa/evidence/tor_a_reszty_srodka_2026-12-09.md", "line": 450, "quote": "| H2 both_over raw vs brzegowe | **PASS** |"}
+      ]
     }
   ]
 }

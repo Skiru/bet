@@ -2110,6 +2110,20 @@ REPLAY_FLAG_WARNED_SWITCHES: tuple[
 )
 
 
+def derived_v2_missing(derived: Any) -> list[str]:
+    """The bases of epochs.DERIVED_MARGINAL_CENTRES_V2_METRICS a replay's
+    `derived` flag (a comma string or a list of bases) does not name."""
+    if isinstance(derived, str):
+        named = {b.strip() for b in derived.split(",") if b.strip()}
+    elif isinstance(derived, (list, tuple)):
+        named = {str(b) for b in derived}
+    else:
+        named = set()
+    return sorted(m[: -len("_for")]
+                  for m in epochs.DERIVED_MARGINAL_CENTRES_V2_METRICS
+                  if m[: -len("_for")] not in named)
+
+
 def _flag_key(flag: str) -> str:
     """'--closeness-stretch' / 'closeness-stretch' / 'closeness_stretch' ->
     'closeness_stretch'."""
@@ -2187,6 +2201,16 @@ def replay_switch_gaps(
                 f"--{key.replace('_', '-')} (fitted_from.replay_rules.flags; "
                 f"calibrate_from_cache --{key.replace('_', '-')} carries "
                 f"it): {what}")
+    # epochs.DERIVED_MARGINAL_CENTRES_V2: the `derived` flag is a base list,
+    # so the switch is carried only when it names every V2 base
+    missing = derived_v2_missing(flags.get("derived"))
+    if _on_through_next_day(epochs.derived_marginal_centres_v2, at) and missing:
+        warnings.append(
+            "DERIVED_MARGINAL_CENTRES_V2 is on and the replay's --derived "
+            f"lacks {', '.join(missing)} (fitted_from.replay_rules.flags; "
+            "calibrate_from_cache --derived shots,fouls,offsides carries it): "
+            "those joints' curves are fitted on the raw samples, SHEET builds "
+            "them from the sides' marginal centres")
     if _on_through_next_day(epochs.awarded_excluded, at):
         for key, cfg, by in AWARDED_FITTED_CONFIGS:
             if not flags.get(key) or not (config_dir / cfg).exists():
