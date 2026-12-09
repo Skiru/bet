@@ -1493,6 +1493,26 @@ Odbiory zawodnika z meczu, w którym drużynowy payload ma `totalTackle` bez
 liście: jego środek na żywo to model udziału, którego skurczona średnia nie
 poprawia.
 
+**Jointy strzałów, fauli i spalonych ze środków brzegowych (przełącznik
+`epochs.DERIVED_MARGINAL_CENTRES_V2_FROM_UTC`, od **2026-12-10 00:00Z**; tor A
+H2, zgoda operatora 2026-12-09).** `both_over_` / `most_` / `handicap_` baz
+shots_for, fouls_for, offsides_for brały średnią i wariancję **surowej**
+próbki 10 meczów stron (decyzja z 10-07, nigdy niezmierzona). Pod
+przełącznikiem joint czyta środki wierszy brzegowych obu stron (strona bez
+drabinki Superbetu - formuła SHEET, `DERIVED_SHEET_MARGINS`), tak jak jointy
+goli / rożnych / celnych / kartek od 10-07
+(`epochs.derived_marginal_centres_metrics`). Pomiar na roku historii
+(`docs/sofa/evidence/tor_a_reszty_srodka_2026-12-09.md`, H2): log loss linii na
+hold-oucie ×1e3 strzały -57,77 [-67,04; -48,28], faule -23,01 [-28,73; -17,62],
+spalone -16,30 [-21,26; -12,23]. Wiersz niesie `joint_centres_rule`,
+rebuild_plan przelicza otwarte mecze bez niego (krok 1g, SHEET `--event-ids`),
+replay: `calibrate_from_cache --derived shots,fouls,offsides` (refit musi to
+podać, dopóki przełącznik działa; `prepare_refit` ostrzega), krzywe:
+`fit_joint_curves.py --replayed-rows`. Krzywe tych jointów to refit ograniczony
+do kluczy w `config/sofa_confidence_calibration.next.2026-12-10.json` -
+szczegóły: `docs/sofa/history/TOR_A_H2_PRZELACZNIK_2026-12-09.md`. Ewidencja
+linii tych kluczy nie startuje od nowa (tylko obniża).
+
 **Format decydującego seta w sumie gemów i gemach gracza (przełącznik
 `epochs.TENNIS_GAMES_DECIDER_FORMAT_FROM_UTC`, od **2026-12-05 00:00Z** razem z
 A0, którego flagę kwalifikacji czyta; przebieg „statystyka najpierw" 2026-12-04).** SHEET

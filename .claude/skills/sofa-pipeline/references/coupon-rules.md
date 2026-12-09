@@ -298,6 +298,20 @@ and a miss recorded before a rule's switch never blocks that rule.
   `config/sofa_confidence_calibration.next.2026-12-08.json` (A/B round 2,
   model-state.md (a)). Other player markets: his own mean (NO_PRIOR) or the
   share model's centre.
+- **Shots / fouls / offsides joints on the marginal centres**
+  (`DERIVED_MARGINAL_CENTRES_V2`, from 2026-12-10 00:00Z; track A H2): the
+  both_over_ / most_ / handicap_ joints of shots_for, fouls_for, offsides_for
+  are built from the two sides' marginal-row centres (a side with no ladder:
+  the SHEET formula, `DERIVED_SHEET_MARGINS`), as the goals / corners /
+  shots-on-target / cards joints since 10-07, instead of the raw ten
+  (`epochs.derived_marginal_centres_metrics`). Marker `joint_centres_rule`,
+  `rebuild_plan` re-prices open fixtures lacking it (step 1g, SHEET
+  --event-ids), replay `calibrate_from_cache --derived shots,fouls,offsides`
+  (a refit passes it while the switch is on; `prepare_refit` warns),
+  `fit_joint_curves.py --replayed-rows` fits their curves. Curves: the
+  key-limited refit staged in
+  `config/sofa_confidence_calibration.next.2026-12-10.json` (model-state.md
+  (a)). Line evidence of these keys is not restarted (it only lowers).
 - **Thin tackles feed** (correctness, 2026-12-07): a player's tackles in a
   match whose team payload has `totalTackle` without `wonTacklePercent`
   (`metrics.OWN_FEED_MARKER`, `players.THIN_FEED_KEY`) are no count

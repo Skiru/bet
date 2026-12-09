@@ -710,6 +710,29 @@ volleyball / CS2 printed identical; below 0.70 532 sport rows raised (max 0.6991
 lowered (band cap or basketball gap). Test `tests/sofa/test_line_evidence_offset_scope.py`.
 Open lead: the volleyball curve below 0.70 under-states by ~+9 pp after VV2 (not printable).
 
+### Shots / fouls / offsides joints on the marginal centres (`DERIVED_MARGINAL_CENTRES_V2`, 2026-12-10 00:00Z; operator's go 2026-12-09 track A item 1; ledger group "od 12-10")
+
+Report `docs/sofa/history/TOR_A_H2_PRZELACZNIK_2026-12-09.md`, scratch `data/refit_2026-12-09/` (state.md, ab/).
+- `DERIVED_MARGINAL_CENTRES_V2_FROM_UTC` = 2026-12-10 00:00Z (day + build clock, `derived_marginal_centres_metrics`):
+  both_over_ / most_ / handicap_ of shots_for, fouls_for, offsides_for read the sides' marginal centres (a side
+  without a Superbet ladder: the SHEET formula), like the 10-07 goals / corners / SOT / cards joints. Marker
+  `joint_centres_rule`, `rebuild_plan` step 1g (SHEET --event-ids), replay `calibrate_from_cache --derived
+  shots,fouls,offsides` (`prepare_refit` warns while a base is missing), `fit_joint_curves --replayed-rows`
+  (its raw-sample path refuses the three bases). Halves and shots_on_target unchanged.
+- Evidence (history, walk-forward, track A H2, `docs/sofa/evidence/tor_a_reszty_srodka_2026-12-09.md`): hold-out
+  line log loss x1e3 marginal minus raw-sample joint: shots -57.77 [-67.04, -48.28], fouls -23.01 [-28.73, -17.62],
+  offsides -16.30 [-21.26, -12.23].
+- Curves: key-limited refit staged in `config/sofa_confidence_calibration.next.2026-12-10.json` (md5 c7d125f6,
+  complete copy of `.next.2026-12-08.json`; `fitted_from.key_limited_refit_2026_12_09_joint_centres`). Replay on
+  the copy 5.9 h, 5,616,458 rows. Rule frozen before results: candidate (fit < 10-18) vs installed, both read at
+  the new p on 10-18..12-08, replace iff the `fit_joint_curves` gate passes and dLL upper 95% < 0; no new units.
+  15 of 35 replaced (both_over_fouls UNDER 10.5-13.5, both_over_offsides UNDER 1.5, handicap_fouls OVER 2.5-6.5,
+  handicap_offsides OVER 1.5 / 2.5 / 4.5, most_shots, women both_over_fouls UNDER); 20 kept on raw-p curves, some
+  over-promise at the new p in the print zone (handicap_fouls OVER 7.5 -11.5 pp, both_over_fouls OVER 5.5 / 6.5
+  -3.6 pp, both_over_shots UNDER 15.5 -3.2 pp). 11 passing units with no installed curve (both_over_shots UNDER
+  10.5-14.5 / OVER 6.5-7.5, most_fouls, ...) NOT added - a separate decision. Line evidence not restarted.
+- Forward test `T-JOINT-CENTRES-V2-FORWARD` (from 12-10).
+
 ### Player centre shrink, tackles (`PLAYER_CENTRE_SHRINK`, 2026-12-08 00:00Z; operator's go 2026-12-07 "switch it on as soon as it is better"; ledger group "od 12-08")
 
 Report `docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md`, scratch `data/refit_2026-12-07c/` (STATE.md, ab/, ab2/).
@@ -1589,6 +1612,14 @@ Evidence `docs/sofa/evidence/statystyka_2026-12-04/`; gate as in (a) "Statistics
 
 ## (e) Open questions, not modelled yet, before the next refit
 
+- **Track A items 2-3 pre-registered 2026-12-09** (T-TRACK-A-CENTRE-SHRINK-FORWARD,
+  `scripts/sofa/measure_track_a_exam.py`, frozen md5 d94c01b4; `docs/sofa/evidence/tor_a_prereg_sciagniecie_srodka_2026-12-09.md`):
+  team centre shrink c' = m + b(c - m) for corners / shots / SOT (7 families) and offsides
+  c·def_opp^k (k 0.22 full match, 1.03 first half). Exam from 2026-12-10 per family at its min n:
+  offsides_1h ~12-19, corners_for ~12-25, shots_for ~01-11, corners_1h ~01-17, SOT ~01-18.
+  Open: the shrink reverses the supremacy (H1a) residual (s > 1 +1..+5%), so shrinking only the
+  supremacy / opponent terms is a separate question, and offsides_1h_for's centre seems to have no
+  opponent term at all (suspicion, unchecked in code).
 - **Statistics-first run 2026-12-04 - open** (`docs/sofa/history/PLAN_STATYSTYKA_2026-12-04.md`,
   section "Zamknięcie"): (1) extra time - settled on 90 minutes from 12-04 ((a), operator); open:
   player props after extra time still grade on the whole match (does Superbet settle them on 90
@@ -1758,7 +1789,8 @@ Groups are never pooled.
 | "od 11-08" | 11-08 | SAME_EVENT_DEDUP 00:00Z - one leg per (match, event), two market names of one outcome print once (audit 2026-11-07); TENNIS_POINT_POOL_SPLIT (line evidence fitted for 11-08 on: the tennis pool without the point model's rows) |
 | "11-09 mieszany" | 11-09 | SCHEDULE_TERM moved by the operator into the built day at 11:30Z (legs printed before stay locked; line evidence refitted after 11:30Z with the corrected p) |
 | "od 11-10" | 11-10 .. 11-21 | CARDS_CLOSENESS_OFF from 00:00Z (cards out of the closeness term); SCHEDULE_TERM from the day's start - football 1X2 / DNB / DC / score / first goal / simulator path markets (not the 4 floor keys) read the rating goals centres x exp(schedule term), their curves `.next.2026-11-09.json` + simulator `.next.2026-11-09.json` (exam 2026-11-09: football_result PASS) |
-| "od 12-09" | 12-09 .. | current; every rule of "12-08 mieszany" from the day's start |
+| "od 12-10" | 12-10 .. | current; DERIVED_MARGINAL_CENTRES_V2 00:00Z - shots / fouls / offsides joints on the marginal centres with the key-limited curves of `.next.2026-12-10.json`; every other rule as "od 12-09" |
+| "od 12-09" | 12-09 | every rule of "12-08 mieszany" from the day's start |
 | "12-08 mieszany" | 12-08 | the "od 12-08" rules from 00:00Z, then the stat-market audit moved into the built day: TEAM_SHAPE_GATES THIN 15:00Z, LINE / MODE 15:20Z, EXTRA_TIME_SAMPLES 15:20Z (open football fixtures re-sampled and re-priced); RESOLVE stale-detail fix (correctness) |
 | "od 12-08" | none | holds no day (its rules are in "12-08 mieszany"); PRICE_GAP_SHRINK_K_800, BB_PRICE_GAP_OFFSET and LINE_EVIDENCE_OFFSET_SCOPE 00:00Z (their sections); PLAYER_CENTRE_SHRINK 00:00Z - player_tackles_for centred on the shrunk mean (K 3, pool 1.3652) with its key-limited curves in `.next.2026-12-08.json`; every other rule as "od 12-05" |
 | "od 12-05" | 12-05 .. 12-07 | FOOTBALL_SAMPLE_WINDOW from the day's start (five football families' centres from their own recipe, fouls_1h_total joins at 12-05 00:00Z); TENNIS_ITF_DECIDER and TENNIS_GAMES_DECIDER_FORMAT (12-05 00:00Z); the key-limited refit `.next.2026-12-05.json` (16 units, 12-05 00:00Z); BB_NBA_SHAPE (NBA quarter shares + noise x1.1); NBA_PLAYER_FORM (snapshot clock 12-04 14:45Z, no NBA player leg prints); every other rule as "od 12-02" |

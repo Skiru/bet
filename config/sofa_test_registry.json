@@ -1291,6 +1291,46 @@
         {"source": "src/bet/sofa/epochs.py", "line": 260, "quote": "DERIVED_MARGINAL_CENTRES_V2_FROM_UTC: datetime | None = datetime("},
         {"source": "docs/sofa/evidence/tor_a_reszty_srodka_2026-12-09.md", "line": 450, "quote": "| H2 both_over raw vs brzegowe | **PASS** |"}
       ]
+    },
+    {
+      "id": "T-TRACK-A-CENTRE-SHRINK-FORWARD",
+      "registered_on": "2026-12-09",
+      "status": "REGISTERED",
+      "hypothesis": "The football team-count centre of SHEET (live_centre, as the refit's replay computes it with the 12-04 key-limited football flags) is too extreme for corners / shots / shots on target: shrinking it toward a per-family constant, c' = max(m + b (c - m), 0.05), forecasts the side's count better; and for offsides today's opponent defence acts too weakly: c' = max(g c def_opp^k, 0.05) forecasts better (offsides_1h_for borrows the offsides_for def_opp of the same side). Frozen m / b / g / k fitted on all replay rows 2025-12-01..2026-12-08 (data/track_a_2026-12-09/prereg/frozen_params.json, md5 d94c01b46fb57cc488c5f4da1f801d67, copied in the evidence doc). Dev (fit to 2026-08-05, all hold-out rows from 2026-08-06): every family better on both scores, e.g. shots_for line log loss -7.69e-3 [-9.92, -5.54], offsides_1h_for -31.9e-3 [-37.2, -27.0].",
+      "rule": "Per family apart (corners_for, corners_1h_for, corners_2h_for, shots_for, shots_1h_for, shots_on_target_for, shots_on_target_1h_for, offsides_for, offsides_1h_for): every side row of measure_track_a_residuals.py collect (the same LIVE_FLAGS) of matches starting >= 2026-12-10T00:00Z; candidate minus today's centre of (1) -log P(y) under SHEET's estimator (engine.sheet_count_p_raw / sheet_predictive_sd, the dispersion table) and (2) the summed log loss at three x.5 lines floor(c)-0.5, +0.5, +1.5 around today's centre; match-clustered bootstrap (Poisson(1) weights, 2,000 draws, seed 20261209). PASSED for a family when the upper 95% bound of BOTH differences is below 0; otherwise NOT_PASSED and the family stays off. Secondary, reported only: line log loss at Superbet's own x.5 lines (04_offer.json rungs) and the H1a / H1b bins after the candidate. One look per family, at its minimum n.",
+      "population": "Football side rows of the nine families emitted by the refit's replay (sample >= MIN_SAMPLE, not all-zero sample) for matches starting >= 2026-12-10T00:00Z; awarded matches out (replay flag).",
+      "data_window": {
+        "from": "2026-12-10",
+        "to": "2027-06-30"
+      },
+      "required_n": {
+        "rows": {
+          "corners_for": 11192,
+          "corners_1h_for": 7920,
+          "corners_2h_for": 52071,
+          "shots_for": 12379,
+          "shots_1h_for": 71069,
+          "shots_on_target_for": 20386,
+          "shots_on_target_1h_for": 28489,
+          "offsides_for": 92039,
+          "offsides_1h_for": 1934
+        },
+        "basis": "80% power (two-sided 5%) at the dev hold-out effect, match-clustered SE scaled by 1/sqrt(rows), the larger of the two scores; at the 2026-11-09..12-08 replay rate the minimum is reached about 2026-12-19 (offsides_1h_for), 12-25 (corners_for), 2027-01-11 (shots_for), 01-17 (corners_1h_for), 01-18 (shots_on_target_for), 04-29 (shots_on_target_1h_for), 05-14 (offsides_for), 08-22 (corners_2h_for), 11-23 (shots_1h_for); the winter breaks slow it."
+      },
+      "evaluation": "scripts/sofa/measure_track_a_exam.py exam --collect <dir> (refuses a frozen file whose md5 is not FROZEN_MD5 and any family below its required_n; --peek-n-only prints counts only)",
+      "stop_criterion": "Each family is read once, when its rows reach required_n; its verdict is final. A family that has not reached required_n by 2027-06-30 is closed NOT_PASSED (underpowered, stays off) without a look (expected: corners_2h_for, shots_1h_for).",
+      "evidence": [
+        {
+          "source": "docs/sofa/evidence/tor_a_prereg_sciagniecie_srodka_2026-12-09.md",
+          "line": 1,
+          "quote": "# Tor A, punkty 2-3"
+        },
+        {
+          "source": "docs/sofa/evidence/tor_a_reszty_srodka_2026-12-09.md",
+          "line": 399,
+          "quote": "## Po fakcie (trop): ściągnięcie środka do średniej rodziny"
+        }
+      ]
     }
   ]
 }

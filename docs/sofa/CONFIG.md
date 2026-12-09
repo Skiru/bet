@@ -280,6 +280,8 @@ z ostatniego fitu, a poniższe zmieni dopiero kolejny, świadomy fit.
   `load_history`, ok. 30 s i 250 MB): `games_won_for`, `handicap_games`,
   `most_games` z sąsiadów ratingu, `games_total` jako 0,5 x rating + 0,5 x NB,
   mecze bo5 pominięte (`infer_best_of`). Opcjonalnie `--derived goals,...`
+  (od `DERIVED_MARGINAL_CENTRES_V2`, 2026-12-10, także `shots,fouls,offsides`;
+  ich krzywe per linia stawia `fit_joint_curves.py --replayed-rows`)
   odtwarza jointy piłki z centrów rynków brzegowych (wyłączone: replay nie ma
   jeszcze ratingu piłki w centrum, więc to inny estymator niż SHEET;
   remisów `most_` nie odtwarza). Koszykówka: `fit_sport_confidence

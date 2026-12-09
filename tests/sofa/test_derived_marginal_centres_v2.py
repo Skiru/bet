@@ -341,3 +341,34 @@ def test_fit_joint_curves_reads_the_replay_rows(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         fjc.main(["--db-path", str(tmp_path / "none.db"), "--out-dir",
                   str(tmp_path / "out"), "--bases", "shots"])
+
+
+def test_12_10_reads_the_joint_refit_staged_for_it() -> None:
+    """From 2026-12-10 the day reads the key-limited joint refit staged for
+    it; 12-09 (and 12-10 built before midnight) keep the 12-08 file. Only
+    the nine joint markets' units were replaced, each with the V2 replay."""
+    from bet.sofa import confidence
+
+    late = datetime(2026, 12, 10, 5, 0, tzinfo=UTC)
+    early = datetime(2026, 12, 9, 23, 0, tzinfo=UTC)
+    old = "sofa_confidence_calibration.next.2026-12-08.json"
+    new = "sofa_confidence_calibration.next.2026-12-10.json"
+    assert confidence.calibration_path_for("2026-12-09", late).name == old
+    assert confidence.calibration_path_for("2026-12-10", early).name == old
+    path = confidence.calibration_path_for("2026-12-10", late)
+    assert path.name == new
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert doc["effective_from"] == "2026-12-10T00:00:00Z"
+    refit = doc["fitted_from"]["key_limited_refit_2026_12_09_joint_centres"]
+    assert refit["units"]
+    assert all(u["key"].split("|")[0] in fjc_markets() for u in refit["units"])
+    base = json.loads(path.with_name(old).read_text(encoding="utf-8"))
+    for key, labels in doc["by_market_direction_line"].items():
+        for label, curve in labels.items():
+            if curve != base["by_market_direction_line"].get(key, {}).get(label):
+                assert key.split("|")[0] in fjc_markets(), (key, label)
+
+
+def fjc_markets() -> set[str]:
+    return {f"{p}_{b}" for p in ("both_over", "most", "handicap")
+            for b in ("shots", "fouls", "offsides")}
