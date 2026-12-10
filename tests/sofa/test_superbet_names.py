@@ -153,7 +153,7 @@ def test_tennis_winner_set_and_score() -> None:
 
 
 def test_unknown_market_is_not_guessed() -> None:
-    assert sn.names({"sport": "football", "market": "both_over_fouls",
+    assert sn.names({"sport": "football", "market": "both_over_mystery",
                      "subject": "", "line": 8.5, "direction": "OVER",
                      "match": "A - B"}) is None
     assert sn.names(_hockey(999999, "mystery", 0, "OVER", 1.5)) is None
@@ -162,7 +162,7 @@ def test_unknown_market_is_not_guessed() -> None:
 def test_annotate_names_builder_legs_from_their_builder_and_drops_stale() -> None:
     doc: dict[str, Any] = {
         "singles": [{"sport": "football", "sofascore_event_id": 7,
-                     "market": "both_over_fouls", "subject": "", "line": 8.5,
+                     "market": "both_over_mystery", "subject": "", "line": 8.5,
                      "direction": "OVER", "match": "A FC - B FC",
                      sn.FIELD_MARKET: "stale", sn.FIELD_SELECTION: "stale"}],
         "builders": [{"sofascore_event_id": 7, "match": "A FC - B FC",
@@ -233,3 +233,22 @@ def test_peer_note_and_ladder_rungs_take_their_singles_names() -> None:
     from scripts.sofa.coupon_structure_pdf import ladder_header
     header = ladder_header(lad)
     assert "1. tercja - liczba goli" in header and "poniżej 3.5 (#2)" in header
+
+
+def test_shots_fouls_offsides_joints_carry_superbet_names() -> None:
+    """2026-12-10: the joints the V2 switch prints (both_over_ / most_ /
+    handicap_ of fouls, offsides, shots) name Superbet's market - the verifier
+    found seven both_over_fouls legs printed as the internal code."""
+    d = sn._football_derived
+    assert d("both_over_fouls", "", "OVER", 7.5, None) == (
+        "Każda z drużyn powyżej X fauli", "Powyżej 7.5 - tak")
+    assert d("both_over_offsides", "", "UNDER", 0.5, None) == (
+        "Każda z drużyn powyżej X spalonych", "Powyżej 0.5 - nie")
+    assert d("most_fouls", "Arsenal", "OVER", 0, None) is not None
+    assert d("most_fouls", "Arsenal", "OVER", 0, None)[0] == "Najwięcej fauli"
+    assert d("most_offsides", "Arsenal", "OVER", 0, None)[0] == "Najwięcej spalonych"
+    for base, head in (("shots", "Liczba strzałów - handicap"),
+                       ("fouls", "Liczba fauli - handicap"),
+                       ("offsides", "Liczba spalonych - handicap")):
+        got = d(f"handicap_{base}", "Arsenal", "OVER", -1.5, None)
+        assert got is not None and got[0] == head

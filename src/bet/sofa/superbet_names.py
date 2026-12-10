@@ -353,6 +353,8 @@ _BOTH_OVER_NAMES = {
     "corners": "rzutów rożnych", "cards_points": "kartek",
     "shots_on_target": "celnych strzałów", "shots": "strzałów",
     "saves": "obronionych strzałów przez bramkarza",
+    # market_mapper._DERIVED_METRIC_NAMES "fauli" / "spalonych" (2026-12-10)
+    "fouls": "fauli", "offsides": "spalonych",
 }
 _MOST_NAMES = {
     "cards_points": "Najwięcej kartek", "shots": "Najwięcej strzałów",
@@ -364,11 +366,16 @@ _MOST_NAMES = {
     "shots_2h": "2. połowa - najwięcej strzałów",
     "cards_points_1h": "1. połowa - najwięcej kartek",
     "cards_points_2h": "2. połowa - najwięcej kartek",
+    # market_mapper._MOST "najwiecej fauli" / "najwiecej spalonych" (2026-12-10)
+    "fouls": "Najwięcej fauli", "offsides": "Najwięcej spalonych",
 }
 _HANDICAP_NAMES = {
     "corners": "Rzuty rożne handicap", "cards_points": "Liczba kartek - handicap",
     "corners_1h": "1. połowa - rzuty rożne - handicap",
     "corners_2h": "2. połowa - rzuty rożne - handicap",
+    # market_mapper "liczba <metric> - handicap" (2026-12-10)
+    "shots": "Liczba strzałów - handicap", "fouls": "Liczba fauli - handicap",
+    "offsides": "Liczba spalonych - handicap",
 }
 
 

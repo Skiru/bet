@@ -56,7 +56,9 @@ def test_a_derived_leg_is_named_in_superbet_words() -> None:
     assert names(_leg("handicap_corners", "chelsea", 1.5, "OVER"), sides) == (
         "Rzuty rożne handicap", "Chelsea (1.5)")
     # a family whose screen name is not on record is not guessed
-    assert names(_leg("both_over_fouls", "", 8.5, "OVER"), sides) is None
+    assert names(_leg("both_over_fouls", "", 8.5, "OVER"), sides) == (
+        "Każda z drużyn powyżej X fauli", "Powyżej 8.5 - tak")
+    assert names(_leg("both_over_mystery", "", 8.5, "OVER"), sides) is None
 
 
 def test_the_deep_audit_reads_the_sides_of_a_marked_derived_leg() -> None:
