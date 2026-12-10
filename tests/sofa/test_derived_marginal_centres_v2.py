@@ -372,3 +372,34 @@ def test_12_10_reads_the_joint_refit_staged_for_it() -> None:
 def fjc_markets() -> set[str]:
     return {f"{p}_{b}" for p in ("both_over", "most", "handicap")
             for b in ("shots", "fouls", "offsides")}
+
+
+def test_12_10_carries_the_eleven_new_joint_units() -> None:
+    """Operator go 2026-12-10: the 11 joint units with no curve in the 12-08
+    file whose candidate passed the gate are in the 12-10 file, each with its
+    own fitted_from entry; every curve of the 12-08 file it did not replace
+    is unchanged."""
+    from bet.sofa import confidence
+
+    late = datetime(2026, 12, 10, 6, 0, tzinfo=UTC)
+    path = confidence.calibration_path_for("2026-12-10", late)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    base = json.loads(path.with_name(
+        "sofa_confidence_calibration.next.2026-12-08.json").read_text(encoding="utf-8"))
+    added = doc["fitted_from"]["key_limited_refit_2026_12_09_joint_centres"][
+        "added_units_2026_12_10"]["units"]
+    expected = {
+        ("both_over_offsides|OVER", "0.5"), ("both_over_shots|OVER", "6.5"),
+        ("both_over_shots|OVER", "7.5"), ("both_over_shots|UNDER", "10.5"),
+        ("both_over_shots|UNDER", "12.5"), ("both_over_shots|UNDER", "13.5"),
+        ("both_over_shots|UNDER", "14.5"), ("handicap_fouls|OVER", "0.5"),
+        ("handicap_fouls|OVER", "1.5"), ("handicap_offsides|OVER", "0.5"),
+        ("most_fouls|OVER", "0")}
+    assert {(u["key"], u["line"]) for u in added} == expected
+    for key, label in expected:
+        assert label not in base["by_market_direction_line"].get(key, {})
+        assert doc["by_market_direction_line"][key][label]
+        assert f"{key}@{label}" in doc["new_market_curves_fitted_from"]
+    for key, labels in base["by_market_direction_line"].items():
+        for label in labels:
+            assert label in doc["by_market_direction_line"][key]

@@ -95,6 +95,13 @@ Bez zainstalowanej krzywej, kandydat przechodzi bramkę - NIE dodane (reguła): 
 UNDER 10,5 / 12,5 / 13,5 / 14,5 i OVER 6,5 / 7,5, both_over_offsides OVER 0,5, handicap_fouls
 OVER 0,5 / 1,5, handicap_offsides OVER 0,5, most_fouls OVER. To osobna decyzja (nowe klucze).
 
+**Dopisek 2026-12-10 ~06:30Z - zgoda operatora („DODAJ!"):** tych 11 jednostek dodano do
+`.next.2026-12-10.json` przed pierwszym CONFIDENCE dnia 12-10 (dzień nie jest mieszany - nic
+nie było zbudowane). Krzywe z tego samego A/B uruchomionego ponownie z zapisem nowych
+jednostek (`data/refit_2026-12-09/ab_new/`, werdykt identyczny bajt w bajt z `ab/`),
+`stage_add.py`; md5 pliku 91a71b5c…; test
+`test_12_10_carries_the_eleven_new_joint_units`.
+
 Plik: `config/sofa_confidence_calibration.next.2026-12-10.json` = pełna kopia `.next.2026-12-08.json`
 z 15 jednostkami wymienionymi, `effective_from` 2026-12-10T00:00:00Z, `fitted_from.
 key_limited_refit_2026_12_09_joint_centres`. Sprawdzone: `calibration_path_for("2026-12-09",

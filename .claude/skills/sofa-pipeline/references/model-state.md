@@ -730,7 +730,13 @@ Report `docs/sofa/history/TOR_A_H2_PRZELACZNIK_2026-12-09.md`, scratch `data/ref
   handicap_offsides OVER 1.5 / 2.5 / 4.5, most_shots, women both_over_fouls UNDER); 20 kept on raw-p curves, some
   over-promise at the new p in the print zone (handicap_fouls OVER 7.5 -11.5 pp, both_over_fouls OVER 5.5 / 6.5
   -3.6 pp, both_over_shots UNDER 15.5 -3.2 pp). 11 passing units with no installed curve (both_over_shots UNDER
-  10.5-14.5 / OVER 6.5-7.5, most_fouls, ...) NOT added - a separate decision. Line evidence not restarted.
+  10.5-14.5 / OVER 6.5-7.5, most_fouls, ...) were not added by the frozen rule; **added on the operator's go
+  2026-12-10 ~06:30Z ("DODAJ!") before 12-10's first CONFIDENCE** (same A/B run re-executed with the new units
+  staged, verdict byte-identical; `data/refit_2026-12-09/ab_new/`, `stage_add.py`; `fitted_from.
+  key_limited_refit_2026_12_09_joint_centres.added_units_2026_12_10`): both_over_offsides OVER 0.5,
+  both_over_shots OVER 6.5 / 7.5, UNDER 10.5 / 12.5 / 13.5 / 14.5, handicap_fouls OVER 0.5 / 1.5,
+  handicap_offsides OVER 0.5, most_fouls OVER (staged file md5 91a71b5c; 12-10 not mixed - nothing built before).
+  Line evidence not restarted (its offset is by the curve - 1/odds gap, not by p; it only lowers).
 - Forward test `T-JOINT-CENTRES-V2-FORWARD` (from 12-10).
 
 ### Player centre shrink, tackles (`PLAYER_CENTRE_SHRINK`, 2026-12-08 00:00Z; operator's go 2026-12-07 "switch it on as soon as it is better"; ledger group "od 12-08")

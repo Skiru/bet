@@ -496,7 +496,68 @@
     }
    ],
    "verdict": "data/refit_2026-12-09/ab/verdict.json",
-   "report": "docs/sofa/history/TOR_A_H2_PRZELACZNIK_2026-12-09.md"
+   "report": "docs/sofa/history/TOR_A_H2_PRZELACZNIK_2026-12-09.md",
+   "added_units_2026_12_10": {
+    "what": "units with no curve in .next.2026-12-08.json whose candidate passed the gate; not in the frozen rule (report only), added on the operator's go 2026-12-10 before the day's first CONFIDENCE",
+    "units": [
+     {
+      "class": null,
+      "key": "both_over_offsides|OVER",
+      "line": "0.5"
+     },
+     {
+      "class": null,
+      "key": "both_over_shots|OVER",
+      "line": "6.5"
+     },
+     {
+      "class": null,
+      "key": "both_over_shots|OVER",
+      "line": "7.5"
+     },
+     {
+      "class": null,
+      "key": "both_over_shots|UNDER",
+      "line": "10.5"
+     },
+     {
+      "class": null,
+      "key": "both_over_shots|UNDER",
+      "line": "12.5"
+     },
+     {
+      "class": null,
+      "key": "both_over_shots|UNDER",
+      "line": "13.5"
+     },
+     {
+      "class": null,
+      "key": "both_over_shots|UNDER",
+      "line": "14.5"
+     },
+     {
+      "class": null,
+      "key": "handicap_fouls|OVER",
+      "line": "0.5"
+     },
+     {
+      "class": null,
+      "key": "handicap_fouls|OVER",
+      "line": "1.5"
+     },
+     {
+      "class": null,
+      "key": "handicap_offsides|OVER",
+      "line": "0.5"
+     },
+     {
+      "class": null,
+      "key": "most_fouls|OVER",
+      "line": "0"
+     }
+    ],
+    "verdict": "data/refit_2026-12-09/ab_new/verdict.json"
+   }
   }
  },
  "min_market_bucket": 400,
@@ -41420,6 +41481,149 @@
    "parts": [
     "/Users/mkoziol/projects/bet/data/refit_joint_curves_2026-10-21/g2/joint_curves/curves.json"
    ]
+  },
+  "both_over_offsides|OVER@0.5": {
+   "group": "joint_curves",
+   "db_path": "data/refit_2026-12-09/sofa.db (VACUUM INTO of data/sofa.db, 2026-12-09)",
+   "holdout_from": "2026-10-18",
+   "holdout_to": "2026-12-09",
+   "before": "2026-12-09",
+   "fitted_at_utc": "2026-12-10T06:36:53+00:00",
+   "script": "scripts/sofa/fit_joint_curves.py --replayed-rows (data/refit_2026-12-09/ab.py, same gate)",
+   "replay": "calibrate_from_cache --derived shots,fouls,offsides: joints from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)",
+   "operator_go": "2026-12-10 (new unit, no installed curve)",
+   "gate_n": 1277,
+   "gate_gap": 0.0168
+  },
+  "both_over_shots|OVER@6.5": {
+   "group": "joint_curves",
+   "db_path": "data/refit_2026-12-09/sofa.db (VACUUM INTO of data/sofa.db, 2026-12-09)",
+   "holdout_from": "2026-10-18",
+   "holdout_to": "2026-12-09",
+   "before": "2026-12-09",
+   "fitted_at_utc": "2026-12-10T06:36:53+00:00",
+   "script": "scripts/sofa/fit_joint_curves.py --replayed-rows (data/refit_2026-12-09/ab.py, same gate)",
+   "replay": "calibrate_from_cache --derived shots,fouls,offsides: joints from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)",
+   "operator_go": "2026-12-10 (new unit, no installed curve)",
+   "gate_n": 619,
+   "gate_gap": 0.0372
+  },
+  "both_over_shots|OVER@7.5": {
+   "group": "joint_curves",
+   "db_path": "data/refit_2026-12-09/sofa.db (VACUUM INTO of data/sofa.db, 2026-12-09)",
+   "holdout_from": "2026-10-18",
+   "holdout_to": "2026-12-09",
+   "before": "2026-12-09",
+   "fitted_at_utc": "2026-12-10T06:36:53+00:00",
+   "script": "scripts/sofa/fit_joint_curves.py --replayed-rows (data/refit_2026-12-09/ab.py, same gate)",
+   "replay": "calibrate_from_cache --derived shots,fouls,offsides: joints from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)",
+   "operator_go": "2026-12-10 (new unit, no installed curve)",
+   "gate_n": 358,
+   "gate_gap": 0.0126
+  },
+  "both_over_shots|UNDER@10.5": {
+   "group": "joint_curves",
+   "db_path": "data/refit_2026-12-09/sofa.db (VACUUM INTO of data/sofa.db, 2026-12-09)",
+   "holdout_from": "2026-10-18",
+   "holdout_to": "2026-12-09",
+   "before": "2026-12-09",
+   "fitted_at_utc": "2026-12-10T06:36:53+00:00",
+   "script": "scripts/sofa/fit_joint_curves.py --replayed-rows (data/refit_2026-12-09/ab.py, same gate)",
+   "replay": "calibrate_from_cache --derived shots,fouls,offsides: joints from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)",
+   "operator_go": "2026-12-10 (new unit, no installed curve)",
+   "gate_n": 851,
+   "gate_gap": -0.0066
+  },
+  "both_over_shots|UNDER@12.5": {
+   "group": "joint_curves",
+   "db_path": "data/refit_2026-12-09/sofa.db (VACUUM INTO of data/sofa.db, 2026-12-09)",
+   "holdout_from": "2026-10-18",
+   "holdout_to": "2026-12-09",
+   "before": "2026-12-09",
+   "fitted_at_utc": "2026-12-10T06:36:53+00:00",
+   "script": "scripts/sofa/fit_joint_curves.py --replayed-rows (data/refit_2026-12-09/ab.py, same gate)",
+   "replay": "calibrate_from_cache --derived shots,fouls,offsides: joints from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)",
+   "operator_go": "2026-12-10 (new unit, no installed curve)",
+   "gate_n": 4130,
+   "gate_gap": -0.0153
+  },
+  "both_over_shots|UNDER@13.5": {
+   "group": "joint_curves",
+   "db_path": "data/refit_2026-12-09/sofa.db (VACUUM INTO of data/sofa.db, 2026-12-09)",
+   "holdout_from": "2026-10-18",
+   "holdout_to": "2026-12-09",
+   "before": "2026-12-09",
+   "fitted_at_utc": "2026-12-10T06:36:53+00:00",
+   "script": "scripts/sofa/fit_joint_curves.py --replayed-rows (data/refit_2026-12-09/ab.py, same gate)",
+   "replay": "calibrate_from_cache --derived shots,fouls,offsides: joints from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)",
+   "operator_go": "2026-12-10 (new unit, no installed curve)",
+   "gate_n": 4276,
+   "gate_gap": -0.0093
+  },
+  "both_over_shots|UNDER@14.5": {
+   "group": "joint_curves",
+   "db_path": "data/refit_2026-12-09/sofa.db (VACUUM INTO of data/sofa.db, 2026-12-09)",
+   "holdout_from": "2026-10-18",
+   "holdout_to": "2026-12-09",
+   "before": "2026-12-09",
+   "fitted_at_utc": "2026-12-10T06:36:53+00:00",
+   "script": "scripts/sofa/fit_joint_curves.py --replayed-rows (data/refit_2026-12-09/ab.py, same gate)",
+   "replay": "calibrate_from_cache --derived shots,fouls,offsides: joints from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)",
+   "operator_go": "2026-12-10 (new unit, no installed curve)",
+   "gate_n": 3499,
+   "gate_gap": 0.0018
+  },
+  "handicap_fouls|OVER@0.5": {
+   "group": "joint_curves",
+   "db_path": "data/refit_2026-12-09/sofa.db (VACUUM INTO of data/sofa.db, 2026-12-09)",
+   "holdout_from": "2026-10-18",
+   "holdout_to": "2026-12-09",
+   "before": "2026-12-09",
+   "fitted_at_utc": "2026-12-10T06:36:53+00:00",
+   "script": "scripts/sofa/fit_joint_curves.py --replayed-rows (data/refit_2026-12-09/ab.py, same gate)",
+   "replay": "calibrate_from_cache --derived shots,fouls,offsides: joints from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)",
+   "operator_go": "2026-12-10 (new unit, no installed curve)",
+   "gate_n": 764,
+   "gate_gap": 0.0036
+  },
+  "handicap_fouls|OVER@1.5": {
+   "group": "joint_curves",
+   "db_path": "data/refit_2026-12-09/sofa.db (VACUUM INTO of data/sofa.db, 2026-12-09)",
+   "holdout_from": "2026-10-18",
+   "holdout_to": "2026-12-09",
+   "before": "2026-12-09",
+   "fitted_at_utc": "2026-12-10T06:36:53+00:00",
+   "script": "scripts/sofa/fit_joint_curves.py --replayed-rows (data/refit_2026-12-09/ab.py, same gate)",
+   "replay": "calibrate_from_cache --derived shots,fouls,offsides: joints from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)",
+   "operator_go": "2026-12-10 (new unit, no installed curve)",
+   "gate_n": 1509,
+   "gate_gap": 0.0216
+  },
+  "handicap_offsides|OVER@0.5": {
+   "group": "joint_curves",
+   "db_path": "data/refit_2026-12-09/sofa.db (VACUUM INTO of data/sofa.db, 2026-12-09)",
+   "holdout_from": "2026-10-18",
+   "holdout_to": "2026-12-09",
+   "before": "2026-12-09",
+   "fitted_at_utc": "2026-12-10T06:36:53+00:00",
+   "script": "scripts/sofa/fit_joint_curves.py --replayed-rows (data/refit_2026-12-09/ab.py, same gate)",
+   "replay": "calibrate_from_cache --derived shots,fouls,offsides: joints from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)",
+   "operator_go": "2026-12-10 (new unit, no installed curve)",
+   "gate_n": 4080,
+   "gate_gap": -0.0018
+  },
+  "most_fouls|OVER@0": {
+   "group": "joint_curves",
+   "db_path": "data/refit_2026-12-09/sofa.db (VACUUM INTO of data/sofa.db, 2026-12-09)",
+   "holdout_from": "2026-10-18",
+   "holdout_to": "2026-12-09",
+   "before": "2026-12-09",
+   "fitted_at_utc": "2026-12-10T06:36:53+00:00",
+   "script": "scripts/sofa/fit_joint_curves.py --replayed-rows (data/refit_2026-12-09/ab.py, same gate)",
+   "replay": "calibrate_from_cache --derived shots,fouls,offsides: joints from the sides' marginal centres (epochs.DERIVED_MARGINAL_CENTRES_V2)",
+   "operator_go": "2026-12-10 (new unit, no installed curve)",
+   "gate_n": 493,
+   "gate_gap": 0.0581
   }
  },
  "match_won_for_fitted_from": {
@@ -53943,6 +54147,45 @@
      "realised": 0.8092,
      "realised_lo95": 0.785
     }
+   },
+   "6.5": {
+    "0.000-0.600": {
+     "n": 7007,
+     "realised": 0.5791,
+     "realised_lo95": 0.5675
+    },
+    "0.600-0.700": {
+     "n": 10510,
+     "realised": 0.7013,
+     "realised_lo95": 0.6925
+    },
+    "0.700-0.750": {
+     "n": 4959,
+     "realised": 0.7604,
+     "realised_lo95": 0.7484
+    },
+    "0.750-0.800": {
+     "n": 1425,
+     "realised": 0.7881,
+     "realised_lo95": 0.7661
+    }
+   },
+   "7.5": {
+    "0.000-0.600": {
+     "n": 22223,
+     "realised": 0.5514,
+     "realised_lo95": 0.5449
+    },
+    "0.600-0.700": {
+     "n": 13178,
+     "realised": 0.6848,
+     "realised_lo95": 0.6768
+    },
+    "0.700-0.750": {
+     "n": 2274,
+     "realised": 0.7489,
+     "realised_lo95": 0.7307
+    }
    }
   },
   "both_over_shots|UNDER": {
@@ -54050,6 +54293,199 @@
      "n": 877,
      "realised": 0.9772,
      "realised_lo95": 0.965
+    }
+   },
+   "10.5": {
+    "0.000-0.600": {
+     "n": 15468,
+     "realised": 0.5235,
+     "realised_lo95": 0.5156
+    },
+    "0.600-0.700": {
+     "n": 17362,
+     "realised": 0.6367,
+     "realised_lo95": 0.6295
+    },
+    "0.700-0.750": {
+     "n": 8963,
+     "realised": 0.7062,
+     "realised_lo95": 0.6967
+    },
+    "0.750-0.800": {
+     "n": 8001,
+     "realised": 0.76,
+     "realised_lo95": 0.7505
+    },
+    "0.800-0.825": {
+     "n": 3262,
+     "realised": 0.8004,
+     "realised_lo95": 0.7864
+    },
+    "0.825-0.850": {
+     "n": 2853,
+     "realised": 0.8202,
+     "realised_lo95": 0.8057
+    },
+    "0.850-0.875": {
+     "n": 2180,
+     "realised": 0.8436,
+     "realised_lo95": 0.8277
+    },
+    "0.875-0.900": {
+     "n": 1323,
+     "realised": 0.842,
+     "realised_lo95": 0.8214
+    },
+    "0.900-0.925": {
+     "n": 651,
+     "realised": 0.8833,
+     "realised_lo95": 0.8563
+    }
+   },
+   "12.5": {
+    "0.000-0.600": {
+     "n": 1611,
+     "realised": 0.599,
+     "realised_lo95": 0.5749
+    },
+    "0.600-0.700": {
+     "n": 5023,
+     "realised": 0.6882,
+     "realised_lo95": 0.6753
+    },
+    "0.700-0.750": {
+     "n": 5607,
+     "realised": 0.7516,
+     "realised_lo95": 0.7401
+    },
+    "0.750-0.800": {
+     "n": 8638,
+     "realised": 0.795,
+     "realised_lo95": 0.7863
+    },
+    "0.800-0.825": {
+     "n": 5725,
+     "realised": 0.8154,
+     "realised_lo95": 0.8051
+    },
+    "0.825-0.850": {
+     "n": 6319,
+     "realised": 0.8433,
+     "realised_lo95": 0.8342
+    },
+    "0.850-0.875": {
+     "n": 6238,
+     "realised": 0.8711,
+     "realised_lo95": 0.8626
+    },
+    "0.875-0.900": {
+     "n": 5338,
+     "realised": 0.8904,
+     "realised_lo95": 0.8817
+    },
+    "0.900-0.925": {
+     "n": 4068,
+     "realised": 0.9093,
+     "realised_lo95": 0.9001
+    },
+    "0.925-0.950": {
+     "n": 2278,
+     "realised": 0.9381,
+     "realised_lo95": 0.9275
+    }
+   },
+   "13.5": {
+    "0.600-0.700": {
+     "n": 1698,
+     "realised": 0.7214,
+     "realised_lo95": 0.6996
+    },
+    "0.700-0.750": {
+     "n": 2353,
+     "realised": 0.7688,
+     "realised_lo95": 0.7513
+    },
+    "0.750-0.800": {
+     "n": 4731,
+     "realised": 0.8015,
+     "realised_lo95": 0.7899
+    },
+    "0.800-0.825": {
+     "n": 3774,
+     "realised": 0.8508,
+     "realised_lo95": 0.8391
+    },
+    "0.825-0.850": {
+     "n": 4882,
+     "realised": 0.8626,
+     "realised_lo95": 0.8526
+    },
+    "0.850-0.875": {
+     "n": 5927,
+     "realised": 0.8805,
+     "realised_lo95": 0.872
+    },
+    "0.875-0.900": {
+     "n": 6128,
+     "realised": 0.9047,
+     "realised_lo95": 0.8971
+    },
+    "0.900-0.925": {
+     "n": 5286,
+     "realised": 0.9243,
+     "realised_lo95": 0.9169
+    },
+    "0.925-0.950": {
+     "n": 3435,
+     "realised": 0.9459,
+     "realised_lo95": 0.9378
+    }
+   },
+   "14.5": {
+    "0.600-0.700": {
+     "n": 456,
+     "realised": 0.7368,
+     "realised_lo95": 0.6946
+    },
+    "0.700-0.750": {
+     "n": 815,
+     "realised": 0.8,
+     "realised_lo95": 0.7712
+    },
+    "0.750-0.800": {
+     "n": 1843,
+     "realised": 0.8372,
+     "realised_lo95": 0.8197
+    },
+    "0.800-0.825": {
+     "n": 1756,
+     "realised": 0.8599,
+     "realised_lo95": 0.8429
+    },
+    "0.825-0.850": {
+     "n": 2637,
+     "realised": 0.8631,
+     "realised_lo95": 0.8495
+    },
+    "0.850-0.875": {
+     "n": 3779,
+     "realised": 0.8947,
+     "realised_lo95": 0.8845
+    },
+    "0.875-0.900": {
+     "n": 4699,
+     "realised": 0.9162,
+     "realised_lo95": 0.9079
+    },
+    "0.900-0.925": {
+     "n": 4964,
+     "realised": 0.9321,
+     "realised_lo95": 0.9248
+    },
+    "0.925-0.950": {
+     "n": 3669,
+     "realised": 0.9466,
+     "realised_lo95": 0.9388
     }
    }
   },
@@ -55778,6 +56214,50 @@
      "realised": 0.9036,
      "realised_lo95": 0.8735
     }
+   },
+   "0.5": {
+    "0.000-0.600": {
+     "n": 95358,
+     "realised": 0.4776,
+     "realised_lo95": 0.4745
+    },
+    "0.600-0.700": {
+     "n": 30703,
+     "realised": 0.6505,
+     "realised_lo95": 0.6451
+    },
+    "0.700-0.750": {
+     "n": 6669,
+     "realised": 0.7244,
+     "realised_lo95": 0.7135
+    },
+    "0.750-0.800": {
+     "n": 543,
+     "realised": 0.7624,
+     "realised_lo95": 0.7249
+    }
+   },
+   "1.5": {
+    "0.000-0.600": {
+     "n": 64156,
+     "realised": 0.5072,
+     "realised_lo95": 0.5033
+    },
+    "0.600-0.700": {
+     "n": 43805,
+     "realised": 0.6544,
+     "realised_lo95": 0.65
+    },
+    "0.700-0.750": {
+     "n": 13899,
+     "realised": 0.7262,
+     "realised_lo95": 0.7187
+    },
+    "0.750-0.800": {
+     "n": 1734,
+     "realised": 0.7751,
+     "realised_lo95": 0.7548
+    }
    }
   },
   "handicap_goal_kicks|OVER": {
@@ -56084,6 +56564,48 @@
      "n": 3068,
      "realised": 0.9475,
      "realised_lo95": 0.9391
+    }
+   },
+   "0.5": {
+    "0.000-0.600": {
+     "n": 70486,
+     "realised": 0.5036,
+     "realised_lo95": 0.4999
+    },
+    "0.600-0.700": {
+     "n": 47097,
+     "realised": 0.6494,
+     "realised_lo95": 0.6451
+    },
+    "0.700-0.750": {
+     "n": 16836,
+     "realised": 0.7214,
+     "realised_lo95": 0.7145
+    },
+    "0.750-0.800": {
+     "n": 10300,
+     "realised": 0.7696,
+     "realised_lo95": 0.7614
+    },
+    "0.800-0.825": {
+     "n": 2958,
+     "realised": 0.7945,
+     "realised_lo95": 0.7795
+    },
+    "0.825-0.850": {
+     "n": 1783,
+     "realised": 0.8418,
+     "realised_lo95": 0.8242
+    },
+    "0.850-0.875": {
+     "n": 1048,
+     "realised": 0.8511,
+     "realised_lo95": 0.8283
+    },
+    "0.875-0.900": {
+     "n": 467,
+     "realised": 0.8501,
+     "realised_lo95": 0.8149
     }
    }
   },
@@ -56668,6 +57190,59 @@
      "n": 876,
      "realised": 0.9338,
      "realised_lo95": 0.9154
+    }
+   }
+  },
+  "both_over_offsides|OVER": {
+   "0.5": {
+    "0.000-0.600": {
+     "n": 41371,
+     "realised": 0.5497,
+     "realised_lo95": 0.5449
+    },
+    "0.600-0.700": {
+     "n": 24446,
+     "realised": 0.6597,
+     "realised_lo95": 0.6538
+    },
+    "0.700-0.750": {
+     "n": 6310,
+     "realised": 0.7211,
+     "realised_lo95": 0.7099
+    },
+    "0.750-0.800": {
+     "n": 2709,
+     "realised": 0.7748,
+     "realised_lo95": 0.7587
+    },
+    "0.800-0.825": {
+     "n": 502,
+     "realised": 0.8127,
+     "realised_lo95": 0.7763
+    }
+   }
+  },
+  "most_fouls|OVER": {
+   "0": {
+    "0.000-0.600": {
+     "n": 121769,
+     "realised": 0.427,
+     "realised_lo95": 0.4243
+    },
+    "0.600-0.700": {
+     "n": 15736,
+     "realised": 0.6464,
+     "realised_lo95": 0.6389
+    },
+    "0.700-0.750": {
+     "n": 2863,
+     "realised": 0.7276,
+     "realised_lo95": 0.711
+    },
+    "0.750-0.800": {
+     "n": 1228,
+     "realised": 0.7516,
+     "realised_lo95": 0.7267
     }
    }
   }
@@ -58430,6 +59005,103 @@
    [
     "fitted_from",
     "key_limited_refit_2026_12_09_joint_centres"
+   ],
+   [
+    "new_market_curves_fitted_from",
+    "both_over_offsides|OVER@0.5"
+   ],
+   [
+    "by_market_direction_line",
+    "both_over_shots|OVER",
+    "6.5"
+   ],
+   [
+    "new_market_curves_fitted_from",
+    "both_over_shots|OVER@6.5"
+   ],
+   [
+    "by_market_direction_line",
+    "both_over_shots|OVER",
+    "7.5"
+   ],
+   [
+    "new_market_curves_fitted_from",
+    "both_over_shots|OVER@7.5"
+   ],
+   [
+    "by_market_direction_line",
+    "both_over_shots|UNDER",
+    "10.5"
+   ],
+   [
+    "new_market_curves_fitted_from",
+    "both_over_shots|UNDER@10.5"
+   ],
+   [
+    "by_market_direction_line",
+    "both_over_shots|UNDER",
+    "12.5"
+   ],
+   [
+    "new_market_curves_fitted_from",
+    "both_over_shots|UNDER@12.5"
+   ],
+   [
+    "by_market_direction_line",
+    "both_over_shots|UNDER",
+    "13.5"
+   ],
+   [
+    "new_market_curves_fitted_from",
+    "both_over_shots|UNDER@13.5"
+   ],
+   [
+    "by_market_direction_line",
+    "both_over_shots|UNDER",
+    "14.5"
+   ],
+   [
+    "new_market_curves_fitted_from",
+    "both_over_shots|UNDER@14.5"
+   ],
+   [
+    "by_market_direction_line",
+    "handicap_fouls|OVER",
+    "0.5"
+   ],
+   [
+    "new_market_curves_fitted_from",
+    "handicap_fouls|OVER@0.5"
+   ],
+   [
+    "by_market_direction_line",
+    "handicap_fouls|OVER",
+    "1.5"
+   ],
+   [
+    "new_market_curves_fitted_from",
+    "handicap_fouls|OVER@1.5"
+   ],
+   [
+    "by_market_direction_line",
+    "handicap_offsides|OVER",
+    "0.5"
+   ],
+   [
+    "new_market_curves_fitted_from",
+    "handicap_offsides|OVER@0.5"
+   ],
+   [
+    "new_market_curves_fitted_from",
+    "most_fouls|OVER@0"
+   ],
+   [
+    "by_market_direction_line",
+    "both_over_offsides|OVER"
+   ],
+   [
+    "by_market_direction_line",
+    "most_fouls|OVER"
    ]
   ],
   "removed_keys": [
@@ -63998,6 +64670,63 @@
    },
    "note": "curves of the passing units = full fit (fit_confidence arithmetic) on the new-rule replay; refitted / added / removed keys are measured against the installed file (the base file's own changes carried)"
   },
-  "note": "curves of the passing units = fit_joint_curves arithmetic (new_market_gate.fit_curve on every replay row before the holdout end) on the new-rule replay; the base file's own changes carried"
+  "note": "curves of the passing units = fit_joint_curves arithmetic (new_market_gate.fit_curve on every replay row before the holdout end) on the new-rule replay; the base file's own changes carried",
+  "added_units": [
+   {
+    "class": null,
+    "key": "both_over_offsides|OVER",
+    "line": "0.5"
+   },
+   {
+    "class": null,
+    "key": "both_over_shots|OVER",
+    "line": "6.5"
+   },
+   {
+    "class": null,
+    "key": "both_over_shots|OVER",
+    "line": "7.5"
+   },
+   {
+    "class": null,
+    "key": "both_over_shots|UNDER",
+    "line": "10.5"
+   },
+   {
+    "class": null,
+    "key": "both_over_shots|UNDER",
+    "line": "12.5"
+   },
+   {
+    "class": null,
+    "key": "both_over_shots|UNDER",
+    "line": "13.5"
+   },
+   {
+    "class": null,
+    "key": "both_over_shots|UNDER",
+    "line": "14.5"
+   },
+   {
+    "class": null,
+    "key": "handicap_fouls|OVER",
+    "line": "0.5"
+   },
+   {
+    "class": null,
+    "key": "handicap_fouls|OVER",
+    "line": "1.5"
+   },
+   {
+    "class": null,
+    "key": "handicap_offsides|OVER",
+    "line": "0.5"
+   },
+   {
+    "class": null,
+    "key": "most_fouls|OVER",
+    "line": "0"
+   }
+  ]
  }
 }
