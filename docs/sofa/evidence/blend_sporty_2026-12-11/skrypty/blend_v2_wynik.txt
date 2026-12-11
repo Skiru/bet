@@ -1,0 +1,107 @@
+
+===== basketball (post-hoc) - inner dev choice, fit 2026-10-21..2026-11-05, score 2026-11-06..2026-11-16 (681 matches)
+  variant B: inner LL gain/1000 all pairs = -0.36
+  variant C: inner LL gain/1000 all pairs = -0.57
+  chosen: B (the only variant shown on the hold-out)
+  family                          b dev (all pairs) [95%]   b hold-fitted [95%]
+  basketball:half_team_total       -0.04 [-0.23,+0.16]  c=1.31   +0.18 [-0.02,+0.40]
+  basketball:half_total            +0.12 [-0.10,+0.31]  c=1.15   +0.28 [-0.02,+0.58]
+  basketball:player_assists        +0.17 [-0.04,+0.39]  c=1.38   +0.55 [+0.25,+0.84]
+  basketball:player_blocks         +0.26 [-0.38,+1.21]  c=1.12   +1.57 [+0.50,+3.07]
+  basketball:player_fg_attempts    +0.07 [-0.13,+0.27]  c=1.08   +0.44 [+0.11,+0.76]
+  basketball:player_fg_made        +0.08 [-0.11,+0.31]  c=0.84   +0.30 [-0.04,+0.63]
+  basketball:player_fouls          +0.29 [+0.04,+0.57]  c=1.08   +0.47 [+0.15,+0.82]
+  basketball:player_ft_attempts    +0.10 [-0.12,+0.36]  c=1.49   +0.03 [-0.21,+0.36]
+  basketball:player_ft_made        +0.04 [-0.27,+0.32]  c=1.14   +0.20 [-0.17,+0.49]
+  basketball:player_points         +0.20 [-0.02,+0.41]  c=0.83   +0.26 [-0.09,+0.61]
+  basketball:player_pts_ast        +0.06 [-0.21,+0.29]  c=1.83   +0.19 [-0.22,+0.62]
+  basketball:player_pts_reb        +0.13 [-0.13,+0.37]  c=1.61   +0.38 [+0.11,+0.67]
+  basketball:player_pts_reb_ast    -0.13 [-0.38,+0.25]  c=-0.77   +0.32 [-0.13,+0.93]
+  basketball:player_reb_ast        +0.10 [-0.25,+0.44]  c=1.50   +0.32 [-0.15,+0.78]
+  basketball:player_rebounds       +0.22 [+0.01,+0.46]  c=1.17   +0.28 [-0.02,+0.60]
+  basketball:player_steals         +0.55 [+0.10,+0.97]  c=1.21   +0.73 [-0.08,+1.43]
+  basketball:player_threes         +0.31 [+0.02,+0.59]  c=1.00   +0.48 [+0.11,+0.87]
+  basketball:player_threes_attempts +0.18 [-0.02,+0.39]  c=1.15   +0.37 [+0.06,+0.70]
+  basketball:player_turnovers      +0.22 [-0.03,+0.47]  c=1.16   +0.08 [-0.25,+0.39]
+  basketball:player_twos_attempts  +0.13 [-0.09,+0.35]  c=0.78   +0.23 [-0.03,+0.52]
+  basketball:player_twos_made      +0.07 [-0.15,+0.28]  c=0.81   +0.12 [-0.18,+0.48]
+  basketball:quarter_team_total    +0.11 [-0.14,+0.33]  c=1.04   +0.24 [-0.01,+0.49]
+  basketball:quarter_total         +0.14 [-0.27,+0.47]  c=1.27   +0.35 [-0.04,+0.73]
+  basketball:team_total            -0.02 [-0.21,+0.15]  c=1.03   +0.23 [+0.06,+0.43]
+  basketball:total                 +0.04 [-0.25,+0.27]  c=1.24   +0.34 [+0.04,+0.64]
+E1 forecast, hold-out:
+  all pairs, fitted families         pairs= 57331 matches= 1300 LL fair=0.6793 blend=0.6785 gain/1000=+0.86 [-0.20,+1.85]  Brier gain/1000=+0.403 [-0.086,+0.863]  (raw p alone vs fair -8.6 [-15.4,-1.4])
+  main lines                         pairs= 32240 matches= 1300 LL fair=0.6887 blend=0.6879 gain/1000=+0.82 [-0.20,+1.85]  Brier gain/1000=+0.390 [-0.101,+0.885]  (raw p alone vs fair -8.0 [-11.5,-4.6])
+    basketball:half_team_total       pairs=  6230 matches=  968 LL fair=0.6852 blend=0.6857 gain/1000=-0.46 [-1.17,+0.32]  Brier gain/1000=-0.225 [-0.570,+0.157]  (raw p alone vs fair -15.3 [-25.8,-4.5])
+    basketball:half_total            pairs=  4994 matches= 1041 LL fair=0.6835 blend=0.6817 gain/1000=+1.76 [-0.34,+3.67]  Brier gain/1000=+0.859 [-0.158,+1.791]  (raw p alone vs fair -12.2 [-28.1,+4.0])
+    basketball:player_assists        pairs=  1330 matches=  167 LL fair=0.6870 blend=0.6876 gain/1000=-0.54 [-3.21,+2.09]  Brier gain/1000=-0.262 [-1.539,+1.008]  (raw p alone vs fair +0.1 [-8.7,+8.6])
+    basketball:player_fg_attempts    pairs=   961 matches=  113 LL fair=0.6954 blend=0.6964 gain/1000=-0.98 [-3.27,+1.19]  Brier gain/1000=-0.485 [-1.618,+0.602]  (raw p alone vs fair -4.0 [-16.3,+7.8])
+    basketball:player_fg_made        pairs=  1142 matches=  113 LL fair=0.6911 blend=0.6909 gain/1000=+0.18 [-1.85,+2.31]  Brier gain/1000=+0.092 [-0.909,+1.148]  (raw p alone vs fair -6.0 [-16.3,+3.7])
+    basketball:player_fouls          pairs=  1224 matches=  113 LL fair=0.6846 blend=0.6743 gain/1000=+10.32 [+5.34,+15.64]  Brier gain/1000=+4.997 [+2.584,+7.606]  (raw p alone vs fair +9.6 [-1.7,+20.8])
+    basketball:player_ft_attempts    pairs=  1184 matches=  113 LL fair=0.6806 blend=0.6754 gain/1000=+5.18 [-0.94,+11.69]  Brier gain/1000=+2.463 [-0.526,+5.517]  (raw p alone vs fair -15.4 [-28.5,-3.9])
+    basketball:player_ft_made        pairs=  1237 matches=  113 LL fair=0.6775 blend=0.6722 gain/1000=+5.31 [+0.38,+10.45]  Brier gain/1000=+2.558 [+0.197,+5.103]  (raw p alone vs fair -8.9 [-20.9,+1.9])
+    basketball:player_points         pairs=  1384 matches=  166 LL fair=0.6923 blend=0.6898 gain/1000=+2.55 [-0.46,+5.43]  Brier gain/1000=+1.273 [-0.228,+2.709]  (raw p alone vs fair -4.8 [-14.5,+4.6])
+    basketball:player_pts_ast        pairs=   980 matches=  164 LL fair=0.6942 blend=0.6973 gain/1000=-3.01 [-7.53,+1.74]  Brier gain/1000=-1.484 [-3.728,+0.879]  (raw p alone vs fair -9.0 [-21.1,+3.4])
+    basketball:player_pts_reb        pairs=  1127 matches=  162 LL fair=0.6933 blend=0.6911 gain/1000=+2.16 [-1.21,+5.45]  Brier gain/1000=+1.078 [-0.590,+2.709]  (raw p alone vs fair -1.6 [-11.7,+9.1])
+    basketball:player_pts_reb_ast    pairs=   442 matches=   92 LL fair=0.6945 blend=0.6949 gain/1000=-0.36 [-7.31,+6.98]  Brier gain/1000=-0.174 [-3.642,+3.488]  (raw p alone vs fair -4.5 [-22.1,+11.0])
+    basketball:player_reb_ast        pairs=   643 matches=   97 LL fair=0.6901 blend=0.6904 gain/1000=-0.27 [-4.58,+4.04]  Brier gain/1000=-0.145 [-2.263,+1.983]  (raw p alone vs fair -5.0 [-14.7,+5.7])
+    basketball:player_rebounds       pairs=  1586 matches=  168 LL fair=0.6886 blend=0.6868 gain/1000=+1.76 [-0.60,+4.23]  Brier gain/1000=+0.861 [-0.308,+2.082]  (raw p alone vs fair -4.1 [-12.1,+3.9])
+    basketball:player_steals         pairs=   522 matches=   74 LL fair=0.6640 blend=0.6581 gain/1000=+5.96 [-3.47,+14.14]  Brier gain/1000=+2.800 [-1.592,+6.652]  (raw p alone vs fair +3.3 [-9.9,+15.5])
+    basketball:player_threes         pairs=  1318 matches=  157 LL fair=0.6814 blend=0.6792 gain/1000=+2.18 [-0.11,+4.56]  Brier gain/1000=+1.046 [-0.069,+2.202]  (raw p alone vs fair -0.5 [-8.0,+7.5])
+    basketball:player_threes_attempts pairs=  1045 matches=  113 LL fair=0.6865 blend=0.6850 gain/1000=+1.59 [-0.59,+3.76]  Brier gain/1000=+0.810 [-0.239,+1.883]  (raw p alone vs fair -6.9 [-19.2,+4.6])
+    basketball:player_turnovers      pairs=  1250 matches=  113 LL fair=0.6789 blend=0.6795 gain/1000=-0.58 [-2.84,+1.42]  Brier gain/1000=-0.279 [-1.378,+0.682]  (raw p alone vs fair -12.8 [-21.9,-3.6])
+    basketball:player_twos_attempts  pairs=  1082 matches=  113 LL fair=0.6865 blend=0.6886 gain/1000=-2.09 [-7.99,+3.45]  Brier gain/1000=-1.047 [-3.980,+1.707]  (raw p alone vs fair -12.1 [-26.3,+1.2])
+    basketball:player_twos_made      pairs=  1180 matches=  113 LL fair=0.6892 blend=0.6918 gain/1000=-2.53 [-6.24,+1.34]  Brier gain/1000=-1.281 [-3.122,+0.610]  (raw p alone vs fair -12.0 [-22.8,-0.8])
+    basketball:quarter_team_total    pairs=  4412 matches=  993 LL fair=0.6854 blend=0.6854 gain/1000=+0.07 [-1.62,+1.90]  Brier gain/1000=+0.016 [-0.805,+0.916]  (raw p alone vs fair -6.6 [-14.1,+0.5])
+    basketball:quarter_total         pairs=  3632 matches=  995 LL fair=0.6825 blend=0.6817 gain/1000=+0.77 [-4.15,+5.71]  Brier gain/1000=+0.330 [-1.978,+2.638]  (raw p alone vs fair -5.0 [-17.3,+7.1])
+    basketball:team_total            pairs=  7207 matches= 1153 LL fair=0.6858 blend=0.6857 gain/1000=+0.03 [-0.59,+0.66]  Brier gain/1000=+0.016 [-0.292,+0.321]  (raw p alone vs fair -15.0 [-28.2,-1.4])
+    basketball:total                 pairs= 11072 matches= 1300 LL fair=0.6541 blend=0.6537 gain/1000=+0.44 [-2.21,+3.03]  Brier gain/1000=+0.187 [-0.902,+1.338]  (raw p alone vs fair -7.0 [-24.8,+10.9])
+E2 HOLD-OUT: {'matches': 309, 'hit': 0.56, 'mean_1_over_odds': 0.543, 'mean_pred': 0.569, 'roi_pct': 3.3, 'roi_ci': (-7.0, 13.7), 'roi_tax_pct': -9.1, 'roi_tax_ci': (-18.1, 0.0)}
+   legs by family: {'basketball:quarter_total': 131, 'basketball:player_steals': 37, 'basketball:player_twos_attempts': 36, 'basketball:player_fouls': 32, 'basketball:player_pts_reb_ast': 24, 'basketball:player_points': 9, 'basketball:player_blocks': 7, 'basketball:player_pts_ast': 7}  OVER/UNDER: {'UNDER': 304, 'OVER': 5}
+   by week ROI%: {'2026-11-16/2026-11-22': 7.8, '2026-11-23/2026-11-29': -5.8, '2026-11-30/2026-12-06': 0.8}
+E2 dev (in-sample): {'matches': 473, 'hit': 0.581, 'mean_1_over_odds': 0.548, 'mean_pred': 0.579, 'roi_pct': 5.7, 'roi_ci': (-2.6, 13.9), 'roi_tax_pct': -7.0, 'roi_tax_ci': (-14.3, 0.2)}
+reverse: hold-out weights -> dev: {'matches': 862, 'hit': 0.508, 'mean_1_over_odds': 0.502, 'mean_pred': 0.556, 'roi_pct': 0.8, 'roi_ci': (-6.2, 7.6), 'roi_tax_pct': -11.3, 'roi_tax_ci': (-17.4, -5.3)}
+  reverse E1: hold weights on dev    pairs= 81064 matches= 1575 LL fair=0.6772 blend=0.6780 gain/1000=-0.79 [-3.00,+1.50]  Brier gain/1000=-0.356 [-1.386,+0.715]  (raw p alone vs fair -19.0 [-26.4,-12.1])
+
+===== hockey_volleyball (post-hoc) - inner dev choice, fit 2026-10-21..2026-11-05, score 2026-11-06..2026-11-16 (901 matches)
+  variant B: inner LL gain/1000 all pairs = -0.98
+  variant C: inner LL gain/1000 all pairs = -1.36
+  chosen: B (the only variant shown on the hold-out)
+  family                          b dev (all pairs) [95%]   b hold-fitted [95%]
+  hockey:period_team_total         -0.10 [-0.46,+0.44]  c=1.21   +0.39 [+0.00,+0.70]
+  hockey:period_total              -0.12 [-0.69,+0.48]  c=1.19   +0.75 [+0.17,+1.37]
+  hockey:player_assists            +0.14 [-0.20,+0.51]  c=1.09   -0.02 [-0.53,+0.50]
+  hockey:player_blocked_shots      +0.83 [-0.02,+1.44]  c=1.38   +0.62 [-0.99,+1.81]
+  hockey:player_hits               +1.14 [+0.76,+1.68]  c=0.95
+  hockey:player_plus_minus         +1.05 [+0.45,+1.65]  c=2.09   +0.57 [-0.57,+1.52]
+  hockey:player_points             +0.18 [-0.23,+0.62]  c=1.14   +0.42 [-0.21,+1.08]
+  hockey:player_pp_points          +0.17 [-0.02,+0.40]  c=1.25   +0.23 [+0.01,+0.49]
+  hockey:player_shots_on_goal      +0.15 [-0.14,+0.45]  c=1.01   +0.23 [-0.17,+0.60]
+  hockey:team_total                -0.03 [-0.22,+0.15]  c=1.06   +0.21 [-0.01,+0.42]
+  hockey:total                     -0.16 [-0.48,+0.17]  c=1.16   +0.58 [+0.23,+0.93]
+  volleyball:points_total          +0.26 [-0.17,+0.82]  c=1.13   +0.06 [-0.41,+0.64]
+  volleyball:set_points_total      +0.79 [+0.03,+1.52]  c=1.46   +0.36 [-0.39,+1.39]
+  volleyball:sets_total            +0.48 [-0.01,+1.05]  c=0.97   +0.31 [-0.34,+0.97]
+E1 forecast, hold-out:
+  all pairs, fitted families         pairs= 27241 matches= 2088 LL fair=0.6064 blend=0.6058 gain/1000=+0.66 [-0.28,+1.62]  Brier gain/1000=+0.148 [-0.232,+0.538]  (raw p alone vs fair -2.4 [-5.0,+0.2])
+  main lines                         pairs= 15900 matches= 2088 LL fair=0.6475 blend=0.6467 gain/1000=+0.82 [-0.41,+1.99]  Brier gain/1000=+0.258 [-0.275,+0.775]  (raw p alone vs fair -2.8 [-5.8,+0.1])
+    hockey                           pairs= 24425 matches= 1397 LL fair=0.5996 blend=0.5988 gain/1000=+0.83 [-0.22,+1.76]  Brier gain/1000=+0.207 [-0.205,+0.583]  (raw p alone vs fair -1.7 [-4.4,+1.2])
+    volleyball                       pairs=  2816 matches=  691 LL fair=0.6655 blend=0.6663 gain/1000=-0.78 [-4.95,+3.21]  Brier gain/1000=-0.365 [-2.264,+1.520]  (raw p alone vs fair -8.4 [-18.7,+0.3])
+    hockey:period_team_total         pairs=  3841 matches=  679 LL fair=0.5878 blend=0.5873 gain/1000=+0.49 [-1.88,+2.55]  Brier gain/1000=+0.142 [-0.630,+0.806]  (raw p alone vs fair +0.5 [-3.0,+3.6])
+    hockey:period_total              pairs=  3866 matches= 1397 LL fair=0.5774 blend=0.5760 gain/1000=+1.36 [-0.66,+3.25]  Brier gain/1000=+0.275 [-0.408,+0.916]  (raw p alone vs fair +3.5 [+0.6,+6.3])
+    hockey:player_assists            pairs=  1030 matches=   74 LL fair=0.6410 blend=0.6416 gain/1000=-0.62 [-2.23,+0.96]  Brier gain/1000=-0.302 [-1.059,+0.448]  (raw p alone vs fair -7.7 [-16.5,+0.0])
+    hockey:player_plus_minus         pairs=  1107 matches=   97 LL fair=0.6326 blend=0.6314 gain/1000=+1.16 [-10.51,+12.57]  Brier gain/1000=+0.269 [-5.274,+5.597]  (raw p alone vs fair -0.1 [-10.9,+11.3])
+    hockey:player_points             pairs=  1020 matches=   74 LL fair=0.6831 blend=0.6831 gain/1000=+0.05 [-2.63,+2.76]  Brier gain/1000=+0.025 [-1.271,+1.336]  (raw p alone vs fair -1.4 [-10.7,+7.8])
+    hockey:player_pp_points          pairs=  1907 matches=  131 LL fair=0.4684 blend=0.4643 gain/1000=+4.16 [-0.26,+8.39]  Brier gain/1000=+0.915 [-0.219,+2.017]  (raw p alone vs fair -6.9 [-18.9,+5.0])
+    hockey:player_shots_on_goal      pairs=  1666 matches=  131 LL fair=0.6834 blend=0.6797 gain/1000=+3.63 [+0.64,+6.49]  Brier gain/1000=+1.779 [+0.297,+3.183]  (raw p alone vs fair -1.4 [-7.7,+5.2])
+    hockey:team_total                pairs=  5516 matches= 1266 LL fair=0.5851 blend=0.5844 gain/1000=+0.70 [+0.16,+1.20]  Brier gain/1000=+0.176 [-0.005,+0.337]  (raw p alone vs fair -7.2 [-13.1,-1.9])
+    hockey:total                     pairs=  4250 matches= 1266 LL fair=0.6327 blend=0.6345 gain/1000=-1.83 [-3.44,-0.20]  Brier gain/1000=-0.829 [-1.495,-0.167]  (raw p alone vs fair +1.2 [-5.7,+7.4])
+    volleyball:points_total          pairs=  1175 matches=  588 LL fair=0.6908 blend=0.6923 gain/1000=-1.44 [-6.01,+2.72]  Brier gain/1000=-0.708 [-2.968,+1.353]  (raw p alone vs fair -14.5 [-31.7,+2.2])
+    volleyball:set_points_total      pairs=   758 matches=  560 LL fair=0.6873 blend=0.6879 gain/1000=-0.62 [-10.05,+9.05]  Brier gain/1000=-0.101 [-4.389,+4.382]  (raw p alone vs fair -6.1 [-16.2,+3.5])
+    volleyball:sets_total            pairs=   883 matches=  443 LL fair=0.6131 blend=0.6131 gain/1000=-0.05 [-8.31,+7.83]  Brier gain/1000=-0.137 [-3.608,+3.233]  (raw p alone vs fair -2.3 [-12.9,+7.4])
+E2 HOLD-OUT: {'matches': 557, 'hit': 0.488, 'mean_1_over_odds': 0.496, 'mean_pred': 0.531, 'roi_pct': -2.3, 'roi_ci': (-11.5, 6.7), 'roi_tax_pct': -14.0, 'roi_tax_ci': (-22.1, -6.1)}
+   legs by family: {'volleyball:set_points_total': 212, 'volleyball:sets_total': 182, 'hockey:player_plus_minus': 52, 'hockey:player_shots_on_goal': 36, 'volleyball:points_total': 34, 'hockey:player_hits': 23, 'hockey:player_blocked_shots': 12, 'hockey:total': 3}  OVER/UNDER: {'OVER': 303, 'UNDER': 254}
+   by week ROI%: {'2026-11-16/2026-11-22': -8.9, '2026-11-23/2026-11-29': 1.6, '2026-11-30/2026-12-06': 1.9}
+E2 dev (in-sample): {'matches': 575, 'hit': 0.558, 'mean_1_over_odds': 0.496, 'mean_pred': 0.549, 'roi_pct': 13.4, 'roi_ci': (4.8, 22.0), 'roi_tax_pct': -0.2, 'roi_tax_ci': (-7.7, 7.4)}
+reverse: hold-out weights -> dev: {'matches': 648, 'hit': 0.449, 'mean_1_over_odds': 0.479, 'mean_pred': 0.531, 'roi_pct': -8.1, 'roi_ci': (-16.3, -0.0), 'roi_tax_pct': -19.2, 'roi_tax_ci': (-26.4, -12.0)}
+  reverse E1: hold weights on dev    pairs= 29639 matches= 1984 LL fair=0.6154 blend=0.6160 gain/1000=-0.60 [-1.85,+0.73]  Brier gain/1000=-0.314 [-0.832,+0.274]  (raw p alone vs fair -7.5 [-10.8,-4.4])
