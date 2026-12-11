@@ -2,7 +2,8 @@
 """T-BB-PROP-BLEND-FORWARD - frozen evaluation (registered 2026-12-11).
 
 PAPER forward test: nothing prints, no analyst read, no change in src/.
-Reads runs/sofa/<d>/08_refusals_sports.json and the shadow settled.json files
+Reads runs/sofa/<d>/08_refusals_sports_prestart.json when the day has it, else
+runs/sofa/<d>/08_refusals_sports.json, and the shadow settled.json files
 read-only; writes nothing:
 
     PYTHONPATH=src:. .venv/bin/python \
@@ -18,6 +19,14 @@ runs/sofa/shadow/basketball/<d>/settled.json (as extract.py of the
 a match already in the run date before --from, or kicking off before --from
 00:00Z, is out. fair = proportionally de-vigged OVER price, ours = model p of
 OVER (the row's p; OVER + UNDER = 1).
+
+Source (amended 2026-12-11, before any forward data existed): the day's
+pre-start record 08_refusals_sports_prestart.json (bet.sofa.priced_rows
+.record_prestart - per row the last version a build took before the event's
+start, with its own build clock `taken_at_utc`) when present, else the day's
+last 08_refusals_sports.json (a build after a start leaves that event's rows
+without p). "Already in an earlier run date" reads both files' events. The
+output names the file each run date used.
 
 Rule (frozen; weights fitted 2026-12-11 by skrypty/fit_nba_props.py on ALL
 pairs of run dates 2026-10-21..2026-12-04, variant B = every line of the
@@ -57,6 +66,7 @@ from typing import Any  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from bet.sofa import priced_rows as pr  # noqa: E402
 from bet.sofa import sport_day as sd  # noqa: E402
 
 TEST_ID = "T-BB-PROP-BLEND-FORWARD"
@@ -111,31 +121,51 @@ def shift(d: str, k: int) -> str:
     return (date.fromisoformat(d) + timedelta(days=k)).isoformat()
 
 
+# the pre-start record first (amended 2026-12-11), else the last build's file
+SOURCES = (pr.PRESTART_SPORTS_FILE, pr.SPORTS_FILE)
+
+
 def run_dates(start: str, end: str) -> list[str]:
-    out = sorted(p.parent.name for p in Path(RUNS).glob("20*/08_refusals_sports.json"))
+    out = sorted(
+        {p.parent.name for name in SOURCES for p in Path(RUNS).glob(f"20*/{name}")}
+    )
     return [d for d in out if len(d) == 10 and start <= d <= end]
 
 
-def load_day(d: str) -> tuple[dict[str, Any], list[dict[str, Any]]] | None:
-    path = Path(f"{RUNS}/{d}/08_refusals_sports.json")
-    if not path.exists():
-        return None
+def source_of(d: str) -> Path | None:
+    """The file a run date is read from: the pre-start record when present."""
+    for name in SOURCES:
+        path = Path(f"{RUNS}/{d}/{name}")
+        if path.exists():
+            return path
+    return None
+
+
+def _read(path: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     doc: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     cols = doc["columns"]
     rows = [dict(zip(cols, r, strict=True)) for r in doc["rows"]]
     return doc, rows
 
 
+def load_day(d: str) -> tuple[dict[str, Any], list[dict[str, Any]]] | None:
+    path = source_of(d)
+    return None if path is None else _read(path)
+
+
 def event_ids(d: str) -> set[str]:
-    day = load_day(d)
-    if day is None:
-        return set()
-    evs = day[0]["events"]
-    return {
-        str(e.get("superbet_event_id"))
-        for e in evs
-        if e.get("sport") == SPORT and e.get("superbet_event_id")
-    }
+    """Every basketball event of run date `d` in either file."""
+    out: set[str] = set()
+    for name in SOURCES:
+        path = Path(f"{RUNS}/{d}/{name}")
+        if not path.exists():
+            continue
+        out |= {
+            str(e.get("superbet_event_id"))
+            for e in _read(path)[0]["events"]
+            if e.get("sport") == SPORT and e.get("superbet_event_id")
+        }
+    return out
 
 
 def extract(start: str, end: str) -> tuple[pd.DataFrame, pd.DataFrame, Counter[str]]:
@@ -226,7 +256,9 @@ def extract(start: str, end: str) -> tuple[pd.DataFrame, pd.DataFrame, Counter[s
                         "odds": float(r["odds"]),
                         "kickoff_utc": e["kickoff_utc"],
                         "source_date": src,
-                        "price_fetched_at_utc": built or None,
+                        # the pre-start record's own clock of the row
+                        "price_fetched_at_utc": str(r.get("taken_at_utc") or built)
+                        or None,
                     }
                 )
             meta.append((key, g, src))
@@ -402,6 +434,10 @@ def main() -> int:
     }
     print(head)
     print("matches per run date:", d.groupby("run_date").sb_eid.nunique().to_dict())
+    print(
+        "source per run date:",
+        {x: p.name for x in run_dates(a.start, a.end) if (p := source_of(x))},
+    )
     print("excluded:", dict(sorted(cnt.items())))
     if a.counts_only or d.empty:
         return 0

@@ -26,6 +26,7 @@ typo is a validation error). The day is **UTC**; datetimes are UTC ISO with
 | `sport_fixtures.json` | SPORT_IDENTITY | pinned Sofascore ids of the sports' events |
 | `08_confidence_sports.json` | SPORT_CONFIDENCE | hockey / basketball / volleyball / CS2 legs |
 | `08_refusals.json`, `08_refusals_sports.json` | CONFIDENCE / SPORT_CONFIDENCE (`bet.sofa.priced_view`) | every priced row with its refusal reason - the KUPON html's folded "wszystkie wyceny tego meczu" per match, display only |
+| `08_refusals_sports_prestart.json` | SPORT_CONFIDENCE (`bet.sofa.priced_rows.record_prestart`, 2026-12-11) | per row key the last version a build took before the event's start with p and odds (`taken_at_utc`); a started event frozen - read only by the paper test T-BB-PROP-BLEND-FORWARD; a failed write is a WARN |
 | `11_coupon.json` / `.md` | COUPON_ASSEMBLY | **the coupon** |
 | `KUPON_<d>.pdf`, `KUPON_<d>.html` | PDF | **the product**; the HTML is a filterable view of the same legs - one page, one collapsible block per match, no tabs (from 2026-11-30) |
 | `stat_section.json` | COUPON_ASSEMBLY (`bet.sofa.stat_section`, from 2026-11-30) | the "Rynki statystyczne" record (football cards / corners / shots / fouls rows), append-only per key; shown inside each match's block - display only, not the coupon |

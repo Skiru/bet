@@ -4239,6 +4239,22 @@ i nogi `08_confidence_sports.json` z powodem „?”. E2E 2026-10-20 (kopia,
 `SOFA_NOW` builda): `08_confidence.json` i `.md` bajt w bajt jak przed zmianą,
 50 261 wierszy, liczniki powodów = `refused`. Test: `tests/sofa/test_priced_rows.py`.
 
+Oba pliki są przepisywane przez każdy build, więc build po starcie meczu
+(wieczorna przebudowa, pętle) zostawia jego wiersze jako `KICKED_OFF` bez p i
+kursu (12-08: z ok. 111 meczów koszykówki z propsami p miały 3). Dlatego od
+2026-12-11 SPORT_CONFIDENCE pisze obok `08_refusals_sports.json` zapis sprzed
+startu **`08_refusals_sports_prestart.json`** (`priced_rows.record_prestart`):
+te same kolumny plus `taken_at_utc` (zegar builda, który wziął wiersz); dla
+każdego klucza wiersza ostatnia wersja z p i kursem wzięta przez build, którego
+zegar był przed startem meczu (`kickoff_utc`); mecz jeszcze nierozpoczęty jest
+nadpisywany przez każdy taki build, rozpoczęty - zamrożony. Zapis atomowy;
+błąd zapisu (albo nieczytelny istniejący plik, którego wtedy nie nadpisujemy)
+to tylko `WARN` na stderr, nigdy porażka etapu. Nie czyta go żaden etap,
+bramka, strona ani rozliczenie - tylko skrypt testu papierowego
+`T-BB-PROP-BLEND-FORWARD` (gdy plik jest, zamiast `08_refusals_sports.json`).
+Nic, co się drukuje albo co czyta istniejący czytelnik, się nie zmienia.
+Test: `tests/sofa/test_priced_rows_prestart.py`.
+
 ## Wyniki na kuponie po rozliczeniu (od 2026-10-18)
 
 Gdy dzień jest rozliczony, `record_results.py` (dla każdej zapisanej daty)

@@ -1629,7 +1629,8 @@
           "quote": "- **Liczebność:** na hold-oucie same propsy (wagi B z dev, sekcja 4) dają +1,77 na 1000 par"
         }
       ],
-      "caveat": "Operator go 2026-12-11 ('WŁĄCZ!', 'TAK! RÓB WSZYSTKO!'). The prop families were chosen after the 11-17..12-04 hold-out was seen, so the +1.77 per 1000 pairs basis is inflated and power at 150 matches is ~50%. The intercept a is negative in 16 of 19 families: picks lean UNDER (72 of 73 in an in-sample smoke run) - the OVER / UNDER split is reported beside the ROI. Data trap: the script reads the day's last 08_refusals_sports.json; a rebuild after the start leaves rows without p (12-08: 1 match of ~10), so such days add few matches."
+      "caveat": "Operator go 2026-12-11 ('WŁĄCZ!', 'TAK! RÓB WSZYSTKO!'). The prop families were chosen after the 11-17..12-04 hold-out was seen, so the +1.77 per 1000 pairs basis is inflated and power at 150 matches is ~50%. The intercept a is negative in 16 of 19 families: picks lean UNDER (72 of 73 in an in-sample smoke run) - the OVER / UNDER split is reported beside the ROI. Data trap: the script reads the day's last 08_refusals_sports.json; a rebuild after the start leaves rows without p (12-08: 1 match of ~10), so such days add few matches.",
+      "amended": "2026-12-11, before any forward data existed: the source is the day's pre-start record runs/sofa/<d>/08_refusals_sports_prestart.json (bet.sofa.priced_rows.record_prestart, written by SPORT_CONFIDENCE: per row the last version a build took before the event's start with p and odds, frozen after the start; the leg's price clock is the row's taken_at_utc) when present, else the day's last 08_refusals_sports.json; 'already in an earlier run date' reads both files' events; the output names each run date's file. WEIGHTS (sha256 afe02569...) and the rule unchanged."
     }
   ]
 }

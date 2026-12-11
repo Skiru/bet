@@ -1044,8 +1044,14 @@ def build(date: str, runs_dir: str, calibration_path: Path, forecaster: Forecast
     write_atomic(Path(runs_dir) / date / ARTIFACT,
                  json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     # display only (bet.sofa.priced_rows): every priced side and its reason
-    write_atomic(Path(runs_dir) / date / priced_rows.SPORTS_FILE, priced_rows.dumps(
-        record.doc(date, doc["created_at_utc"], "SPORT_CONFIDENCE")))
+    record_doc = record.doc(date, doc["created_at_utc"], "SPORT_CONFIDENCE")
+    write_atomic(Path(runs_dir) / date / priced_rows.SPORTS_FILE,
+                 priced_rows.dumps(record_doc))
+    # the paper test's pre-start record (T-BB-PROP-BLEND-FORWARD): read by no
+    # stage; a failure to write it is a WARN, never this stage's failure
+    warn = priced_rows.record_prestart(Path(runs_dir) / date, record_doc, at, date)
+    if warn is not None:
+        print(warn, file=sys.stderr)
     code = 0 if all(s["status"] == OK for s in doc["sports"].values()) else 1
     return doc, code
 
