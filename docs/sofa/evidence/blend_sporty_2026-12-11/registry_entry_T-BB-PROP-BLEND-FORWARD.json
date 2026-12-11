@@ -1,0 +1,55 @@
+{
+  "id": "T-BB-PROP-BLEND-FORWARD",
+  "registered_on": "2026-12-11",
+  "status": "REGISTERED",
+  "hypothesis": "In basketball player props our model p carries forecast information beyond Superbet's de-vigged price: a per-family blend logistic(a + c*logit(fair) + b*(logit(ours) - logit(fair))), weights frozen on 2026-10-21..2026-12-04, forecasts the OVER/UNDER outcome with a lower log loss than the price alone on new matches. Post-hoc suspicion from the 2026-12-11 blend study (variant B chosen after the hold-out was seen; b > 0 in dev and hold-out-fitted for many prop families), not a pre-registered result. PAPER test: nothing prints, no analyst read, no src/ change.",
+  "rule": "docs/sofa/evidence/blend_sporty_2026-12-11/forward_blend_nba_props.py, WEIGHTS block sha256 afe025694f921f88de43a7f93c5c296e6c44576844714554598655049a6b5955 (json.dumps(WEIGHTS, sort_keys=True)): 19 basketball player_* families with >= 300 pairs, variant B fitted on all lines of all pairs 2026-10-21..2026-12-04 (skrypty/fit_nba_props.py); c fixed at 1 for fg_attempts, points, pts_ast, pts_reb, pts_reb_ast, reb_ast (95% match-bootstrap interval of c outside [0.5, 2.0]); never refitted. Secondary selection (reported only): per match the single side with the largest EV = p_blend x odds, odds 1.50-2.99, kept when EV > 1.",
+  "population": "Every basketball player-prop OVER/UNDER pair (any competition, about two thirds NBA) of runs/sofa/<d>/08_refusals_sports.json with run date >= 2026-12-12 and kickoff >= 2026-12-12T00:00Z, with the model p and both sides' odds, graded WIN/LOSS by bet.sofa.sport_day.grade_legs against runs/sofa/shadow/basketball/<d>/settled.json; a match counts once, from its first run date; a match already in run date 2026-12-11 is out.",
+  "data_window": {
+    "from": "2026-12-12",
+    "to": null
+  },
+  "required_n": {
+    "matches": 150,
+    "basis": "Study hold-out 2026-11-17..12-04, player props only, dev-fitted variant B weights: log-loss gain +1.77 per 1000 pairs [+0.28, +3.28], 185 matches, SE 0.764 (skrypty/fit_nba_props_wynik.txt). A 95% CI half-width equal to that effect needs ~133 matches -> 150; futility look at 75. About 10-11 prop matches a day (hold-out 10.9 on 17 run dates; 2026-12-05..12-10 counts-only 60 matches on 6 run dates) -> ~15 days, about 2026-12-27 plus settlement. Power at the hold-out effect is only ~50% (80% would need ~272 matches) and the hold-out effect is inflated by choosing the families after seeing it."
+  },
+  "evaluation": "PYTHONPATH=src:. .venv/bin/python docs/sofa/evidence/blend_sporty_2026-12-11/forward_blend_nba_props.py --from 2026-12-12 --to <last settled run date> --first-matches 150 (75 at the futility look); judged only when pending_before_cutoff is 0 and weights_sha256 matches.",
+  "stop_criterion": "PASSED when the lower bound of the primary log-loss gain (blend vs price, per 1000 pairs, 1000-draw match bootstrap) is > 0 at 150 matches; NOT_PASSED otherwise; STOPPED_FUTILE at the 75-match look if the upper bound is < 0. ROI of the selection rule (before tax, after tax 0.88 x (1+ROI) - 1, AKO-2 0.88 x (1+ROI)^2 - 1, OVER vs UNDER) is reported, never the verdict. A PASS is a talk with the operator, never a switch.",
+  "evidence": [
+    {
+      "source": "docs/sofa/evidence/blend_sporty_2026-12-11/README.md",
+      "line": 13,
+      "quote": "Przyczyną jest defekt metody, nie same dane (sekcja 3). Naprawa wybrana na dev to wariant B. Został"
+    },
+    {
+      "source": "docs/sofa/evidence/blend_sporty_2026-12-11/README.md",
+      "line": 20,
+      "quote": "Waga naszej statystyki b w koszykówce wynosi 0,0–0,3 (propsy zawodników do 0,55). Surowe p samo jest"
+    },
+    {
+      "source": "docs/sofa/evidence/blend_sporty_2026-12-11/README.md",
+      "line": 101,
+      "quote": "Na samych liniach głównych współczynnik ceny c nie jest więc identyfikowalny: suma meczu dostała"
+    },
+    {
+      "source": "docs/sofa/evidence/blend_sporty_2026-12-11/README.md",
+      "line": 127,
+      "quote": "- 304 z 309 to UNDER;"
+    },
+    {
+      "source": "docs/sofa/evidence/blend_sporty_2026-12-11/README.md",
+      "line": 146,
+      "quote": "| faule zawodnika | +0,29 [+0,04; +0,57] | +0,47 [+0,15; +0,82] | **+10,32 [+5,34; +15,64]** |"
+    },
+    {
+      "source": "docs/sofa/evidence/blend_sporty_2026-12-11/README.md",
+      "line": 147,
+      "quote": "| trójki zawodnika | +0,31 [+0,02; +0,59] | +0,48 [+0,11; +0,87] | +2,18 [−0,11; +4,56] |"
+    },
+    {
+      "source": "docs/sofa/evidence/blend_sporty_2026-12-11/README.md",
+      "line": 250,
+      "quote": "- **Liczebność:** na hold-oucie same propsy (wagi B z dev, sekcja 4) dają +1,77 na 1000 par"
+    }
+  ]
+}

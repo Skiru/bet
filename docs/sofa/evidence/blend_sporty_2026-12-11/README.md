@@ -223,3 +223,42 @@ meczów jest niska. Nie rekomenduję.
 Uruchamianie z katalogu repozytorium:
 `PYTHONPATH=src:. .venv/bin/python docs/sofa/evidence/blend_sporty_2026-12-11/skrypty/<skrypt>.py`.
 Wyniki odtwarzają się co do liczby (sprawdzone ponownym uruchomieniem).
+
+## 8. Test papierowy w przód: T-BB-PROP-BLEND-FORWARD (zgoda operatora 2026-12-11)
+
+Mimo decyzji z sekcji 7 operator zlecił **test papierowy** samych propsów zawodników koszykówki:
+nic nie drukuje, bez odczytów analityków, bez zmian w `src/`. Dane od 2026-12-12.
+
+- **Wagi zamrożone** (`skrypty/fit_nba_props.py`, wynik w `skrypty/fit_nba_props_wynik.txt`):
+  wszystkie pary 10-21..12-04 (dev + hold-out razem), 19 rodzin `player_*` z ≥ 300 parami,
+  wariant B (wszystkie linie). c ustalone na 1 tam, gdzie 95% przedział bootstrapowy c (200
+  losowań po meczach) wychodzi poza [0,5; 2,0] — 6 rodzin z wąskim zakresem ceny: fg_attempts,
+  points, pts_ast, pts_reb, pts_reb_ast, reb_ast. sha256 bloku wag (`json.dumps(WEIGHTS,
+  sort_keys=True)`): `afe025694f921f88de43a7f93c5c296e6c44576844714554598655049a6b5955`.
+- **Dni 12-05..12-11** nie były ani dopasowane, ani oceniane. Kontrola tylko licznikami
+  (`--counts-only`, 12-05..12-10): 60 meczów, 5 429 par, 57 typów, 5 meczów bez wyniku.
+- **Skrypt** `forward_blend_nba_props.py` (tylko odczyt, nic nie zapisuje). Ekstrakcja odtwarza
+  `pairs.pkl` co do pary (11-20..11-26: 73 mecze, 7 329 par). Dodatkowo odrzuca mecze obecne
+  już w dniu przed `--from` i ze startem przed `--from`.
+- **Punkt główny (statystyka):** log-loss mieszanki wobec samej ceny, wszystkie ocenione pary
+  pierwszych N meczów według startu, na 1000 par, bootstrap po meczach (1000 losowań).
+  **PASSED**, gdy dolna granica > 0 przy wymaganym n; **STOPPED_FUTILE** przy połowie n, gdy
+  górna granica < 0. PASS to rozmowa z operatorem, nigdy przełącznik.
+- **Drugorzędnie (tylko raport):** jedna noga na mecz o największym EV, kurs 1,50–2,99, EV > 1;
+  trafienie vs 1/kurs, ROI przed podatkiem, po podatku 0,88 × (1 + ROI) − 1, AKO-2
+  0,88 × (1 + ROI)² − 1; podział OVER / UNDER i ROI każdej strony osobno.
+- **Liczebność:** na hold-oucie same propsy (wagi B z dev, sekcja 4) dają +1,77 na 1000 par
+  [+0,28; +3,28] na 185 meczach (SE ≈ 0,76). Połowa szerokości przedziału równa temu efektowi
+  wymaga ok. 133 meczów, więc **n = 150 meczów**, próba daremności przy 75. Propsy to ok. 10–11
+  meczów dziennie (hold-out 10,9; 12-05..12-10 10,0), czyli ok. 15 dni (koniec ok. 12-27, plus
+  rozliczenie). Moc przy 150 meczach i efekcie +1,77 to tylko ok. 50% (80% wymagałoby ok. 270
+  meczów). Efekt z hold-outu jest zawyżony, bo rodziny wybrano po obejrzeniu wyników.
+- **Podejrzenia do obserwacji:** wyraz wolny a < 0 w 16 z 19 rodzin, więc mieszanka przechyla
+  się ku UNDER niezależnie od b (sekcja 4: 304 z 309 typów to UNDER). pts_reb_ast ma b ≈ 0,
+  czyli to sama cena przesunięta o a. W oknie kontrolnym typ ma 57 z 60 meczów.
+- **Pułapka danych:** skrypt czyta ostatnią budowę dnia. Przebudowa po starcie meczu zostawia
+  wiersze bez p i mecz wypada (12-08: 1 mecz). Przed oceną `pending_before_cutoff` musi być 0.
+- Projekt wpisu do rejestru: `registry_entry_T-BB-PROP-BLEND-FORWARD.json` (jeszcze nie
+  w `config/sofa_test_registry.json`).
+
+Ocena: `PYTHONPATH=src:. .venv/bin/python docs/sofa/evidence/blend_sporty_2026-12-11/forward_blend_nba_props.py --from 2026-12-12 --to <ostatni rozliczony dzień> --first-matches 150`.

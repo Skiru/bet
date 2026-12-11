@@ -1,0 +1,45 @@
+pairs 51543  matches 467  run dates 2026-10-21..2026-12-04
+  player_assists           pairs= 3381 matches= 439 fair sd=0.061  free c 95% [+0.94,+1.47] -> c free     a=-0.0046 c=1.2138 b=+0.3030 [+0.11,+0.48]
+  player_blocks            pairs=  559 matches= 174 fair sd=0.104  free c 95% [+0.70,+1.54] -> c free     a=-0.2343 c=1.0725 b=+0.5790 [-0.07,+1.26]
+  player_fg_attempts       pairs= 2484 matches= 294 fair sd=0.030  free c 95% [+0.04,+1.25] -> c FIXED 1  a=-0.0046 c=1.0000 b=+0.1789 [+0.01,+0.37]
+  player_fg_made           pairs= 2889 matches= 296 fair sd=0.046  free c 95% [+0.52,+1.24] -> c free     a=-0.0188 c=0.8347 b=+0.1435 [-0.06,+0.34]
+  player_fouls             pairs= 3124 matches= 296 fair sd=0.067  free c 95% [+0.79,+1.33] -> c free     a=-0.1307 c=1.0709 b=+0.3051 [+0.10,+0.52]
+  player_ft_attempts       pairs= 3024 matches= 296 fair sd=0.064  free c 95% [+1.05,+1.67] -> c free     a=-0.1854 c=1.3532 b=+0.0707 [-0.10,+0.21]
+  player_ft_made           pairs= 3129 matches= 296 fair sd=0.061  free c 95% [+0.97,+1.53] -> c free     a=-0.1538 c=1.2463 b=+0.0915 [-0.10,+0.29]
+  player_points            pairs= 3614 matches= 440 fair sd=0.019  free c 95% [+0.02,+1.70] -> c FIXED 1  a=-0.0773 c=1.0000 b=+0.2204 [+0.06,+0.37]
+  player_pts_ast           pairs= 2579 matches= 435 fair sd=0.017  free c 95% [-0.12,+1.88] -> c FIXED 1  a=-0.0836 c=1.0000 b=+0.1112 [-0.07,+0.34]
+  player_pts_reb           pairs= 3027 matches= 435 fair sd=0.017  free c 95% [+0.26,+2.37] -> c FIXED 1  a=-0.0747 c=1.0000 b=+0.2069 [-0.00,+0.36]
+  player_pts_reb_ast       pairs= 1274 matches= 267 fair sd=0.013  free c 95% [-2.79,+1.11] -> c FIXED 1  a=-0.1054 c=1.0000 b=-0.0000 [-0.24,+0.31]
+  player_reb_ast           pairs= 1771 matches= 275 fair sd=0.030  free c 95% [+0.66,+2.27] -> c FIXED 1  a=-0.0636 c=1.0000 b=+0.1445 [-0.12,+0.41]
+  player_rebounds          pairs= 4064 matches= 443 fair sd=0.047  free c 95% [+0.82,+1.52] -> c free     a=-0.0524 c=1.1249 b=+0.2415 [+0.07,+0.44]
+  player_steals            pairs= 1445 matches= 199 fair sd=0.091  free c 95% [+1.00,+1.66] -> c free     a=-0.0715 c=1.2682 b=+0.6023 [+0.23,+1.02]
+  player_threes            pairs= 3543 matches= 431 fair sd=0.079  free c 95% [+0.77,+1.23] -> c free     a=+0.0074 c=1.0011 b=+0.3674 [+0.17,+0.61]
+  player_threes_attempts   pairs= 2699 matches= 296 fair sd=0.060  free c 95% [+0.80,+1.42] -> c free     a=+0.0494 c=1.1175 b=+0.2339 [+0.04,+0.40]
+  player_turnovers         pairs= 3157 matches= 296 fair sd=0.084  free c 95% [+0.92,+1.33] -> c free     a=+0.0422 c=1.1004 b=+0.1876 [-0.01,+0.40]
+  player_twos_attempts     pairs= 2765 matches= 296 fair sd=0.044  free c 95% [+0.67,+1.37] -> c free     a=-0.1385 c=1.0375 b=+0.1558 [-0.02,+0.30]
+  player_twos_made         pairs= 3015 matches= 296 fair sd=0.062  free c 95% [+0.53,+1.13] -> c free     a=-0.0519 c=0.7881 b=+0.0719 [-0.13,+0.23]
+
+WEIGHTS = {
+    "player_assists": (-0.004574, 1.213813, 0.302985),
+    "player_blocks": (-0.234271, 1.07255, 0.578975),
+    "player_fg_attempts": (-0.004555, 1.0, 0.178937),
+    "player_fg_made": (-0.018758, 0.834709, 0.143523),
+    "player_fouls": (-0.130662, 1.070902, 0.305082),
+    "player_ft_attempts": (-0.185419, 1.353182, 0.070666),
+    "player_ft_made": (-0.153807, 1.24626, 0.091455),
+    "player_points": (-0.077349, 1.0, 0.220407),
+    "player_pts_ast": (-0.083558, 1.0, 0.111225),
+    "player_pts_reb": (-0.074697, 1.0, 0.206898),
+    "player_pts_reb_ast": (-0.105411, 1.0, -1.4e-05),
+    "player_reb_ast": (-0.063634, 1.0, 0.144532),
+    "player_rebounds": (-0.052372, 1.124924, 0.241457),
+    "player_steals": (-0.071458, 1.268178, 0.602254),
+    "player_threes": (0.007429, 1.001124, 0.367421),
+    "player_threes_attempts": (0.04941, 1.117534, 0.233863),
+    "player_turnovers": (0.042225, 1.100425, 0.187624),
+    "player_twos_attempts": (-0.138494, 1.037532, 0.155788),
+    "player_twos_made": (-0.051928, 0.78805, 0.07189),
+}
+
+hold-out props (dev B weights): 185 matches on 17 run dates (10.9/day), 19784 pairs, LL gain/1000 +1.77 [+0.28,+3.28], SE 0.764
+n for 95% half-width = effect: 133 matches; 80% power: 272 matches
