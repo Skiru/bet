@@ -591,7 +591,27 @@
     {
       "id": "T-PAPER-BB-HANDICAP-B365-OPEN",
       "registered_on": "2026-10-31",
-      "status": "RUNNING",
+      "status": "FAILED",
+      "result": {
+        "decided_on": "2026-12-11",
+        "settled_through": "2026-12-03T17:30:00Z",
+        "picks": 300,
+        "matches": 300,
+        "hit_rate": 0.44,
+        "mean_implied_p": 0.442,
+        "roi": 0.016,
+        "roi_ci95": [
+          -0.115,
+          0.144
+        ],
+        "roi_after_tax": -0.106,
+        "roi_after_tax_ci95": [
+          -0.221,
+          0.007
+        ],
+        "verdict": "FAILED: the lower 95% bound of ROI after tax (x0.88) is not above 0 at the first 300 picks - the rule is dropped. 33 picks after the judgement (not part of the verdict): ROI -38.8%.",
+        "report": "bet.sofa.paper_bb_handicap.report_pl(runs/sofa/paper/bb_handicap/ledger.json)"
+      },
       "hypothesis": "On basketball full-game point handicap, a Superbet side whose price times bet365's fair p from its OPENING price (power margin removal over both sides) exceeds 1 realises above Superbet's price after tax. Found post hoc: backtest dev 10-13..10-26 n=68 +25.3% pre-tax (+10.2% after tax), the only one of 81 non-empty test-A dev cells (besides four with n <= 3) with an untaxed CI above 0, below the backtest's own n >= 100 choice threshold; hold-out 10-27..10-30 run post hoc n=24 +36.9% (+20.5% after tax, CI includes 0).",
       "rule": "bet.sofa.paper_bb_handicap (RULE_ID PAPER-BB-HANDICAP-B365-OPEN-T0, frozen 2026-10-31, T = 0): every SHADOW_SETTLE graded basketball row family handicap, period 0, side T1 / T2, outcome WIN / LOSS (Superbet price of the last snapshot before the start); bet365 = Sofascore /event/{id}/odds/1/all, among captures taken BEFORE the start (earlier of Superbet's kickoff and Sofascore's start) the newest one holding 'Point spread', else the newest non-empty one (rule text fixed 2026-10-31, before the forward window: an empty capture never hides an earlier valid line) by paper_bb_handicap.py --capture --loop (every 15 min for games starting within 3 h; a game with no pre-start capture is excluded and counted no_b365_prestart; the backtest read a payload fetched after the game - a look-ahead the forward data does not have), non-live market 'Point spread', home choice '(+x) Name' equal to the Superbet line on the home side; fair p = power method over both initialFractionalValue prices, overround 1.00..1.25; selected when odds x p > 1. Unit stake at Superbet's price, graded by SHADOW_SETTLE's outcome; after tax a win pays odds x 0.88. Paper only: nothing staked, placed or printed. Runner: scripts/sofa/paper_bb_handicap.py.",
       "population": "Basketball games of SHADOW's snapshots (every league Superbet quotes) settled with a pinned Sofascore id and bet365 odds on Sofascore; sport day windows (sport_identity.day_window) from 2026-11-01.",
@@ -616,7 +636,40 @@
     {
       "id": "T-KUPON-LEAGUE-RATE-UNDER",
       "registered_on": "2026-10-31",
-      "status": "REGISTERED",
+      "status": "PASSED",
+      "result": {
+        "decided_on": "2026-12-11",
+        "days": "2026-11-02..2026-11-07",
+        "legs": 600,
+        "matches": 263,
+        "hit_rate": 0.8433,
+        "mean_implied_p": 0.8327,
+        "excess_pp": 5.28,
+        "ci95_pp": [
+          1.67,
+          8.8
+        ],
+        "roi": 0.0156,
+        "roi_ci95": [
+          -0.0284,
+          0.0582
+        ],
+        "roi_after_tax": -0.1063,
+        "secondary_all_forward_not_a_verdict": {
+          "legs": 3594,
+          "matches": 1674,
+          "excess_pp": 2.46,
+          "ci95_pp": [
+            0.9,
+            4.03
+          ],
+          "roi": -0.0179,
+          "roi_after_tax": -0.1358
+        },
+        "verdict": "PASSED: the lower bound of the band-matched excess is above 0 - a talk with the operator about the pool (never a stake). Not a profit: -10.6% after tax as a single. All legs are football (penalties / red-card unders).",
+        "command": "PYTHONPATH=src:. .venv/bin/python docs/sofa/evidence/kupon_od_nowa_2026-10-31/forward.py --from 2026-11-01 --to 2026-12-10 --rule L1",
+        "note": "Forward adapter (frozen load_legs / bt_lib imported unchanged, sha checked); the band reference pool is every graded leg with kickoff up to the N-th judged leg - the adapter's own definition. Report docs/sofa/evidence/kupon_forward_2026-12-11.md."
+      },
       "hypothesis": "A coupon leg whose confidence comes from the league's rate (forecast_source league_rate: penalties / red cards unders, the same number for every match of a league) realises above the other legs of its 1/odds band (band-matched excess > 0). Found in the /kupon redesign backtest: the one BH group of 1,056 dev cells; dev +3.80 pp [+0.92, +6.76] n 870, validation +7.08 [+3.42, +10.57] n 523, hold-out +5.99 [-1.38, +12.97] n 157 (not significant). As a single after the 12% tax it still lost (-12.5% / -8.4% / -11.4%).",
       "rule": "L1 of frozen_rules.json: every leg of the day's printed coupon (decision = the last printed/<ts>.json snapshot >= 30 min before kickoff, not removed by reads) with forecast_source == 'league_rate'; graded from 13_results.json / sofa_settled_row; excess = (hit - mean 1/odds) of the cell minus that of every graded leg of the window in the same 0.05 band of 1/odds, weighted by the cell's legs. Display / measurement only: /kupon keeps such legs out of its pool unless --allow-no-sample.",
       "population": "Printed coupon legs of every sport from 2026-11-01 with forecast_source league_rate (football in practice).",
@@ -641,7 +694,39 @@
     {
       "id": "T-KUPON-PRICE-RISE-DROP",
       "registered_on": "2026-10-31",
-      "status": "REGISTERED",
+      "status": "PASSED",
+      "result": {
+        "decided_on": "2026-12-11",
+        "days": "2026-11-02..2026-11-06",
+        "legs": 1000,
+        "matches": 332,
+        "hit_rate": 0.727,
+        "mean_implied_p": 0.8258,
+        "excess_pp": -5.72,
+        "ci95_pp": [
+          -9.83,
+          -1.41
+        ],
+        "roi": -0.12,
+        "roi_ci95": [
+          -0.1693,
+          -0.0672
+        ],
+        "roi_after_tax": -0.2256,
+        "secondary_all_forward_not_a_verdict": {
+          "legs": 9613,
+          "matches": 2991,
+          "excess_pp": -3.43,
+          "ci95_pp": [
+            -4.7,
+            -2.14
+          ],
+          "roi": -0.0922
+        },
+        "verdict": "CONFIRMED (PASSED): the upper bound of the excess is below 0 - a leg whose price rose > 2% before the start realises below its band; /kupon's PRICE_RISE_DROP filter stays. Population is football and tennis only (the frozen loader attaches a close price only to legs without a family field), so the set1_match caveat is moot.",
+        "command": "PYTHONPATH=src:. .venv/bin/python docs/sofa/evidence/kupon_od_nowa_2026-10-31/forward.py --from 2026-11-01 --to 2026-12-10 --rule P1_drop_lengthened",
+        "note": "Forward adapter (frozen load_legs / bt_lib imported unchanged, sha checked); the band reference pool is every graded leg with kickoff up to the N-th judged leg - the adapter's own definition. Report docs/sofa/evidence/kupon_forward_2026-12-11.md."
+      },
       "hypothesis": "A coupon leg whose Superbet price rose more than 2% between the coupon's price and the last price before the start realises below its 1/odds band at the coupon's price (the market moved against it). Backtest excess dev -3.78 pp [-5.94, -1.80] n 3,860, validation -5.70 [-9.76, -1.88] n 1,134, hold-out -3.05 [-11.31, +5.42] n 261 (not significant). Legs kept realise at their close price (excess ~0).",
       "rule": "P1 of frozen_rules.json: printed coupon legs (decision snapshot as in T-KUPON-LEAGUE-RATE-UNDER) with a pre-start close price in closing.jsonl; dropped = close_odds > 1.02 x the decision odds; excess at the decision odds vs every graded leg of the window in the same 0.05 band of 1/odds. /kupon applies it live (slip_builder.PRICE_RISE_DROP) as a quality filter from 2026-10-31; this test measures the rule, not the chat slips.",
       "population": "Printed coupon legs of every sport from 2026-11-01 with a closing.jsonl price fetched before the start.",
@@ -852,7 +937,40 @@
     {
       "id": "T-LESSER-LOSS-flag",
       "registered_on": "2026-11-11",
-      "status": "REGISTERED",
+      "status": "PASSED",
+      "result": {
+        "decided_on": "2026-12-11",
+        "mark": {
+          "first_matches": 6483,
+          "marked_legs": 3001,
+          "marked_matches": 1280,
+          "marked_roi": -0.019,
+          "marked_roi_ci95": [
+            -0.038,
+            -0.0
+          ],
+          "unmarked_roi": -0.052,
+          "marked_minus_unmarked_pp": 3.3,
+          "ci95_pp": [
+            1.3,
+            5.3
+          ]
+        },
+        "pewna": {
+          "first_matches": 5886,
+          "legs": 603,
+          "matches": 410,
+          "hit_rate": 0.891,
+          "mean_implied_p": 0.893,
+          "roi": -0.003,
+          "roi_ci95": [
+            -0.031,
+            0.024
+          ]
+        },
+        "verdict": "PASSED (mark: the marked-minus-unmarked interval lies above 0; pewna: ROI interval includes 0 and hit >= 0.87). A relative mark, not an edge: both still lose before tax (after tax about -13.7% / -12.3%). Same verdict without set1_match.",
+        "command": "PYTHONPATH=src:. .venv/bin/python scripts/sofa/measure_lesser_loss.py --from 2026-11-12 --first-matches 6483 (then 5886)"
+      },
       "hypothesis": "A printed single marked lesser_loss (bet.sofa.lesser_loss: overround < 0.086, confidence - 1/odds >= -0.047, sample_size >= 20) loses less per unit staked than an unmarked printed single; its 'pewna' tier (confidence >= 0.85) wins about 90% of the time at about its price.",
       "rule": "Printed singles of 11_coupon.json graded WIN / LOSS in 13_results.json (refund / void / unknown out), every sport; the mark recomputed by lesser_loss.annotate from the leg's printed confidence / odds and its own overround / sample_size (scripts/sofa/measure_lesser_loss.py). ROI before the tax per group: marked, pewna, unmarked.",
       "population": "Legs of the official coupon from 2026-11-12, locked legs included, a leg removed by a read excluded.",
@@ -907,7 +1025,37 @@
     {
       "id": "T-PRICE-EDGE-CELLS-FORWARD",
       "registered_on": "2026-11-20",
-      "status": "REGISTERED",
+      "status": "PASSED",
+      "result": {
+        "decided_on": "2026-12-11",
+        "window": [
+          "2026-11-21",
+          "2026-12-10"
+        ],
+        "passed_cells": [
+          {
+            "family": "F3",
+            "cell": [
+              "fair",
+              "football",
+              "2. Bundesliga"
+            ],
+            "legs": 300,
+            "edge_pp": 7.15,
+            "ci_9975_pp": [
+              0.53,
+              14.12
+            ],
+            "roi": 0.053,
+            "roi_after_tax": -0.073,
+            "note": "300 legs come from only 10 matches (18-37 legs each); the lower bound moved +0.35..+0.63 pp over six bootstrap seeds"
+          }
+        ],
+        "not_passed_cells": 14,
+        "pending_cells": 5,
+        "verdict": "PASSED per the stop criterion (one cell's lower bound above 0): a talk with the operator, never a switch. Not a profit: -7.3% after tax as a single. Confirmation registered as T-PRICE-EDGE-2BL-CONFIRM-FORWARD. The 5 pending cells are still judged at their 300 legs until 2027-02-28 and reported under this id.",
+        "command": "PYTHONPATH=src:. .venv/bin/python scripts/sofa/measure_price_edge.py --forward cells --to 2026-12-10"
+      },
       "hypothesis": "One of the 20 cells whose dev edge (win - Superbet's de-vigged p at the taken odds) was above zero on 10-13..11-09 (corners_total OVER, penalties UNDER, red cards UNDER 6-12 h, shots_total OVER 6-12 h, 2. Bundesliga, Süper Lig, Liga Portugal, Serie B, OTP Bank Liga, Ekstraklasa, LaLiga, Champions League slices) keeps a positive edge on new data. The frozen hold-out 11-10..11-19 could not judge any of them (international break: < 300 legs each); 20 of 596 dev cells is about the chance level, so the expected result is noise.",
       "rule": "Unit: a printed single of the day's coupon graded WIN / LOSS in 13_results.json (refund / unknown out), the leg's fields from 11_coupon.json (08_confidence*.json when it is missing), taken odds = 13_results odds; fair p = market_p x offered_odds / odds (football / tennis two-sided legs; legs without it never enter these cells). Cells and dimensions exactly as measure_price_edge.FORWARD_CELLS / FAMILIES (band = confidence - 1/odds, hours from the first printed/<ts>.json holding the leg to the start, over = confidence > fair p). Measure: mean edge = win - fair p.",
       "population": "Printed singles with kickoff in the window, football (every cell of the list is football, fair-priced).",
@@ -932,7 +1080,40 @@
     {
       "id": "T-PRICE-EDGE-VB-RAW-FORWARD",
       "registered_on": "2026-11-20",
-      "status": "REGISTERED",
+      "status": "NOT_PASSED",
+      "result": {
+        "decided_on": "2026-12-11",
+        "window": [
+          "2026-11-21",
+          "2026-12-10"
+        ],
+        "script_population": {
+          "legs": 300,
+          "matches": 109,
+          "win_minus_raw_price_pp": 3.56,
+          "ci95_pp": [
+            -1.15,
+            8.05
+          ],
+          "roi": 0.048,
+          "roi_after_tax": -0.078,
+          "last_kickoff": "2026-11-22T16:00:00Z"
+        },
+        "registered_population_without_set1_match": {
+          "legs": 300,
+          "matches": 111,
+          "win_minus_raw_price_pp": 3.76,
+          "ci95_pp": [
+            -0.84,
+            8.06
+          ],
+          "roi": 0.0515,
+          "roi_after_tax": -0.0747,
+          "note": "computed with the script's own judge() and seed on the legs without set1_match (scratch vb_noset1.py, not kept)"
+        },
+        "verdict": "NOT_PASSED in both populations: the lower bound is not above 0; the volleyball lead is closed.",
+        "command": "PYTHONPATH=src:. .venv/bin/python scripts/sofa/measure_price_edge.py --forward volleyball --to 2026-12-10"
+      },
       "hypothesis": "Printed volleyball singles hit above Superbet's raw price (win - 1/odds > 0). Measured 10-13..11-19: +2.3 pp (dev) / +3.1 pp (hold-out) over the de-vigged price but ROI -0.5% / +0.1% before tax - most likely the power de-vig giving the favourite less margin than Superbet holds; judged at the raw price so the de-vig cannot make it.",
       "rule": "Unit: a printed volleyball single graded WIN / LOSS in 13_results.json (refund / void / unknown out), taken odds = 13_results odds. Measure: mean (win - 1/odds).",
       "population": "Printed volleyball singles with kickoff in the window, every market, morning and late-window legs alike.",
@@ -989,7 +1170,43 @@
     {
       "id": "T-STAT-SECTION-FORWARD",
       "registered_on": "2026-11-29",
-      "status": "REGISTERED",
+      "status": "NOT_PASSED",
+      "result": {
+        "decided_on": "2026-12-11",
+        "section": {
+          "legs": 972,
+          "matches": 150,
+          "hit_minus_price_pp": -4.48,
+          "ci95_pp": [
+            -9.4,
+            0.99
+          ],
+          "roi": -0.0926,
+          "roi_ci95": [
+            -0.1894,
+            0.0176
+          ],
+          "roi_after_tax": -0.2015
+        },
+        "control": {
+          "legs": 7123,
+          "matches": 382,
+          "hit_minus_price_pp": -4.99,
+          "ci95_pp": [
+            -6.26,
+            -3.69
+          ],
+          "roi": -0.0979,
+          "roi_after_tax": -0.2062
+        },
+        "section_minus_control_pp": 0.52,
+        "section_minus_control_ci95_pp": [
+          -5.3,
+          5.99
+        ],
+        "verdict": "NOT_PASSED: the section-minus-control interval includes 0 and ROI after tax is below 0. Per the stop criterion the section goes - a request to the operator (switch STAT_SECTION_FROM_UTC); the coupon does not change.",
+        "command": "PYTHONPATH=src:. .venv/bin/python scripts/sofa/measure_stat_section.py forward --from 2026-11-30 --first-matches 150"
+      },
       "hypothesis": "Football statistics legs (cards / corners / shots / fouls) at 1.60-2.60 whose statistics' p (SHEET p_central) beats 1/odds by more than 5 pp realise better against their price than the same families and prices with p <= 1/odds, and return more than the stake after the 12% tax.",
       "rule": "bet.sofa.stat_section (stat_section_v1, frozen 2026-11-29): COUPON_ASSEMBLY records every qualifying not-started row of 08_refusals.json in runs/sofa/<d>/stat_section.json at its first sight (odds and p of that build); section = p - 1/odds > 0.05, control = p <= 1/odds; reasons KICKED_OFF, NO_PRICE, STALE_PRICE, NO_FETCHED_AT, FIXTURE_NOT_AS_SCHEDULED, NOT_SETTLEABLE, NO_FIXTURE, ALREADY_PRINTED_PREV_DAY out of both. Display only (KUPON html tab), the coupon unchanged.",
       "population": "Section and control rows of stat_section.json from 2026-11-30, graded WIN / LOSS by their key in sofa_settled_row (refund / ungraded out), at the first snapshot's odds.",
@@ -1329,6 +1546,32 @@
           "source": "docs/sofa/evidence/tor_a_reszty_srodka_2026-12-09.md",
           "line": 399,
           "quote": "## Po fakcie (trop): ściągnięcie środka do średniej rodziny"
+        }
+      ]
+    },
+    {
+      "id": "T-PRICE-EDGE-2BL-CONFIRM-FORWARD",
+      "registered_on": "2026-12-11",
+      "status": "REGISTERED",
+      "hypothesis": "The one cell that passed T-PRICE-EDGE-CELLS-FORWARD - printed football singles of 2. Bundesliga, hit minus Superbet's de-vigged price (F3 'fair') - keeps an edge above 0 on new legs. At its judgement the cell had +7.15 pp [+0.53, +14.12] (99.75%) on 300 legs from only 10 matches, ROI +5.3% before tax, -7.3% after: a confirmation on new matches is needed before anyone may speak of a pattern.",
+      "rule": "Exactly the F3 cell ('fair', 'football', '2. Bundesliga') of measure_price_edge.FORWARD_CELLS with the script's own selection, grading and edge, on legs with kickoff on or after 2026-12-12 (no leg of the judged 300 can enter).",
+      "population": "Printed football singles of 2. Bundesliga from 2026-12-12 with a de-vigged market_p, WIN / LOSS from 13_results.json.",
+      "data_window": {
+        "from": "2026-12-12",
+        "to": "2027-04-30"
+      },
+      "required_n": {
+        "legs": 300,
+        "matches": 30,
+        "basis": "The judged cell carried 30 legs a match; 300 legs at ~10 matches is too few clusters, so both counts are required (whichever comes later). 2. Bundesliga plays ~9 matches a round; winter break 12-21..01-16 - expected about mid-February 2027."
+      },
+      "evaluation": "PYTHONPATH=src:. .venv/bin/python scripts/sofa/measure_price_edge.py --forward cells --from 2026-12-12 --to <last settled day>, the F3 2. Bundesliga row (match bootstrap, the script's 99.75% level - stricter than one test needs, kept so nothing is re-coded); judged on the first legs in kickoff order once both counts are reached, extended to the full last match.",
+      "stop_criterion": "PASSED when the lower bound of the edge is above 0 - then a talk with the operator about a separate slip rule (never a curve, never a stake; a single still loses after the 12% tax unless ROI >= 13.6%, a 2-leg AKO needs ROI >= 6.6% per leg); NOT_PASSED otherwise; STOPPED_FUTILE if the counts are not reached by 2027-04-30.",
+      "evidence": [
+        {
+          "source": "config/sofa_test_registry.json",
+          "line": 0,
+          "quote": "T-PRICE-EDGE-CELLS-FORWARD result 2026-12-11: F3 2. Bundesliga edge +7.15 pp [+0.53, +14.12] n 300 legs / 10 matches"
         }
       ]
     }
