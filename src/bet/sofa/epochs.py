@@ -3945,12 +3945,22 @@ def lesser_loss_mark(date: str, build_at: datetime | None = None) -> bool:
 # T-STAT-SECTION-FORWARD (pre-registration
 # docs/sofa/evidence/sekcja_statystyczna_prereg_2026-11-29.md).
 STAT_SECTION_FROM_UTC: datetime | None = datetime(2026, 11, 30, 0, 0, tzinfo=UTC)
+# Off from 2026-12-12 00:00Z (operator 2026-12-11 "TAK! RÓB WSZYSTKO!"):
+# T-STAT-SECTION-FORWARD NOT_PASSED on its first 150 matches - section minus
+# control +0.52 pp [-5.3, +5.99], section ROI -9.26% [-18.94, +1.76] before
+# the tax, -20.15% after (config/sofa_test_registry.json result 2026-12-11);
+# its stop criterion withdraws the section. Days 11-30..12-11 keep it on a
+# rebuild; nothing on the coupon changes.
+STAT_SECTION_UNTIL_UTC: datetime | None = datetime(2026, 12, 12, 0, 0, tzinfo=UTC)
 
 
 def stat_section(date: str, build_at: datetime | None = None) -> bool:
     """Does the build record the statistics-market section
-    (STAT_SECTION_FROM_UTC on the day being built and the build clock)?"""
-    return _audit_1023_on(STAT_SECTION_FROM_UTC, date, build_at)
+    (STAT_SECTION_FROM_UTC on the day being built and the build clock, and
+    not yet STAT_SECTION_UNTIL_UTC by the same two)?"""
+    if not _audit_1023_on(STAT_SECTION_FROM_UTC, date, build_at):
+        return False
+    return not _audit_1023_on(STAT_SECTION_UNTIL_UTC, date, build_at)
 
 
 # What a national football side and a tennis Finals player play for - a

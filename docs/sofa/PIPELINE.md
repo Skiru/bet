@@ -3197,6 +3197,10 @@ niego 08).
     księga bez zmian.** Pomiar: −3,2% [−5,1; −1,3] przed podatkiem, −14,8% po,
     przewagi nad ceną nie ma (`docs/sofa/evidence/sekcja_statystyczna_prereg_2026-11-29.md`);
     test `T-STAT-SECTION-FORWARD` zostawia albo wycofuje sekcję.
+    **Wyłączona od 2026-12-12 00:00Z** (`epochs.STAT_SECTION_UNTIL_UTC`,
+    operator 2026-12-11 „TAK! RÓB WSZYSTKO!”): test NIEZALICZONY na 150
+    meczach - sekcja − kontrola +0,52 pp [−5,3; +5,99], ROI −9,26% przed
+    podatkiem, −20,15% po. Dni 11-30..12-11 przy przebudowie zachowują sekcję.
   - `lesser_loss` na nodze i podsumowanie `lesser_loss` w dokumencie (od
     `epochs.LESSER_LOSS_MARK_FROM_UTC` = 2026-11-11 14:55Z - operator przesunął
     z 11-12 00:00Z („WŁĄCZ TERAZ I PRZEBUDUJ"); prośba operatora

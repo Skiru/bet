@@ -534,7 +534,7 @@ Annotation only: nothing added, removed, re-ranked; no confidence moves; no
 ledger group. `docs/sofa/evidence/mniej_zle_nogi_2026-11-11.md`;
 pre-registered `T-LESSER-LOSS-flag` (`scripts/sofa/measure_lesser_loss.py`).
 
-### Statistics-market section (2026-11-30 00:00Z, `STAT_SECTION_FROM_UTC`; operator 2026-11-29 "ZRÓB WSZYSTKO"; display only, no ledger group)
+### Statistics-market section (2026-11-30 00:00Z, `STAT_SECTION_FROM_UTC`; operator 2026-11-29 "ZRÓB WSZYSTKO"; display only, no ledger group) - OFF from 2026-12-12 00:00Z (`STAT_SECTION_UNTIL_UTC`)
 
 `bet.sofa.stat_section`: football cards / corners / shots / fouls (no player
 props, no goals) at 1.60-2.60 with p_central - 1/odds > 0.05, recorded by
@@ -550,6 +550,11 @@ no corners x sample >= 0/10/20) found no cell above 0 in both halves; player
 props in the band -26%. `T-STAT-SECTION-FORWARD` (first 150 section matches):
 stays only if section - control > 0 AND ROI after tax > 0 - withdrawal
 expected. `docs/sofa/evidence/sekcja_statystyczna_prereg_2026-11-29.md`.
+**Judged 2026-12-11: NOT_PASSED** - 150 matches / 972 legs, section minus
+control +0.52 pp [-5.3, +5.99], section ROI -9.26% [-18.94, +1.76] before the
+tax, -20.15% after. Withdrawn per its stop criterion (operator 2026-12-11 "TAK!
+RÓB WSZYSTKO!"): `STAT_SECTION_UNTIL_UTC` 2026-12-12 00:00Z, by the day and the
+build clock; 11-30..12-11 keep the section on a rebuild.
 
 ### Group stakes flags, national football + tennis Finals (2026-11-19 00:00Z, `STAKES_GROUPS_FROM_UTC`; operator 2026-11-18; display only, no ledger group)
 

@@ -1204,7 +1204,7 @@
           -5.3,
           5.99
         ],
-        "verdict": "NOT_PASSED: the section-minus-control interval includes 0 and ROI after tax is below 0. Per the stop criterion the section goes - a request to the operator (switch STAT_SECTION_FROM_UTC); the coupon does not change.",
+        "verdict": "NOT_PASSED: the section-minus-control interval includes 0 and ROI after tax is below 0. Per the stop criterion the section goes: off from 2026-12-12 00:00Z (epochs.STAT_SECTION_UNTIL_UTC, operator 2026-12-11); the coupon does not change.",
         "command": "PYTHONPATH=src:. .venv/bin/python scripts/sofa/measure_stat_section.py forward --from 2026-11-30 --first-matches 150"
       },
       "hypothesis": "Football statistics legs (cards / corners / shots / fouls) at 1.60-2.60 whose statistics' p (SHEET p_central) beats 1/odds by more than 5 pp realise better against their price than the same families and prices with p <= 1/odds, and return more than the stake after the 12% tax.",

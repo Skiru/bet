@@ -136,6 +136,18 @@ def test_switch_from_next_day() -> None:
         2026, 11, 29, 23, 59, tzinfo=UTC)) is False
 
 
+def test_switch_off_from_2026_12_12() -> None:
+    """T-STAT-SECTION-FORWARD NOT_PASSED: the section stops on 12-12 00:00Z,
+    by the day and the build clock; earlier days keep it on a rebuild."""
+    late = datetime.datetime(2026, 12, 12, 6, 0, tzinfo=UTC)
+    assert epochs.STAT_SECTION_UNTIL_UTC == datetime.datetime(2026, 12, 12, tzinfo=UTC)
+    assert epochs.stat_section("2026-12-12", late) is False
+    assert epochs.stat_section("2026-12-13", late) is False
+    assert epochs.stat_section("2026-12-11", late) is True
+    assert epochs.stat_section("2026-12-12", datetime.datetime(
+        2026, 12, 11, 23, 59, tzinfo=UTC)) is True
+
+
 def test_caption_says_no_edge() -> None:
     text = ss.caption()
     assert "Przewagi nad ceną nie ma" in text and "-3.2%" in text
