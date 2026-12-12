@@ -1621,6 +1621,27 @@ Evidence `docs/sofa/evidence/statystyka_2026-12-04/`; gate as in (a) "Statistics
   worse) and a history curve for player keys (+5.4e-3 worse; legs >= 0.70 realise 0.608 at 0.756)
   declined.
 
+### /kupon slip audit 2026-12-12: measured and declined (`docs/sofa/history/AUDYT_KUPON_2026-12-12.md`)
+
+Train < 11-15, test >= 11-15, day-block bootstrap; all epoch groups pooled (a dependence / selection
+check, not a ledger result). Nothing installed.
+- **Leg correlation:** residual rho same day +0.001, same competition + family +0.003 (265k legs);
+  /kupon-like random slips hit = product of confidences (2 legs +0.008 [-0.002, +0.017], 3 legs
+  +0.006 [-0.007, +0.016]); product^a fit a = 0.95 / 1.00, test log loss unchanged; diversifying
+  families / competitions / directions no gain - declined.
+- **Chance rule:** 0.5 conf + 0.5 de-vigged price +0.0003 [-0.0002, +0.0007] log loss, price alone
+  worse (+0.0017) - min(confidence, 1/odds) stays. Gates overround < 0.06, sample_hit vs confidence,
+  odds band, leg count 2/3/4 for ~2: no pass (2 > 3 < 4 not monotone). Leads only (test split, no
+  train check): model_p within 0.10 of sample_hit +0.008 [+0.001, +0.016]; price_gap legs +0.029.
+- **Price drifted out > 2% by the close:** hit 0.733 vs confidence 0.782 (train, n 4,330), 0.742 vs
+  0.769 (test, n 8,086) - confirms /kupon's existing "fresh price rose > 2% -> out" rule.
+- **Confidence 0.70-0.90 / odds 1.12-1.45:** football 0.777 -> 0.782; AUC within odds band 0.51-0.52
+  in every sport (the ceiling of leg selection). Basketball over-promises: 0.736 -> 0.660, -7.6 pp
+  [-13.6, -3.1] (n 438), side markets (winner T2, double chance, 1x2, h1_dnb); logit offset -0.30
+  fitted < 11-20: test log loss -0.017 [-0.039, +0.004] - not passed; re-measure at n >= 300 test
+  legs. Hockey period_total_p1 OVER +0.08: -0.0018 [-0.0039, -0.0000] - candidate key for the next
+  sport refit. Small player families tackle / assist / foul ECE 0.06-0.08 (n 79-328).
+
 ## (e) Open questions, not modelled yet, before the next refit
 
 - **Track A items 2-3 pre-registered 2026-12-09** (T-TRACK-A-CENTRE-SHRINK-FORWARD,
