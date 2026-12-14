@@ -733,6 +733,30 @@ def test_m16_s0_uses_counts_r_f(study: mm.Study) -> None:
     assert doc["gates"]["S0"]["note"].startswith(want)
 
 
+def test_cr_fb4_u_report_of_a_u_k_family_gates_s0_on_its_own_boot(
+    study: mm.Study,
+) -> None:
+    # R1: run 1 is U only; its report must gate S0 on the U boot and say "U"
+    ad = FakeAdapter(per_month=3)
+    spec = dataclasses.replace(SPEC_F1, levels=("U", "K"))
+    ad.specs = {"F1": spec}
+    mm.cmd_baseline(study, ad, "F1")
+    mm.cmd_features(study, ad, "F1")
+    mm.cmd_fit(study, ad, "F1", "U")
+    cnt = mm.cmd_count(study, ad, "F1")
+    mm.cmd_boot(study, ad, "F1", "U", 1, "", "")
+    mm.cmd_placebo(study, ad, "F1", 2, 1, level="U")
+    doc = mm.cmd_report(study, ad, "F1", False, None, level="U")
+    assert doc["level"] == "U" and doc["delta_U"] == doc["delta_K"]
+    s0 = doc["gates"]["S0"]
+    assert s0["pass"] is not None
+    assert s0["note"].startswith(
+        f"U {doc['delta_U']['point'] / cnt['r_f']['dev']:.2e}/row"
+    )
+    raport = (study.root / "football" / "raport_F1.md").read_text()
+    assert "Delta_f (U, rozwój)" in raport
+
+
 def test_report_refuses_a_boot_or_placebo_of_an_earlier_run(study: mm.Study) -> None:
     ad = FakeAdapter(per_month=3)
     _dev_chain(study, ad, "F1")

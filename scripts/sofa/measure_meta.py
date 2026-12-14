@@ -3633,7 +3633,12 @@ def cmd_report(
         raise GuardRefusalError(
             f"report: {stale} not from the family's latest run {last} (G3)"
         )
-    u = rd("boot", "U") if "U" in spec.levels and lv != "U" else None
+    if "U" in spec.levels and lv != "U":
+        u = rd("boot", "U")
+    elif lv == "U" and tuple(spec.levels) != ("U",):
+        u = k  # CR-FB-4: a U report of a U != K family gates S0 on its own boot
+    else:
+        u = None
     cnt = _counts_entry(study, family)
     kind = spec.markets[spec.primary_market]
     v = cnt.get("v_primary_exam")
@@ -3787,7 +3792,8 @@ def polish_report(doc: Mapping[str, Any]) -> str:
     k = doc["delta_K"]
     lines += [
         "",
-        f"Delta_f (K, rozwój): {k['point']:.3e}, górna 95% {k['upper95']:.3e}, "
+        f"Delta_f ({doc.get('level', 'K')}, rozwój): {k['point']:.3e}, "
+        f"górna 95% {k['upper95']:.3e}, "
         f"połowy {k['half1']:.3e} / {k['half2']:.3e}, mecze {k['n_events']}.",
         "Liczby z pliku `gates_" + doc["family"] + ".json`.",
         "",
