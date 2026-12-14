@@ -27,6 +27,7 @@ import argparse
 import ast
 import hashlib
 import importlib
+import inspect
 import json
 import math
 import subprocess
@@ -126,6 +127,8 @@ REPS = 2000
 SEED = 0
 PLACEBO_DEV = 200
 PLACEBO_EXAM = 20
+MIN_VARYING_ROWS = 200  # R17 (i): fit beta only with >= 200 rows off the fitting mode
+Z_CLIP = 4.0  # R17 (ii): |z| <= 4 in fit and prediction
 MAX_RUNS = 3
 ALPHA = 0.05
 BONFERRONI = ALPHA / len(FAMILIES)
@@ -488,6 +491,11 @@ class SportAdapter(Protocol):
 #   fake_draw(family, market, c_r, aux, rng)     fake exam y of kind "custom"
 #   variance(family, frame, mask) -> float       s.9 v for kind "custom"
 #   s6_check(family) -> (ok, source)             S6 evidence (s.10)
+#   effect(family, frame, c_r, c_c) -> float     s.9 c* of `count` (CR-TCV-3)
+#   exam_row_filter(family, frame, y) -> mask    R14: a data-quality filter
+#       found in development, applied to the exam rows ONLY inside `exam`
+#       (after unsealing, fake and real alike); True = keep. Its source md5
+#       is frozen into frozen_<F>.json and checked before the exam opens.
 
 
 def load_adapter(sport: str) -> SportAdapter:
@@ -763,6 +771,29 @@ class MarketFit:
     cand_raw: list[float] = field(default_factory=list)  # unshrunk
     # feature centring (R3): mean of the FITTING rows; empty = 0 (old files)
     mean: list[float] = field(default_factory=list)
+    # R15: mean link c of the fitting rows the R arm (and a replace-mode
+    # candidate) was centred on; ``r`` / ``cand`` are stored back in the
+    # uncentred (a, b - 1) form, so every reader is unchanged (0 = old file)
+    r_link_mean: float = 0.0
+    cand_link_mean: float = 0.0
+    # R17 (i): features pinned at beta = 0 in this fit (fewer than
+    # MIN_VARYING_ROWS fitting rows off the fitting mode)
+    thin: list[int] = field(default_factory=list)
+
+
+def _rows_off_mode(xp: F64) -> npt.NDArray[np.int64]:
+    """R17 (i) as refined 2026-12-14: per column, the number of fitting rows
+    whose value differs from the column's most frequent value (rounded to
+    1e-9). A zero-inflated feature (F6: 62% exact zeros) has a mean above 0,
+    so "off the mean" would count nearly every row; "off the mode" counts the
+    rows that actually carry information."""
+    out = np.zeros(xp.shape[1], dtype=np.int64)
+    for j in range(xp.shape[1]):
+        col = np.round(xp[:, j], 9)
+        vals, counts = np.unique(col, return_counts=True)
+        mode = vals[int(np.argmax(counts))]
+        out[j] = int(np.sum(col != mode))
+    return out
 
 
 def standardise(x: F64, fit: MarketFit) -> F64:
@@ -770,7 +801,8 @@ def standardise(x: F64, fit: MarketFit) -> F64:
     second-stage beta has no intercept, so a feature's mean never acts as a
     recalibration; the exam uses the means / sds frozen from development."""
     mu = np.asarray(fit.mean) if fit.mean else np.zeros(x.shape[1])
-    return np.asarray((x - mu) / np.asarray(fit.sd), dtype=float)
+    z = (x - mu) / np.asarray(fit.sd)
+    return np.asarray(np.clip(z, -Z_CLIP, Z_CLIP), dtype=float)  # R17 (ii)
 
 
 def _kind_tau(spec: FamilySpec, kind: str) -> float:
@@ -781,13 +813,49 @@ def _kind_tau(spec: FamilySpec, kind: str) -> float:
     return TAU[kind]
 
 
-def _design_r(kind: str, eta_base: F64, a_only: bool = False) -> tuple[F64, F64]:
-    """Offset and design of the R arm: (1, link c) with theta = (a, b - 1);
-    a only (log s_R = a + log s) for spread and spread-like markets (s.6)."""
+def fit_recalibration(
+    kind: str,
+    y: F64,
+    eta_base: F64,
+    cluster: I64,
+    aux: F64,
+    tau: float,
+    a_only: bool = False,
+    custom: Callable[[F64], F64] | None = None,
+) -> tuple[F64, F64, F64, float]:
+    """The R arm's recalibration link c_R = a + b link c, shrunk toward
+    (0, 1) (s.6, D-M11) without moving the level (ruling R15).
+
+    The design is centred on the fitting rows' mean link m:
+    link c_R = link c + a_c + s (link c - m), s = b - 1. (1) (a_c, s) are
+    fitted jointly (Newton, cluster SE); (2) s is shrunk with its own SE;
+    (3) a_c is refitted with s fixed at its shrunk value (offset link c +
+    s (link c - m)) and shrunk with its conditional SE - the level is the
+    fitting rows' own whatever the slope's shrink (Poisson score: sum c_R =
+    sum y). Uncentred, a's SE grew with |m| (points ~ log 113) and the
+    separate shrink sent a to 0 while b - 1 survived, biasing c_R
+    (B1: sum c_R / sum c = 0.757). a-only arms (spread, ``r_a_only``) have
+    no slope: one coefficient, the level itself.
+
+    Returns (coefficients, SE, unshrunk coefficients, m); coefficients in
+    the uncentred (a, b - 1) form (a = a_c - s m) read by ``_r_eta``."""
     n = len(eta_base)
     if kind == "spread" or a_only:
-        return eta_base, np.ones((n, 1))
-    return eta_base, np.column_stack([np.ones(n), eta_base])
+        th, se = fit_glm(kind, y, eta_base, np.ones((n, 1)), cluster, aux, custom)
+        return shrink(th, se, tau), se, th, 0.0
+    m = float(np.mean(eta_base)) if n else 0.0
+    dev = eta_base - m
+    th, se = fit_glm(
+        kind, y, eta_base, np.column_stack([np.ones(n), dev]), cluster, aux, custom
+    )
+    s_sh = float(shrink(th[1:], se[1:], tau)[0])
+    a_hat, a_se = fit_glm(
+        kind, y, eta_base + s_sh * dev, np.ones((n, 1)), cluster, aux, custom
+    )
+    a_sh = float(shrink(a_hat, a_se, tau)[0])
+    coef = np.array([a_sh - s_sh * m, s_sh])
+    raw = np.array([float(th[0]) - float(th[1]) * m, float(th[1])])
+    return coef, np.array([float(a_se[0]), float(se[1])]), raw, m
 
 
 def _r_eta(kind: str, eta_base: F64, r: Sequence[float]) -> F64:
@@ -854,10 +922,10 @@ def fit_market(
     tau = _kind_tau(spec, kind)
     a_only = spread_like(spec, kind)
     eta_base = link(kind, centre)
-    off, z = _design_r(kind, eta_base, a_only)
-    r, r_se = fit_glm(kind, y, off, z, cluster, aux, custom)
-    r_s = shrink(r, r_se, tau)
-    eta_r = off + z @ r_s
+    r_s, r_se, r, r_m = fit_recalibration(
+        kind, y, eta_base, cluster, aux, tau, a_only, custom
+    )
+    eta_r = _r_eta(kind, eta_base, r_s.tolist())
     xp = _prep_x(spec, x, eta_r)
     k = xp.shape[1]
     if spec.mode == "offset":  # no free coefficient: c' = c_R exp(x)
@@ -871,12 +939,14 @@ def fit_market(
             n_fit=len(y),
             r_raw=r.tolist(),
             cand_raw=r.tolist(),
+            r_link_mean=r_m,
+            cand_link_mean=r_m,
         )
     if spec.mode == "replace":
         sd = [1.0] * k
-        off_c, z_c = _design_r(kind, eta_base + xp[:, 0], a_only)
-        c, c_se = fit_glm(kind, y, off_c, z_c, cluster, aux, custom)
-        cand = shrink(c, c_se, tau)
+        cand, c_se, c, c_m = fit_recalibration(
+            kind, y, eta_base + xp[:, 0], cluster, aux, tau, a_only, custom
+        )
         return MarketFit(
             kind,
             r_s.tolist(),
@@ -887,6 +957,8 @@ def fit_market(
             n_fit=len(y),
             r_raw=r.tolist(),
             cand_raw=c.tolist(),
+            r_link_mean=r_m,
+            cand_link_mean=c_m,
         )
     if inherit_from is not None:  # beta of another market on this market's c_R
         sd = list(inherit_from.sd)
@@ -903,14 +975,21 @@ def fit_market(
             r_raw=r.tolist(),
             cand_raw=[*r.tolist(), *beta.tolist()],
             mean=list(inherit_from.mean),
+            r_link_mean=r_m,
+            cand_link_mean=r_m,
         )
     # centred and scaled on the fitting rows only (R3); a constant column is
-    # all zero after centring and pinned at 0
+    # all zero after centring and pinned at 0. R17: z clipped at |z| <= 4,
+    # and a feature with fewer than MIN_VARYING_ROWS fitting rows off its
+    # fitting mean is pinned at beta = 0 (c' = c_R; listed in ``thin``)
     mu = np.mean(xp, axis=0) if len(xp) else np.zeros(k)
     sdv = np.std(xp, axis=0) if len(xp) else np.ones(k)
     sd = [float(s) if s > 1e-12 else 1.0 for s in sdv]
-    zc = (xp - mu) / np.asarray(sd)
+    varying = _rows_off_mode(xp) if len(xp) else np.zeros(k)
+    thin = [j for j in range(k) if int(varying[j]) < MIN_VARYING_ROWS]
+    zc = np.clip((xp - mu) / np.asarray(sd), -Z_CLIP, Z_CLIP)
     zc[np.abs(zc) < 1e-12] = 0.0
+    zc[:, thin] = 0.0
     b, b_se = fit_glm(kind, y, eta_r, zc, cluster, aux, custom)
     b_s = shrink(b, b_se, tau)
     return MarketFit(
@@ -924,6 +1003,9 @@ def fit_market(
         r_raw=r.tolist(),
         cand_raw=[*r.tolist(), *b.tolist()],
         mean=[float(v) for v in mu],
+        r_link_mean=r_m,
+        cand_link_mean=r_m,
+        thin=thin,
     )
 
 
@@ -984,12 +1066,17 @@ def fit_fold(
     for m in spec.totals:
         kind = spec.markets[m]
         sel = use & (frame.market == m)
-        off, z = _design_r(kind, link(kind, frame.centre[sel]), spread_like(spec, kind))
         cust = custom_for(m, frame.aux[sel], y[sel]) if custom_for else None
-        r, r_se = fit_glm(
-            kind, y[sel], off, z, frame.cluster[sel], frame.aux[sel], cust
+        r_s, r_se, r, r_m = fit_recalibration(
+            kind,
+            y[sel],
+            link(kind, frame.centre[sel]),
+            frame.cluster[sel],
+            frame.aux[sel],
+            _kind_tau(spec, kind),
+            spread_like(spec, kind),
+            cust,
         )
-        r_s = shrink(r, r_se, _kind_tau(spec, kind))
         fits[m] = MarketFit(
             kind,
             r_s.tolist(),
@@ -1001,6 +1088,8 @@ def fit_fold(
             n_fit=int(sel.sum()),
             r_raw=r.tolist(),
             cand_raw=r.tolist(),
+            r_link_mean=r_m,
+            cand_link_mean=r_m,
         )
     return fits
 
@@ -1550,25 +1639,81 @@ def load_y(path: Path, n: int) -> F64:
     return out
 
 
+def exam_block(frame: Frame) -> tuple[int, int, str]:
+    """(first row, rows, sha256 of the keys) of the frame's exam rows. The
+    exam window ends at END_TS and the frame is sorted by start, so the exam
+    rows are its contiguous tail (anything else raises)."""
+    ex = np.flatnonzero(frame.split == "exam")
+    first = int(ex[0]) if len(ex) else len(frame)
+    if len(ex) and not np.array_equal(ex, np.arange(first, len(frame))):
+        raise GuardRefusalError("exam rows are not the frame's contiguous tail")
+    h = hashlib.sha256()
+    for col in (frame.event_id, frame.market, frame.subject, frame.side):
+        h.update(np.ascontiguousarray(col[first:]).tobytes())
+        h.update(b"|")
+    return first, len(ex), h.hexdigest()
+
+
+def exam_index_doc(frame: Frame, rel: str) -> dict[str, Any]:
+    first, n, keys = exam_block(frame)
+    return {
+        "_doc": "R14: the exam rows of the baseline the sealed y_exam indexes "
+        "(rows of y_exam = positions in that frame). A development rebuild "
+        "keeps these keys and order; the exam maps a sealed row r to "
+        "r - first_exam_row + the current first exam row.",
+        "sealed_file": rel,
+        "first_exam_row": first,
+        "n_exam_rows": n,
+        "keys_sha256": keys,
+    }
+
+
+def _sealed_file_problems(study: Study, path: Path) -> list[str]:
+    """The seal of one exam file, checked without reading a byte: listed in
+    the manifest, chmod 000, of its recorded size (its sha256 is checked by
+    the exam's Unsealer, the only reader)."""
+    rel = path.relative_to(study.root).as_posix()
+    e = guard.load_manifest(study.seal_manifest).get(rel)
+    if e is None:
+        return [f"{rel}: not in the seal manifest"]
+    if not guard.is_sealed(path):
+        return [f"{rel}: seal broken"]
+    if path.stat().st_size != e["size"]:
+        return [f"{rel}: size differs from the manifest"]
+    return []
+
+
 def write_outcomes(
     study: Study, family: str, frame: Frame, y_map: Mapping[RowKey, float]
 ) -> dict[str, int]:
     """y of burn-in + dev rows to y_dev, exam rows to y_exam (sealed, G2);
-    warm-up / burned / no-exam outcomes are not kept."""
+    warm-up / burned / no-exam outcomes are not kept. A sealed y_exam is
+    never rewritten (R14): a development rebuild writes y_dev only and
+    leaves the sealed file byte-identical (``cmd_baseline`` checks the exam
+    rows first)."""
     y = align(frame, {k: (v,) for k, v in y_map.items()}, 1)[:, 0]
     has = np.isfinite(y)
     dev = has & np.isin(frame.split, ("burnin", "dev"))
     exam = has & (frame.split == "exam")
+    p = study.path(family, "y_exam", ext="npz")
+    sealed = PERIODS[family].exam is not None and p.exists()
+    if sealed:
+        probs = _sealed_file_problems(study, p)
+        if probs:
+            raise GuardRefusalError(f"{p.name}: {probs[0]} - never rewritten (G2)")
     save_array(
         study.path(family, "y_dev", ext="npz"), row=np.flatnonzero(dev), y=y[dev]
     )
     out = {"dev": int(dev.sum()), "exam": int(exam.sum())}
-    if PERIODS[family].exam is not None:
-        p = study.path(family, "y_exam", ext="npz")
-        if p.exists() and guard.is_sealed(p):
-            raise GuardRefusalError(f"{p}: already sealed, never rewritten")
+    if PERIODS[family].exam is not None and not sealed:
         save_array(p, row=np.flatnonzero(exam), y=y[exam])
         guard.seal([p], study.root, study.seal_manifest)
+        write_json(
+            study.path(family, "exam_index"),
+            exam_index_doc(frame, p.relative_to(study.root).as_posix()),
+        )
+    if sealed:
+        out["exam"] = -1  # kept sealed, not counted (never re-read)
     return out
 
 
@@ -2621,6 +2766,8 @@ class DevResult:
     choice: dict[int, float | None]
     g_star: float | None
     final: dict[str, MarketFit]
+    # R17 (i): grid value -> predicted month -> market -> pinned features
+    thin: dict[str, dict[str, dict[str, list[int]]]] = field(default_factory=dict)
 
 
 def _wf_select(
@@ -2630,16 +2777,26 @@ def _wf_select(
     y: F64,
     custom_for: CustomFor = None,
     custom: CustomLoss | None = None,
+    thin: dict[str, dict[str, dict[str, list[int]]]] | None = None,
 ) -> tuple[F64, F64, I64, dict[int, float | None]]:
     """Walk-forward for every grid value on the common rows, the grid choice
-    per month from earlier months only (s.7 (b)), the chosen candidate."""
+    per month from earlier months only (s.7 (b)), the chosen candidate.
+    ``thin`` (if given) collects the R17 (i) pinned features per fold."""
     assert_dev_only(frame, "fit")
     gv = grid_values(spec)
     xc = common_x({g: xs[g] for g in gv})
     per: dict[float | None, tuple[F64, F64, I64]] = {}
     for g in gv:
-        c_r, c_c, month, _ = walk_forward(spec, frame, xc[g], y, custom_for)
+        c_r, c_c, month, folds = walk_forward(spec, frame, xc[g], y, custom_for)
         per[g] = (c_r, c_c, month)
+        if thin is not None:
+            log = {
+                datetime.fromtimestamp(lab, UTC).strftime("%Y-%m"): {
+                    m: f.thin for m, f in fits.items() if f.thin
+                }
+                for lab, fits in zip(folds.labels, folds.fits, strict=True)
+            }
+            thin[str(g)] = {k: v for k, v in log.items() if v}
     month = per[gv[0]][2]
     if spec.grid:
         deltas: dict[float, F64] = {}
@@ -2673,7 +2830,8 @@ def run_dev(
 ) -> DevResult:
     """Walk-forward for every grid value, the grid choice per month from
     earlier months only, and the coefficients frozen from the whole dev."""
-    c_r, c_c, month, choice = _wf_select(spec, frame, xs, y, custom_for, custom)
+    thin: dict[str, dict[str, dict[str, list[int]]]] = {}
+    c_r, c_c, month, choice = _wf_select(spec, frame, xs, y, custom_for, custom, thin)
     g_star = choice[-1]
     xc = common_x({g: xs[g] for g in grid_values(spec)})
     return DevResult(
@@ -2683,6 +2841,7 @@ def run_dev(
         choice,
         g_star,
         final_fit(spec, frame, xc[g_star], y, custom_for),
+        thin,
     )
 
 
@@ -2889,20 +3048,69 @@ def _level(spec: FamilySpec, level: str | None) -> str:
     return level
 
 
-def cmd_baseline(study: Study, adapter: SportAdapter, family: str) -> dict[str, Any]:
-    sealed = study.path(family, "y_exam", ext="npz")
-    if sealed.exists() and guard.is_sealed(sealed):
+def _sealed_exam_index(study: Study, family: str) -> dict[str, Any]:
+    """The exam index of a family whose y_exam is sealed: the sidecar
+    ``exam_index_<F>.json`` (written at sealing / the first rebuild), else
+    derived from the baseline still on disk - the frame the sealed rows
+    index, since no rebuild ran before this core (R14)."""
+    ip = study.path(family, "exam_index")
+    if ip.exists():
+        doc: dict[str, Any] = json.loads(ip.read_text())
+        return doc
+    bp = study.path(family, "baseline", ext="npz")
+    if not bp.exists():
         raise GuardRefusalError(
-            f"baseline: {sealed.name} is sealed - never rebuilt (G2)"
+            f"baseline: y_exam_{family}.npz is sealed and neither "
+            f"{ip.name} nor the sealing-time baseline exists - the exam rows "
+            "cannot be kept (R14)"
         )
+    rel = study.path(family, "y_exam", ext="npz").relative_to(study.root).as_posix()
+    return exam_index_doc(load_frame(bp), rel)
+
+
+def cmd_baseline(study: Study, adapter: SportAdapter, family: str) -> dict[str, Any]:
+    """Rows + outcomes. With the family's y_exam already sealed this is a
+    DEVELOPMENT rebuild (R14): the seal is checked without reading the
+    file, the adapter's exam rows must carry the sealed-time keys in the
+    same order (a filter that drops exam rows before unsealing is refused,
+    R16 - it goes into ``exam_row_filter``), the sealed file is never
+    opened, rewritten or re-sealed, and only the baseline frame, y_dev and
+    the source manifest are written. Everything is checked before a byte
+    is written."""
+    sealed = study.path(family, "y_exam", ext="npz")
+    idx: dict[str, Any] | None = None
+    if PERIODS[family].exam is not None and sealed.exists():
+        probs = _sealed_file_problems(study, sealed)
+        if probs:
+            raise GuardRefusalError(f"baseline: {probs[0]} - never rebuilt (G2)")
+        idx = _sealed_exam_index(study, family)
     frame = frame_from_rows(family, adapter.baseline_rows(family))
+    if idx is not None:
+        _, n, keys = exam_block(frame)
+        if n != idx["n_exam_rows"] or keys != idx["keys_sha256"]:
+            raise GuardRefusalError(
+                f"baseline: the rebuilt exam rows of {family} differ from the "
+                f"rows the sealed y_exam indexes ({n} vs {idx['n_exam_rows']} rows "
+                "or other keys) - a development rebuild never changes exam rows; "
+                "a data-quality filter goes into exam_row_filter (R14 / R16)"
+            )
+    y_map = adapter.outcomes(family)
+    if idx is not None:
+        ip = study.path(family, "exam_index")
+        if not ip.exists():  # first rebuild: pin the sealing-time index
+            write_json(ip, idx)
     save_frame(study.path(family, "baseline", ext="npz"), frame)
-    counts = write_outcomes(study, family, frame, adapter.outcomes(family))
+    counts = write_outcomes(study, family, frame, y_map)
     srcs = [Path(p) for p in getattr(adapter, "sources", ())]
     if srcs:
         record_sources(study, srcs)
     splits = {s: int((frame.split == s).sum()) for s in SPLITS}
-    return {"rows": len(frame), "splits": splits, "outcomes": counts}
+    return {
+        "rows": len(frame),
+        "splits": splits,
+        "outcomes": counts,
+        "exam_sealed_kept": idx is not None,
+    }
 
 
 def cmd_features(study: Study, adapter: SportAdapter, family: str) -> dict[str, Any]:
@@ -2960,6 +3168,8 @@ def cmd_fit(
         "fits": fits_to_json(res.final),
         "threshold": thr,
         "dev_beta": _primary_beta(spec, res.final) if spec.mode == "beta" else [],
+        # R17 (i): folds whose beta was pinned at 0 (grid -> month -> market)
+        "thin_folds": res.thin,
     }
     write_json(study.path(family, "fit", level), doc)
     return doc
@@ -3293,9 +3503,14 @@ def cmd_count(
             spec, frame, np.where(np.isfinite(xg), xg, 0.0), fits, bk & ex & pm
         )
         sel = bk & ex & pm
-        entry["c_star"] = (
-            float(np.mean(effect_size(kind, c_r[sel], c_c[sel]))) if sel.any() else 0.0
-        )
+        eff = getattr(adapter, "effect", None)
+        if not sel.any():
+            entry["c_star"] = 0.0
+        elif eff is not None:  # CR-TCV-3: c* in the units of the hook's v
+            entry["c_star"] = float(eff(family, frame.take(sel), c_r[sel], c_c[sel]))
+            entry["c_star_from"] = "adapter effect"
+        else:
+            entry["c_star"] = float(np.mean(effect_size(kind, c_r[sel], c_c[sel])))
     p = study.root / "counts.json"
     doc = json.loads(p.read_text()) if p.exists() else {}
     doc[family] = entry
@@ -3464,7 +3679,9 @@ def cmd_report(
             frz.unlink(missing_ok=True)  # the latest final status wins (M8)
         else:
             cal = line_calibration(study, adapter, family, lv)
-            write_frozen(study, spec, fit, gates, pool_into, lv, cal)
+            write_frozen(
+                study, spec, fit, gates, pool_into, lv, cal, exam_filter_md5(adapter)
+            )
             ns.unlink(missing_ok=True)
     return doc
 
@@ -3496,6 +3713,7 @@ def write_frozen(
     pool_into: str | None = None,
     level: str = "K",
     line_cal: Any = None,
+    exam_filter: str | None = None,
 ) -> dict[str, Any]:
     """frozen_<family>.json: the coefficients frozen from the whole dev, the
     grid choice, the bucket threshold, the adapter's line calibration (R2),
@@ -3508,6 +3726,8 @@ def write_frozen(
             for i, _ in enumerate(grid_values(spec))
         ],
     ]
+    if study.path(family, "exam_index").exists():  # R14: the sealed rows' index
+        rels.append(study.path(family, "exam_index"))
     frozen = {
         "family": family,
         "level": level,
@@ -3518,6 +3738,7 @@ def write_frozen(
         "gates": dict(gates),
         "pooled_into": pool_into,
         "line_calibration": line_cal,
+        "exam_row_filter_md5": exam_filter,
         "inputs_md5": {p.relative_to(study.root).as_posix(): md5(p) for p in rels},
         "spec_sha": study.spec_sha,
         "code_sha": git_head(study.repo),
@@ -3549,6 +3770,54 @@ def polish_report(doc: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def exam_filter_md5(adapter: Any) -> str | None:
+    """md5 of the source of the adapter's ``exam_row_filter`` (R14), None
+    without one; frozen into frozen_<F>.json, compared before the exam."""
+    fn = getattr(adapter, "exam_row_filter", None)
+    if fn is None:
+        return None
+    return hashlib.md5(inspect.getsource(fn).encode()).hexdigest()
+
+
+def exam_filter_mask(adapter: Any, family: str, frame: Frame, y: F64) -> B1D | None:
+    """R14: the adapter's data-quality row mask of the EXAM rows (True =
+    keep), computed inside ``exam`` only - from the unsealed y (real) or the
+    fake y (fake) - and never anywhere else (R16)."""
+    fn = getattr(adapter, "exam_row_filter", None)
+    if fn is None:
+        return None
+    keep = np.asarray(fn(family, frame, y), dtype=bool)
+    if keep.shape != (len(frame),):
+        raise ValueError(f"{family}: exam_row_filter returned shape {keep.shape}")
+    return keep
+
+
+def load_y_exam(study: Study, family: str, path: Path, full: Frame) -> F64:
+    """The unsealed y_exam on the current baseline: its rows index the frame
+    it was sealed with; after a development rebuild (R14) the exam block is
+    the same keys in the same order, shifted by the dev rows' change -
+    checked against ``exam_index_<F>.json``."""
+    first, n, keys = exam_block(full)
+    ip = study.path(family, "exam_index")
+    shift = 0
+    if ip.exists():
+        idx = json.loads(ip.read_text())
+        if idx["n_exam_rows"] != n or idx["keys_sha256"] != keys:
+            raise GuardRefusalError(
+                f"exam: {family} exam rows differ from those the sealed y_exam indexes"
+            )
+        shift = first - int(idx["first_exam_row"])
+    out = np.full(len(full), np.nan)
+    with np.load(path, allow_pickle=False) as z:
+        rows = z["row"] + shift
+        if len(rows) and (rows.min() < first or rows.max() >= len(full)):
+            raise GuardRefusalError(
+                f"exam: {family} y_exam rows outside the exam block"
+            )
+        out[rows] = z["y"]
+    return out
+
+
 def cmd_exam(
     study: Study, adapter: SportAdapter, family: str, mode: str, freeze_sha: str
 ) -> dict[str, Any]:
@@ -3567,6 +3836,14 @@ def cmd_exam(
                 raise GuardRefusalError(
                     f"exam: {f} frozen file carries no line calibration (R2)"
                 )
+    for f in fams:  # R14: the filter the exam applies is the frozen one
+        want = json.loads(study.path(f, "frozen").read_text()).get(
+            "exam_row_filter_md5"
+        )
+        if exam_filter_md5(adapter) != want:
+            raise GuardRefusalError(
+                f"exam: {f} exam_row_filter differs from the frozen file (R14)"
+            )
     frz_md5 = man["families"][family]["md5"]
     code_sha = git_head(study.repo)
     now = datetime.now(UTC).isoformat(timespec="seconds")
@@ -3588,6 +3865,7 @@ def cmd_exam(
         parts: list[ExamPart] = []
         labels: dict[int, tuple[tuple[int, ...], ...]] = {}
         natural: dict[str, B1D] = {}
+        filtered: dict[str, dict[str, int]] = {}
         with guard.unsealing(study.root, study.seal_manifest, study.access_log) as uns:
             for f in fams:
                 spec = adapter.specs[f]
@@ -3602,12 +3880,23 @@ def cmd_exam(
                 xg = _xs(study, spec, flv)[g][ex]
                 if mode == "real":
                     p = uns.open(study.path(f, "y_exam", ext="npz"))
-                    y = load_y(p, len(full))[ex]
+                    y = load_y_exam(study, f, p, full)[ex]
                 else:
                     c_r, _ = predict_fold(
                         spec, frame, xg, fits, np.ones(len(frame), bool)
                     )
                     y = fake_outcomes(spec, frame, c_r, draw=_fake_draw(adapter))
+                keep = exam_filter_mask(adapter, f, frame, y)
+                if keep is not None:  # R14: the frozen data-quality filter
+                    filtered[f] = {
+                        "rows": len(frame),
+                        "kept": int(keep.sum()),
+                        "events_dropped": len(
+                            set(frame.event_id[~keep].tolist())
+                            - set(frame.event_id[keep].tolist())
+                        ),
+                    }
+                    ex, frame, xg, y = ex[keep], frame.take(keep), xg[keep], y[keep]
                 plac = [
                     placebo_matrix(
                         frame, adapter.placebo_draw(f, flv, s, g), len(spec.features)
@@ -3673,6 +3962,7 @@ def cmd_exam(
             "freeze_sha": freeze_sha,
             "code_sha": code_sha,
             "pooled": fams[1:],
+            "exam_row_filter": filtered,
         }
     )
     out = study.path(family, "exam", mode)

@@ -337,6 +337,204 @@ def test_kind_tau_follows_d_m11() -> None:
 
 
 # --------------------------------------------------------------------------
+# R15: the R arm keeps the level (centred link, slope shrunk, level refitted)
+def _spec_one(kind: str) -> mm.FamilySpec:
+    return dataclasses.replace(SPEC_F1, totals={}, markets={"m": kind})
+
+
+def _old_uncentred_r(kind: str, y: Any, c: Any, cl: Any, tau: float) -> Any:
+    """The pre-R15 R arm: (a, b - 1) on (1, link c), shrunk separately."""
+    eb = mm.link(kind, c)
+    z = np.column_stack([np.ones(len(c)), eb])
+    th, se = mm.fit_glm(kind, y, eb, z, cl)
+    r = mm.shrink(th, se, tau)
+    return mm.inv_link(kind, mm._r_eta(kind, eb, r.tolist()))
+
+
+@pytest.mark.parametrize("kind", ["count", "points"])
+def test_r15_r_arm_on_a_calibrated_base_keeps_the_level(kind: str) -> None:
+    rng = np.random.default_rng(11)
+    n = 6000
+    cl = np.arange(n) % 30
+    if kind == "count":
+        c = rng.uniform(2.0, 9.0, n)
+        y = rng.poisson(c).astype(float)
+        sd = np.full(n, 0.05)  # NB alpha
+    else:
+        c = rng.normal(113.0, 9.0, n)
+        y = rng.normal(c, 12.0)
+        sd = np.full(n, 12.0)
+    f = mm.fit_market(_spec_one(kind), kind, y, c, np.zeros((n, 1)), cl, np.zeros(n))
+    assert f.r_link_mean == pytest.approx(float(np.mean(np.log(c))), abs=1e-12)
+    c_r = mm.inv_link(kind, mm._r_eta(kind, np.log(c), f.r))
+    assert float(c_r.sum() / c.sum()) == pytest.approx(1.0, abs=0.01)
+    loss = mm.nb_loss if kind == "count" else mm.normal_loss
+    assert float(loss(y, c_r, sd).mean() - loss(y, c, sd).mean()) <= 1e-3
+
+
+def test_r15_b1_like_slope_keeps_the_level_where_the_old_arm_lost_it() -> None:
+    # basketball points: log c ~ 4.7, true b - 1 = -0.32 around a calibrated
+    # level - the uncentred arm shrank a (huge SE at log c = 0) to ~0 while
+    # b - 1 survived: sum c_R / sum c ~ 0.76 (B1, ruling R15)
+    rng = np.random.default_rng(5)
+    n = 4000
+    cl = np.arange(n) % 30
+    c = np.exp(rng.normal(np.log(113.0), 0.08, n))
+    gm = float(np.exp(np.mean(np.log(c))))
+    mu = gm * (c / gm) ** 0.68
+    y = rng.normal(mu, 12.0)
+    f = mm.fit_market(
+        _spec_one("points"), "points", y, c, np.zeros((n, 1)), cl, np.zeros(n)
+    )
+    assert f.r_raw[0] > 1.0 and f.r_raw[1] < -0.2  # the B1 pattern, uncentred
+    c_r = mm.inv_link("points", mm._r_eta("points", np.log(c), f.r))
+    assert float(c_r.sum() / y.sum()) == pytest.approx(1.0, abs=0.01)
+    old = _old_uncentred_r("points", y, c, cl, mm.TAU["points"])
+    assert float(old.sum() / y.sum()) < 0.9  # the defect this test pins
+    sd = np.full(n, 12.0)
+    assert float(mm.normal_loss(y, c_r, sd).mean()) < float(
+        mm.normal_loss(y, old, sd).mean()
+    )
+    assert (
+        float(mm.normal_loss(y, c_r, sd).mean())
+        <= float(mm.normal_loss(y, c, sd).mean()) + 1e-3
+    )
+
+
+def test_r15_binary_and_spread_arms_keep_the_level() -> None:
+    rng = np.random.default_rng(8)
+    n = 6000
+    cl = np.arange(n) % 40
+    p = rng.uniform(0.55, 0.95, n)
+    y = (rng.random(n) < p).astype(float)
+    f = mm.fit_market(
+        _spec_one("binary"), "binary", y, p, np.zeros((n, 1)), cl, np.zeros(n)
+    )
+    p_r = mm.inv_link("binary", mm._r_eta("binary", mm.link("binary", p), f.r))
+    assert float(p_r.mean()) == pytest.approx(float(y.mean()), abs=0.01)
+    s = rng.uniform(4.0, 9.0, n)
+    loc = rng.normal(0.0, 3.0, n)
+    ys = rng.normal(loc, s)
+    g = mm.fit_market(_spec_one("spread"), "spread", ys, s, np.zeros((n, 1)), cl, loc)
+    assert len(g.r) == 1 and abs(g.r[0]) < 0.03  # a-only: the level itself
+
+
+def test_r15_identities_hold_on_the_centred_arm() -> None:
+    # a recalibration (a, b) = (0, 1) is the base; candidate at beta 0 is R;
+    # stored (a, b - 1) are uncentred and equal the centred fit's line
+    rng = np.random.default_rng(2)
+    n = 3000
+    c = rng.uniform(3.0, 8.0, n)
+    y = rng.poisson(1.1 * c**0.9).astype(float)
+    cl = np.arange(n) % 30
+    spec = dataclasses.replace(_spec_one("count"), tau=10.0)
+    f = mm.fit_market(spec, "count", y, c, np.zeros((n, 1)), cl, np.zeros(n))
+    m = f.r_link_mean
+    eb = np.log(c)
+    centred = eb + (f.r[0] + f.r[1] * m) + f.r[1] * (eb - m)
+    np.testing.assert_allclose(mm._r_eta("count", eb, f.r), centred, atol=1e-12)
+    np.testing.assert_allclose(
+        mm._cand_eta(spec, "count", eb, np.zeros((n, 1)), f),
+        mm._r_eta("count", eb, f.r),
+        atol=1e-12,
+    )
+    # a single cluster: SE inf -> shrunk to (0, 1) exactly
+    g = mm.fit_market(
+        spec, "count", y, c, np.zeros((n, 1)), np.zeros(n, np.int64), np.zeros(n)
+    )
+    assert g.r == [0.0, 0.0]
+    # an old frozen file without r_link_mean still loads (0 = uncentred)
+    doc = mm.fits_to_json({"m": f})
+    doc["m"].pop("r_link_mean")
+    doc["m"].pop("cand_link_mean")
+    assert mm.fits_from_json(doc)["m"].r_link_mean == 0.0
+
+
+# --------------------------------------------------------------------------
+# R17: thin folds pin beta at 0, z clipped at |z| <= 4
+def _thin_sample(n_vary: int, n: int = 3000) -> tuple[Any, Any, Any, Any]:
+    rng = np.random.default_rng(13)
+    c = rng.uniform(3.0, 8.0, n)
+    x = np.zeros((n, 1))
+    v = rng.normal(0.0, 1.0, n_vary)
+    x[:n_vary, 0] = v - v.mean()  # the rest sit exactly at the mean (0)
+    y = rng.poisson(c * np.exp(0.3 * x[:, 0])).astype(float)
+    return c, x, y, np.arange(n) % 40
+
+
+def test_r17_fewer_than_200_varying_rows_pin_beta_at_0() -> None:
+    spec = dataclasses.replace(_spec_one("count"), tau=10.0)
+    c, x, y, cl = _thin_sample(150)
+    f = mm.fit_market(spec, "count", y, c, x, cl, np.zeros(len(c)))
+    assert f.thin == [0] and f.cand[-1] == 0.0 and f.cand_raw[-1] == 0.0
+    eb = np.log(c)
+    np.testing.assert_array_equal(
+        mm._cand_eta(spec, "count", eb, x, f), mm._r_eta("count", eb, f.r)
+    )
+    c2, x2, y2, cl2 = _thin_sample(400)
+    g = mm.fit_market(spec, "count", y2, c2, x2, cl2, np.zeros(len(c2)))
+    assert g.thin == [] and g.cand_raw[-1] > 0.05
+
+
+def test_r17_zero_inflated_feature_counts_rows_off_the_mode_not_the_mean() -> None:
+    # F6-like: most rows exactly 0, a few nonzero - the mean is above 0, so
+    # "off the mean" would count every row; the rule counts rows off the mode
+    x = np.zeros((1000, 2))
+    x[:150, 0] = np.linspace(0.01, 0.05, 150)  # 150 informative rows
+    x[:, 1] = np.arange(1000) % 7  # varying everywhere
+    np.testing.assert_array_equal(mm._rows_off_mode(x), [150, 1000 - 143])
+    spec = dataclasses.replace(_spec_one("count"), tau=10.0)
+    rng = np.random.default_rng(5)
+    c = rng.uniform(3.0, 8.0, 1000)
+    y = rng.poisson(c).astype(float)
+    f = mm.fit_market(
+        spec, "count", y, c, x[:, :1], np.arange(1000) % 40, np.zeros(1000)
+    )
+    assert f.thin == [0] and f.cand[-1] == 0.0
+
+
+def test_r17_z_is_clipped_at_4_in_fit_and_prediction() -> None:
+    spec = dataclasses.replace(_spec_one("count"), tau=10.0)
+    rng = np.random.default_rng(21)
+    n = 3000
+    c = rng.uniform(3.0, 8.0, n)
+    x = rng.normal(size=(n, 1))
+    x[:5, 0] = 60.0  # far outliers
+    y = rng.poisson(c * np.exp(0.2 * np.clip(x[:, 0], -3, 3))).astype(float)
+    cl = np.arange(n) % 40
+    f = mm.fit_market(spec, "count", y, c, x, cl, np.zeros(n))
+    eta_r = mm._r_eta("count", np.log(c), f.r)
+    z = np.clip((x - f.mean[0]) / f.sd[0], -mm.Z_CLIP, mm.Z_CLIP)
+    b, _ = mm.fit_glm("count", y, eta_r, z, cl)
+    assert f.cand_raw[-1] == pytest.approx(float(b[0]), abs=1e-9)
+    far = np.array([[f.mean[0] + 40 * f.sd[0]], [f.mean[0] - 40 * f.sd[0]]])
+    eb = np.log(np.array([5.0, 5.0]))
+    got = mm._cand_eta(spec, "count", eb, far, f) - mm._r_eta("count", eb, f.r)
+    np.testing.assert_allclose(got, [4 * f.cand[-1], -4 * f.cand[-1]], atol=1e-12)
+
+
+def test_r17_thin_folds_are_logged_and_the_placebo_follows_the_same_rule() -> None:
+    ad = FakeAdapter(per_month=40)  # 80 side rows / month: early folds thin
+    frame, x, y = fake_frame(ad)
+    keep = np.isin(frame.split, ("burnin", "dev"))
+    fr = frame.take(keep)
+    res = mm.run_dev(SPEC_F1, fr, {None: x[keep]}, y[keep])
+    months = res.thin["None"]
+    assert "2026-01" in months and months["2026-01"] == {"corners_for": [0]}
+    assert "2026-07" not in months  # enough rows by then
+    # the placebo statistic is the same walk-forward: a feature thin in every
+    # fold gives Delta 0 for the truth and every draw
+    ad2 = FakeAdapter(per_month=3)
+    f2, x2, y2 = fake_frame(ad2)
+    k2 = np.isin(f2.split, ("burnin", "dev"))
+    fr2, xk, yk = f2.take(k2), x2[k2], y2[k2]
+    rng = np.random.default_rng(0)
+    pl = [rng.permutation(xk) for _ in range(3)]
+    out = mm.placebo_null(SPEC_F1, fr2, xk, pl, yk, ad2.clusters("F1"))
+    assert out["delta_true"] == 0.0 and all(d == 0.0 for d in out["null"])
+
+
+# --------------------------------------------------------------------------
 # walk-forward (s.7, s.13)
 def test_walk_forward_fits_month_m_only_on_rows_before_its_first_day(
     monkeypatch: pytest.MonkeyPatch,

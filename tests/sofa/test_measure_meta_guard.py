@@ -130,14 +130,23 @@ def test_baseline_seals_exam_outcomes_and_never_rewrites_them(study: mm.Study) -
         for q in (study.root / "football").glob("*_F1.npz")
         if not mm.guard.is_sealed(q)
     }
-    with pytest.raises(mm.GuardRefusalError, match="sealed"):
-        mm.cmd_baseline(study, ad, "F1")
+    # R14: a rebuild is a development rebuild - the sealed file is kept
+    st = p.stat()
+    out2 = mm.cmd_baseline(study, ad, "F1")
+    assert out2["exam_sealed_kept"] and out2["outcomes"]["exam"] == -1
+    assert (p.stat().st_mtime_ns, p.stat().st_ino) == (st.st_mtime_ns, st.st_ino)
+    assert mm.guard.is_sealed(p) and mm.dev_problems(study) == []
     after = {
         q.name: mm.md5(q)
         for q in (study.root / "football").glob("*_F1.npz")
         if not mm.guard.is_sealed(q)
     }
-    assert before == after  # refused before writing anything
+    assert before == after  # same adapter, same bytes
+    # a broken seal still refuses before anything is written
+    os.chmod(p, 0o644)
+    with pytest.raises(mm.GuardRefusalError, match="seal broken"):
+        mm.cmd_baseline(study, ad, "F1")
+    os.chmod(p, 0)
 
 
 def test_fit_refuses_on_a_broken_seal(study: mm.Study) -> None:
@@ -852,3 +861,235 @@ def test_r2_exam_refuses_a_frozen_file_without_the_line_calibration(
     with pytest.raises(mm.GuardRefusalError, match="line calibration"):
         mm.cmd_exam(study, ad, "F1", "fake", sha)
     assert not study.exam_log.exists()
+
+
+# --------------------------------------------------------------------------
+# R14 / R16: development rebuild beside a sealed exam; the exam's row filter
+def _sealed_sha(study: mm.Study, p: Path) -> str:
+    """sha256 of a sealed file, read by the test only (0400 then 000)."""
+    os.chmod(p, 0o400)
+    try:
+        return mm.guard.sha256_stream(p)
+    finally:
+        os.chmod(p, 0)
+
+
+class DevDropAdapter(FakeAdapter):
+    """A data-quality filter fixed in development: drops events from the
+    rows - here only development events (R16)."""
+
+    def __init__(self, drop: set[int], **kw: Any) -> None:
+        super().__init__(**kw)
+        self.drop = drop
+
+    def baseline_rows(self, family: str) -> list[mm.BaselineRow]:
+        return [r for r in self.rows if r.event_id not in self.drop]
+
+
+def _dev_events(ad: FakeAdapter, family: str = "F1") -> list[int]:
+    return sorted(
+        e for e, t in ad.event_ts.items() if mm.split_of(family, t) in ("burnin", "dev")
+    )
+
+
+def _exam_events(ad: FakeAdapter, family: str = "F1") -> list[int]:
+    return sorted(e for e, t in ad.event_ts.items() if mm.split_of(family, t) == "exam")
+
+
+def test_r14_dev_rebuild_leaves_the_sealed_exam_file_byte_identical(
+    study: mm.Study,
+) -> None:
+    ad = FakeAdapter(per_month=4)
+    mm.cmd_baseline(study, ad, "F1")
+    p = study.path("F1", "y_exam", ext="npz")
+    sha0 = _sealed_sha(study, p)
+    st = p.stat()
+    old = mm.load_frame(study.path("F1", "baseline", ext="npz"))
+    ydev0 = mm.md5(study.path("F1", "y_dev", ext="npz"))
+    drop = set(_dev_events(ad)[::3])
+    ad2 = DevDropAdapter(drop, per_month=4)
+    out = mm.cmd_baseline(study, ad2, "F1")
+    assert out["exam_sealed_kept"]
+    assert _sealed_sha(study, p) == sha0  # byte-identical
+    assert (p.stat().st_mtime_ns, p.stat().st_ino) == (st.st_mtime_ns, st.st_ino)
+    assert (
+        mm.guard.load_manifest(study.seal_manifest)[
+            p.relative_to(study.root).as_posix()
+        ]["sha256"]
+        == sha0
+    )
+    assert mm.dev_problems(study) == []
+    # the dev side changed, the exam rows did not
+    new = mm.load_frame(study.path("F1", "baseline", ext="npz"))
+    assert mm.md5(study.path("F1", "y_dev", ext="npz")) != ydev0
+    assert not set(new.event_id.tolist()) & drop
+    oe, ne = old.take(old.split == "exam"), new.take(new.split == "exam")
+    for f in dataclasses.fields(mm.Frame):
+        np.testing.assert_array_equal(getattr(oe, f.name), getattr(ne, f.name))
+    idx = json.loads(study.path("F1", "exam_index").read_text())
+    assert idx["first_exam_row"] == int(np.flatnonzero(old.split == "exam")[0])
+    # y_exam (unsealed here by the test only) maps onto the rebuilt frame
+    os.chmod(p, 0o400)
+    try:
+        y = mm.load_y_exam(study, "F1", p, new)
+    finally:
+        os.chmod(p, 0)
+    ex = np.flatnonzero(new.split == "exam")
+    want = np.array([ad.y[k] for k in new.take(ex).keys()])
+    np.testing.assert_array_equal(y[ex], want)
+    assert np.isnan(np.delete(y, ex)).all()
+    # a second rebuild keeps the first index (the sealing-time frame)
+    mm.cmd_baseline(
+        study, DevDropAdapter(drop | {_dev_events(ad)[1]}, per_month=4), "F1"
+    )
+    assert json.loads(study.path("F1", "exam_index").read_text()) == idx
+    assert not study.access_log.exists()  # nothing was unsealed by the core
+
+
+def test_r14_r16_rebuild_refuses_changed_exam_rows(study: mm.Study) -> None:
+    ad = FakeAdapter(per_month=4)
+    mm.cmd_baseline(study, ad, "F1")
+    files = {
+        q.name: mm.md5(q)
+        for q in (study.root / "football").glob("*")
+        if q.is_file() and not mm.guard.is_sealed(q)
+    }
+    bad = DevDropAdapter({_exam_events(ad)[0]}, per_month=4)  # an exam match
+    with pytest.raises(mm.GuardRefusalError, match="exam_row_filter"):
+        mm.cmd_baseline(study, bad, "F1")
+    assert files == {
+        q.name: mm.md5(q)
+        for q in (study.root / "football").glob("*")
+        if q.is_file() and not mm.guard.is_sealed(q)
+    }  # refused before a byte was written
+
+
+def test_r14_dev_rebuild_with_a_changed_filter_changes_dev_rows_only(
+    study: mm.Study,
+) -> None:
+    ad = DevDropAdapter(set(_dev_events(FakeAdapter(per_month=4))[:4]), per_month=4)
+    mm.cmd_baseline(study, ad, "F1")
+    mm.cmd_features(study, ad, "F1")
+    a = mm.load_frame(study.path("F1", "baseline", ext="npz"))
+    ad.drop = set(_dev_events(ad)[4:9])  # the filter changed in development
+    mm.cmd_baseline(study, ad, "F1")
+    mm.cmd_features(study, ad, "F1")
+    mm.cmd_fit(study, ad, "F1", "K")  # G2 passes on the rebuilt files
+    b = mm.load_frame(study.path("F1", "baseline", ext="npz"))
+    da, db = a.take(a.split != "exam"), b.take(b.split != "exam")
+    assert set(da.event_id.tolist()) != set(db.event_id.tolist())
+    ea, eb = a.take(a.split == "exam"), b.take(b.split == "exam")
+    assert ea.keys() == eb.keys()
+    np.testing.assert_array_equal(ea.centre, eb.centre)
+
+
+class FilterAdapter(FakeAdapter):
+    """The adapter's registered exam row filter (R14): drops every third
+    exam event, records every call (stage, y)."""
+
+    def __init__(self, **kw: Any) -> None:
+        super().__init__(**kw)
+        self.calls: list[tuple[int, Any]] = []
+
+    def exam_row_filter(self, family: str, frame: mm.Frame, y: Any) -> Any:
+        self.calls.append((len(frame), np.array(y)))
+        return frame.event_id % 3 != 0
+
+
+def _freeze_with(study: mm.Study, ad: FakeAdapter) -> str:
+    mm.cmd_baseline(study, ad, "F1")
+    mm.cmd_features(study, ad, "F1")
+    fit = mm.cmd_fit(study, ad, "F1", "K")
+    mm.write_frozen(study, SPEC_F1, fit, {}, None, "K", None, mm.exam_filter_md5(ad))
+    not_submitted(study, [f for f in mm.FAMILIES if f not in ("F1", "H1")])
+    mm.build_freeze(study)
+    return commit_all(study.repo, "freeze")
+
+
+def test_r14_exam_applies_the_registered_filter_fake_and_real(study: mm.Study) -> None:
+    ad = FilterAdapter(per_month=4)
+    sha = _freeze_with(study, ad)
+    frozen = json.loads(study.path("F1", "frozen").read_text())
+    assert frozen["exam_row_filter_md5"] == mm.exam_filter_md5(ad) is not None
+    assert "football/exam_index_F1.json" in frozen["inputs_md5"]
+    assert ad.calls == []  # never called by baseline / features / fit
+    fake = mm.cmd_exam(study, ad, "F1", "fake", sha)
+    full = mm.load_frame(study.path("F1", "baseline", ext="npz"))
+    exf = full.take(full.split == "exam")
+    n_drop = int((exf.event_id % 3 == 0).sum())
+    assert n_drop > 0
+    assert fake["exam_row_filter"]["F1"] == {
+        "rows": len(exf),
+        "kept": len(exf) - n_drop,
+        "events_dropped": len({int(e) for e in exf.event_id if e % 3 == 0}),
+    }
+    assert len(ad.calls) == 1
+    real = mm.cmd_exam(study, ad, "F1", "real", sha)
+    assert real["exam_row_filter"]["F1"]["kept"] == len(exf) - n_drop
+    # real mode hands the filter the sealed y, aligned to the exam rows
+    want = np.array([ad.y[k] for k in exf.keys()])
+    np.testing.assert_array_equal(ad.calls[1][1], want)
+
+
+def test_r14_exam_refuses_a_filter_other_than_the_frozen_one(study: mm.Study) -> None:
+    ad = FakeAdapter(per_month=4)
+    sha = freeze(study, ad)  # frozen without a filter
+    with pytest.raises(mm.GuardRefusalError, match="exam_row_filter"):
+        mm.cmd_exam(study, FilterAdapter(per_month=4), "F1", "fake", sha)
+    assert not study.exam_log.exists() and not study.access_log.exists()
+
+
+def test_r14_no_path_reads_y_exam_outside_exam() -> None:
+    import ast
+
+    root = Path(mm.__file__).parent
+    allowed = {  # functions that may name y_exam: write / seal / hashes / the exam
+        "write_outcomes",
+        "cmd_baseline",
+        "_sealed_exam_index",
+        "build_freeze",
+        "exam_guards",
+        "y_exam_opened",
+        "cmd_exam",
+    }
+    tree = ast.parse((root / "measure_meta.py").read_text())
+    seen: dict[str, set[str]] = {"y_exam": set(), "open": set(), "load_y_exam": set()}
+    for fn in ast.walk(tree):
+        if not isinstance(fn, ast.FunctionDef):
+            continue
+        for node in ast.walk(fn):
+            if isinstance(node, ast.Constant) and node.value == "y_exam":
+                seen["y_exam"].add(fn.name)
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if (
+                isinstance(func, ast.Attribute)
+                and func.attr == "open"
+                and getattr(func.value, "id", "") == "uns"
+            ):
+                seen["open"].add(fn.name)
+            if getattr(func, "id", "") == "load_y_exam":
+                seen["load_y_exam"].add(fn.name)
+    assert seen["y_exam"] <= allowed
+    assert seen["open"] == {"cmd_exam"} and seen["load_y_exam"] == {"cmd_exam"}
+    for ad_file in root.glob("measure_meta_*.py"):  # adapters never name it
+        assert "y_exam" not in ad_file.read_text(), ad_file.name
+
+
+class EffectAdapter(FakeAdapter):
+    def effect(self, family: str, frame: mm.Frame, c_r: Any, c_c: Any) -> float:
+        assert len(frame) == len(c_r) == len(c_c) > 0
+        assert (frame.split == "exam").all()
+        return 0.0123
+
+
+def test_cr_tcv3_count_takes_c_star_from_the_adapter_effect(study: mm.Study) -> None:
+    ad = EffectAdapter(per_month=30)
+    mm.cmd_baseline(study, ad, "F1")
+    mm.cmd_features(study, ad, "F1")
+    mm.cmd_fit(study, ad, "F1", "K")
+    e = mm.cmd_count(study, ad, "F1")
+    assert e["c_star"] == 0.0123 and e["c_star_from"] == "adapter effect"
+    e2 = mm.cmd_count(study, FakeAdapter(per_month=30), "F1")
+    assert e2["c_star"] != 0.0123 and "c_star_from" not in e2
