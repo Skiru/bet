@@ -188,6 +188,27 @@ def test_looks_log_allows_three_runs_and_refuses_a_fourth(study: mm.Study) -> No
     assert all("code_sha" in r and "delta" in r for r in recs)
 
 
+def test_void_core_runs_do_not_count_and_allow_class_core(study: mm.Study) -> None:
+    # R15: runs looked at on a defective core are listed in void_runs.json;
+    # they stay in the log, the cap is 3 counted runs, and the run right
+    # after a void one may carry change class "core"
+    mm.log_look(study, "C1", 1, "U", "boot", 10, -1e-4, None)
+    mm.log_look(study, "C1", 2, "U", "boot", 10, -1e-4, None, "x", "a")
+    with pytest.raises(mm.GuardRefusalError):  # "core" needs a void run before
+        mm.log_look(study, "C1", 3, "U", "boot", 10, -1e-4, None, "core", "core")
+    study.void_runs.write_text(json.dumps({"C1": [1, 2]}))
+    mm.log_look(study, "C1", 3, "U", "boot", 10, -1e-4, None, "core fix", "core")
+    with pytest.raises(mm.GuardRefusalError):  # run 3 is not void: no "core"
+        mm.log_look(study, "C1", 4, "U", "boot", 10, -1e-4, None, "core", "core")
+    mm.log_look(study, "C1", 4, "U", "boot", 10, -1e-4, None, "grid", "b")
+    mm.log_look(study, "C1", 5, "U", "boot", 10, -1e-4, None, "leak", "a")
+    with pytest.raises(mm.GuardRefusalError):  # 3 counted + 2 void = 5 max
+        mm.log_look(study, "C1", 6, "U", "boot", 10, -1e-4, None, "x", "a")
+    study.void_runs.write_text(json.dumps({"F9": [1]}))  # never looked at
+    with pytest.raises(mm.GuardRefusalError):
+        mm.log_look(study, "F9", 1, "U", "boot", 10, -1e-4, None)
+
+
 # --------------------------------------------------------------------------
 # G1b: the global freeze
 def test_freeze_refuses_without_25_statuses(study: mm.Study) -> None:

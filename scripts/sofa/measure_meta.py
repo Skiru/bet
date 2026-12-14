@@ -1583,6 +1583,14 @@ class Study:
         return self.root / "fake_runs.jsonl"
 
     @property
+    def void_runs(self) -> Path:
+        """R15: {family: [run, ...]} - development runs looked at on a
+        defective core (VOID_CORE). They stay in looks.jsonl, do not count
+        toward MAX_RUNS, and the run after one may carry change class
+        "core"."""
+        return self.root / "void_runs.json"
+
+    @property
     def access_log(self) -> Path:
         return self.root / "exam_access.log"
 
@@ -1597,6 +1605,13 @@ class Study:
         name = f"{what}_{family}" + (f"_{level}" if level else "")
         name += f"_g{grid_index}" if grid_index is not None else ""
         return self.root / SPORT_OF[family] / f"{name}.{ext}"
+
+
+def load_void_runs(study: Study) -> dict[str, set[int]]:
+    if not study.void_runs.exists():
+        return {}
+    raw = json.loads(study.void_runs.read_text())
+    return {str(f): {int(r) for r in runs} for f, runs in raw.items()}
 
 
 def md5(path: Path) -> str:
@@ -1808,19 +1823,29 @@ def check_look(
         if r["family"] == family and not r.get("refused")
     ]
     last = max((int(r["run"]) for r in prior), default=0)
-    if run < 1:
-        raise GuardRefusalError(f"{family}: run {run} - runs are numbered 1..3")
-    if run > MAX_RUNS:
+    void = load_void_runs(study).get(family, set())
+    if void - {int(r["run"]) for r in prior}:
         raise GuardRefusalError(
-            f"{family}: run {run} > {MAX_RUNS} (a fourth run is forbidden)"
+            f"{family}: void_runs.json names runs never looked at: "
+            f"{sorted(void - {int(r['run']) for r in prior})}"
+        )
+    max_run = MAX_RUNS + len(void)  # R15: VOID_CORE runs do not count
+    if run < 1:
+        raise GuardRefusalError(f"{family}: run {run} - runs are numbered 1..")
+    if run > max_run:
+        raise GuardRefusalError(
+            f"{family}: run {run} > {max_run} ({MAX_RUNS} counted runs + "
+            f"{len(void)} void; a further run is forbidden)"
         )
     if run < last:
         raise GuardRefusalError(f"{family}: run {run} after run {last}")
     if run > last + 1:
         raise GuardRefusalError(f"{family}: run {run} skips run {last + 1}")
-    if run > 1 and run == last + 1 and change_class not in ("a", "b"):
+    allowed = ("a", "b", "core") if (run - 1) in void else ("a", "b")
+    if run > 1 and run == last + 1 and change_class not in allowed:
         raise GuardRefusalError(
-            f"{family}: run {run} needs a change of class (a) or (b)"
+            f"{family}: run {run} needs a change of class "
+            + " / ".join(f"({c})" for c in allowed)
         )
     same = [r for r in prior if _look_key(r) == (family, run, level, stage)]
     if not same:
