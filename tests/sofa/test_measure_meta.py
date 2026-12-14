@@ -6,8 +6,11 @@ the as-of invariance helper. Synthetic data, no database, no network."""
 
 from __future__ import annotations
 
+import dataclasses
+import math
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -282,11 +285,12 @@ def test_fit_with_a_zero_feature_gives_the_r_arm_exactly() -> None:
 
 
 def test_total_candidate_equals_r_total_at_x0_to_1e12() -> None:
+    # x0 = the centred feature at 0, i.e. x at the fitting rows' mean (R3)
     ad = FakeAdapter(per_month=6)
     frame, x, y = fake_frame(ad)
     dev = np.isin(frame.split, ("burnin", "dev"))
     fits = mm.fit_fold(SPEC_F1, frame, x, y, dev)
-    zero = np.where(np.isfinite(x), 0.0, np.nan)
+    zero = np.where(np.isfinite(x), fits["corners_for"].mean[0], np.nan)
     c_r, c_c = mm.predict_fold(SPEC_F1, frame, zero, fits, frame.split == "exam")
     tot = (frame.market == "corners_total") & np.isfinite(c_r)
     assert tot.sum() > 10
@@ -669,3 +673,370 @@ def test_as_of_invariant_catches_a_feature_reading_its_own_outcome() -> None:
 
     with pytest.raises(AssertionError):
         mm.as_of_invariant(leaky, _records(), 6, ["y"])
+
+
+# --------------------------------------------------------------------------
+# regressions of the harness review 2026-12-14
+# (data/measure_meta_2026-12-14/harness_review.md; each probe asserted the defect)
+def _corr_sample(
+    n: int, rng: np.random.Generator, beta: float
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    c = rng.uniform(2.0, 9.0, n)
+    eb = np.log(c)
+    x = (eb - eb.mean()) / eb.std() + 0.5 * rng.normal(size=n)  # corr ~ 0.9
+    y = rng.poisson(np.exp(eb + beta * x)).astype(float)
+    return c, x[:, None], y
+
+
+def test_b1_candidate_with_x_correlated_with_link_c_is_not_worse_than_r() -> None:
+    # probe_hybrid: R's (a, b) + a jointly fitted beta reported a real effect
+    # as harm (+0.053 nats / row); the two-stage model must not be worse than R
+    spec = dataclasses.replace(
+        SPEC_F1, totals={}, markets={"corners_for": "count"}, tau=10.0
+    )
+    rng = np.random.default_rng(1)
+    c, x, y = _corr_sample(8000, rng, 0.20)
+    f = mm.fit_market(spec, "count", y, c, x, np.arange(8000) % 400, np.zeros(8000))
+    c2, x2, y2 = _corr_sample(8000, rng, 0.20)
+    eb2 = np.log(c2)
+    alpha = np.full(8000, 0.05)
+    c_r = mm.inv_link("count", mm._r_eta("count", eb2, f.r))
+    c_c = mm.inv_link("count", mm._cand_eta(spec, "count", eb2, x2, f))
+    delta = float(mm.nb_loss(y2, c_c, alpha).mean() - mm.nb_loss(y2, c_r, alpha).mean())
+    assert delta < 0
+
+
+def test_b1_beta_is_fitted_alone_on_the_r_offset_and_predicted_the_same_way() -> None:
+    spec = dataclasses.replace(
+        SPEC_F1, totals={}, markets={"corners_for": "count"}, tau=10.0
+    )
+    rng = np.random.default_rng(4)
+    c, x, y = _corr_sample(3000, rng, 0.15)
+    cl = np.arange(3000) % 300
+    f = mm.fit_market(spec, "count", y, c, x, cl, np.zeros(3000))
+    assert f.cand[:2] == f.r  # the candidate's recalibration is R's own
+    eta_r = mm._r_eta("count", np.log(c), f.r)
+    z = (x - f.mean[0]) / f.sd[0]
+    b, se = mm.fit_glm("count", y, eta_r, z, cl)
+    assert f.cand_raw[2] == pytest.approx(float(b[0]), abs=1e-9)
+    want = eta_r + z[:, 0] * f.cand[2]
+    got = mm._cand_eta(spec, "count", np.log(c), x, f)
+    np.testing.assert_allclose(got, want, atol=1e-12)
+
+
+def test_r3_constant_offset_feature_without_effect_gives_beta_and_delta_near_0() -> (
+    None
+):
+    # no intercept in stage 2: an uncentred x ~ 3 would act as a recalibration
+    rng = np.random.default_rng(7)
+    n = 6000
+    c = rng.uniform(2.0, 9.0, n)
+    x = 3.0 + 0.3 * rng.normal(size=(n, 1))
+    y = rng.poisson(1.15 * c).astype(float)  # baseline off by 15 %, x no effect
+    spec = dataclasses.replace(
+        SPEC_F1, totals={}, markets={"corners_for": "count"}, tau=10.0
+    )
+    f = mm.fit_market(spec, "count", y, c, x, np.arange(n) % 300, np.zeros(n))
+    assert f.mean[0] == pytest.approx(3.0, abs=0.02)
+    assert abs(f.cand_raw[2]) < 0.02
+    c_r = mm.inv_link("count", mm._r_eta("count", np.log(c), f.r))
+    c_c = mm.inv_link("count", mm._cand_eta(spec, "count", np.log(c), x, f))
+    assert abs(float(np.mean(c_c / c_r - 1))) < 0.005
+    a = np.full(n, 0.05)
+    assert (
+        abs(float(mm.nb_loss(y, c_c, a).mean() - mm.nb_loss(y, c_r, a).mean())) < 1e-3
+    )
+
+
+def test_r3_walk_forward_centres_on_the_fold_rows_only() -> None:
+    ad = FakeAdapter(per_month=6)
+    full, x, y = fake_frame(ad)
+    keep = np.isin(full.split, ("burnin", "dev"))
+    frame, x, y = full.take(keep), x[keep] + 5.0, y[keep]
+    _, _, _, folds = mm.walk_forward(SPEC_F1, frame, x, y)
+    for m, fits in zip(folds.labels, folds.fits, strict=True):
+        rows = np.isfinite(x[:, 0]) & (frame.ts < m) & (frame.market == "corners_for")
+        assert fits["corners_for"].mean[0] == pytest.approx(float(x[rows, 0].mean()))
+
+
+def test_m2_exam_halves_are_split_over_scored_events_only() -> None:
+    ad = FakeAdapter(per_month=20, beta=0.0)
+    full, x, y = fake_frame(ad)
+    dev = np.isin(full.split, ("burnin", "dev"))
+    fits = mm.final_fit(SPEC_F1, full.take(dev), x[dev], y[dev])
+    ex = full.split == "exam"
+    fr, xe, ye = full.take(ex), x[ex].copy(), y[ex]
+    evs = sorted(set(fr.event_id.tolist()))
+    xe[fr.event_id < evs[int(0.7 * len(evs))]] = np.nan  # 70 % without a feature
+    part = mm.ExamPart(SPEC_F1, fr, xe, fits, 0.5, ye, {}, [], [0.1])
+    res = mm.evaluate_exam([part], ad.clusters("F1"), reps=20)
+    assert np.all(np.isfinite(res["halves"]))
+    c_r, c_c = mm.predict_fold(SPEC_F1, fr, xe, fits, np.ones(len(fr), bool))
+    l_r, l_c = mm.arm_losses(SPEC_F1, fr, ye, c_r, c_c)
+    dm = mm.delta_mask(SPEC_F1, fr, l_r, l_c)
+    sub = fr.take(dm)
+    ix = mm.event_index(sub.event_id, sub.ts)
+    num, den = mm.per_event(ix, (l_c - l_r)[dm], np.ones(int(dm.sum()), bool))
+    a, b = mm.halves(ix)  # equal counts of scored matches
+    want = [float(num[a].sum() / a.sum()), float(num[b].sum() / b.sum())]
+    np.testing.assert_allclose(res["halves"], want, rtol=1e-12)
+
+
+def _recs_tb(n_days: int = 5, per_day: int = 3) -> list[dict[str, Any]]:
+    rng = np.random.default_rng(0)
+    out = []
+    for d in range(n_days):
+        for k in range(per_day):
+            day = ep("2026-03-02") + d * 86400
+            out.append(
+                {
+                    "ts": day + (12 + 3 * k) * 3600,
+                    "t_b": day,
+                    "y": float(rng.poisson(4)),
+                }
+            )
+    return out
+
+
+def test_m10_as_of_invariant_catches_a_pooled_future_mean() -> None:
+    def leak(recs: list[dict[str, Any]]) -> list[float]:
+        m = float(np.mean([r["y"] for r in recs]))
+        return [m for _ in recs]
+
+    with pytest.raises(AssertionError):
+        mm.as_of_invariant(leak, _records(), 5, ["y"])
+    with pytest.raises(AssertionError):
+        mm.as_of_invariant(leak, _recs_tb(), 7, ["y"])
+
+
+def test_m10_as_of_invariant_catches_a_same_day_earlier_record() -> None:
+    def leak(rs: list[dict[str, Any]]) -> list[float]:
+        return [
+            float(sum(q["y"] for q in rs[:i] if q["t_b"] == r["t_b"]))
+            for i, r in enumerate(rs)
+        ]
+
+    with pytest.raises(AssertionError):
+        mm.as_of_invariant(leak, _recs_tb(), 5, ["y"])  # day 1, reads records 3, 4
+
+
+def test_m10_as_of_invariant_catches_a_single_later_outcome() -> None:
+    # reads one row four places later; a permutation of the later rows can
+    # leave it unchanged, a fresh value of that single row cannot
+    def one(rs: list[dict[str, Any]]) -> list[float]:
+        return [float(rs[min(i + 4, len(rs) - 1)]["y"]) for i in range(len(rs))]
+
+    with pytest.raises(AssertionError):
+        mm.as_of_invariant(one, _recs_tb(), 5, ["y"], seeds=(0,))
+
+
+def test_m10_as_of_invariant_accepts_features_of_earlier_days() -> None:
+    def clean(rs: list[dict[str, Any]]) -> list[float]:
+        return [
+            float(sum(q["y"] for q in rs if q["ts"] <= r["t_b"] - 3 * 3600)) for r in rs
+        ]
+
+    for r in (3, 7, 14):
+        assert mm.as_of_invariant(clean, _recs_tb(), r, ["y"])
+
+
+GRID_SPEC = mm.FamilySpec(
+    family="F10",
+    markets={"corners_for": "count"},
+    primary_market="corners_for",
+    features=("x",),
+    direction=(1,),
+    c_mat=0.03,
+    mode="offset",
+    grid=(0.0, 0.1, 0.2),
+)
+
+
+def _grid_data(
+    per_month: int = 8,
+) -> tuple[mm.Frame, np.ndarray, np.ndarray, FakeAdapter]:
+    ad = FakeAdapter(per_month=per_month, beta=0.0, seed=3)
+    rows = [r for r in ad.rows if r.market == "corners_for"]
+    frame = mm.frame_from_rows("F10", rows)
+    z = mm.align(frame, ad.x, 1)
+    y = mm.align(frame, {k: (v,) for k, v in ad.y.items()}, 1)[:, 0]
+    keep = np.isin(frame.split, ("burnin", "dev"))
+    return frame.take(keep), z[keep], y[keep], ad
+
+
+def test_m9_s1_of_a_grid_family_uses_the_walk_forward_selection() -> None:
+    fr, z, y, ad = _grid_data()
+    xs = {g: g * z for g in GRID_SPEC.grid}
+    labels = ad.clusters("F1")
+    with pytest.raises(ValueError, match="grid"):
+        mm.placebo_null(GRID_SPEC, fr, xs[0.1], [xs[0.1]], y, labels)
+    rng = np.random.default_rng(0)
+    pls = []
+    for _ in range(2):
+        zp = z.copy()
+        rng.shuffle(zp)
+        pls.append({g: g * zp for g in GRID_SPEC.grid})
+    s1 = mm.placebo_null(GRID_SPEC, fr, xs, pls, y, labels)
+    res = mm.run_dev(GRID_SPEC, fr, xs, y)
+    wf = mm.dev_delta(GRID_SPEC, fr, res.c_r, res.c_c, y, labels, reps=1)["point"]
+    assert s1["delta_true"] == pytest.approx(wf, abs=1e-12)  # S4's statistic
+    assert s1["n_null"] == 2 and all(np.isfinite(s1["null"]))
+
+
+def test_cr_tcv2_placebo_without_admissible_rows_is_not_a_pass() -> None:
+    ad = FakeAdapter(per_month=4)
+    full, x, y = fake_frame(ad)
+    keep = np.isin(full.split, ("burnin", "dev"))
+    fr = full.take(keep)
+    empty = np.full_like(x[keep], np.nan)
+    s1 = mm.placebo_null(SPEC_F1, fr, x[keep], [empty, empty], y[keep], {})
+    assert math.isnan(s1["p"]) and s1["n_null"] == 0
+
+
+def test_m13_grid_values_share_one_population() -> None:
+    a = np.array([[1.0], [np.nan], [3.0]])
+    b = np.array([[1.0], [2.0], [np.nan]])
+    out = mm.common_x({0.0: a, 1.0: b})
+    assert np.isfinite(out[0.0][:, 0]).tolist() == [True, False, False]
+    assert np.isfinite(out[1.0][:, 0]).tolist() == [True, False, False]
+
+
+def test_m12_walk_forward_cut_is_before_the_months_earliest_t_b(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ad = FakeAdapter(per_month=4)
+    full, x, y = fake_frame(ad)
+    keep = np.isin(full.split, ("burnin", "dev"))
+    frame, x, y = full.take(keep), x[keep], y[keep]
+    m = mm.dev_months("F1")[3]
+    early = (frame.ts >= m) & (frame.ts < mm.next_month(m))
+    first = int(frame.ts[early].min())
+    # the month's first match belongs to a build day that began the day before
+    t_b = frame.t_b.copy()
+    t_b[frame.ts == first] = m - 86400
+    # and a match of that build day started late on the month's last day
+    ts = frame.ts.copy()
+    last = int(ts[ts < m].max())
+    ts[ts == last] = m - 6 * 3600
+    frame = dataclasses.replace(frame, t_b=t_b, ts=ts)
+    seen: dict[int, int] = {}
+    real = mm.fit_fold
+
+    def spy(
+        spec: Any, fr: mm.Frame, xx: Any, yy: Any, mask: Any, cf: Any = None
+    ) -> Any:
+        seen[len(seen)] = int(fr.ts[mask].max())
+        return real(spec, fr, xx, yy, mask, cf)
+
+    monkeypatch.setattr(mm, "fit_fold", spy)
+    _, _, _, folds = mm.walk_forward(SPEC_F1, frame, x, y)
+    i = folds.labels.index(m)
+    assert seen[i] < m - 86400 - 3 * 3600 + 1
+
+
+def test_m14_p4_ece_uses_the_candidates_own_p() -> None:
+    p_r = np.full(40, 0.8)
+    p_c = np.concatenate([np.full(20, 0.4), np.full(20, 0.8)])
+    y = np.concatenate([np.ones(20), np.zeros(4), np.ones(16)])
+    out = mm.p4(p_r, p_c, y)
+    assert out["ece_c"] == pytest.approx(0.5 * 0.6 + 0.5 * 0.0)
+    assert out["ece_c_clipped"] != out["ece_c"]
+
+
+def test_m15_custom_kind_runs_end_to_end() -> None:
+    def poisson(market: str, eta: np.ndarray, aux: np.ndarray, y: np.ndarray) -> Any:
+        return np.exp(eta) - y * eta
+
+    spec = dataclasses.replace(
+        SPEC_F1, totals={}, markets={"corners_for": "custom"}, tau=0.05, r_a_only=True
+    )
+    ad = FakeAdapter(per_month=5, beta=0.2)
+    rows = [r for r in ad.rows if r.market == "corners_for"]
+    full = mm.frame_from_rows("F1", rows)
+    x = mm.align(full, ad.x, 1)
+    y = mm.align(full, {k: (v,) for k, v in ad.y.items()}, 1)[:, 0]
+    keep = np.isin(full.split, ("burnin", "dev"))
+    fr, xk, yk = full.take(keep), x[keep], y[keep]
+
+    def cf(market: str, aux: np.ndarray, yy: np.ndarray) -> Any:
+        return lambda eta: poisson(market, eta, aux, yy)
+
+    res = mm.run_dev(spec, fr, {None: xk}, yk, cf, poisson)
+    assert len(res.final["corners_for"].r) == 1  # a-only R arm (CR-TCV-1)
+    d = mm.dev_delta(
+        spec, fr, res.c_r, res.c_c, yk, ad.clusters("F1"), reps=5, custom=poisson
+    )
+    assert math.isfinite(d["point"])
+    s1 = mm.placebo_null(
+        spec, fr, xk, [xk[::-1].copy()], yk, ad.clusters("F1"), cf, poisson
+    )
+    assert math.isfinite(s1["delta_true"])
+    ex = full.split == "exam"
+    part = mm.ExamPart(
+        spec,
+        full.take(ex),
+        x[ex],
+        res.final,
+        0.5,
+        y[ex],
+        {},
+        [],
+        [0.1],
+        None,
+        poisson,
+        cf,
+    )
+    out = mm.evaluate_exam([part], ad.clusters("F1"), reps=5)
+    assert math.isfinite(out["delta"]["point"])
+    assert out["parts"]["F1"]["P2"]["c_mat"] == pytest.approx(0.10)  # spread rule
+
+
+def test_cr_tcv1_fake_outcomes_of_a_custom_kind_use_the_adapter_draw() -> None:
+    spec = dataclasses.replace(SPEC_F1, totals={}, markets={"corners_for": "custom"})
+    frame, _, _ = fake_frame(FakeAdapter(per_month=2))
+    with pytest.raises(ValueError):
+        mm.fake_outcomes(spec, frame, frame.centre)
+
+    def draw(fam: str, m: str, c: np.ndarray, aux: np.ndarray, rng: Any) -> Any:
+        return np.full(len(c), 7.0)
+
+    y = mm.fake_outcomes(spec, frame, frame.centre, draw=draw)
+    assert set(y[frame.market == "corners_for"].tolist()) == {7.0}
+
+
+def test_m17_p2_threshold_by_each_markets_kind() -> None:
+    spec = dataclasses.replace(SPEC_F1, p2_spread_r=1.2)
+    assert mm.p2_need(spec, "binary") == mm.P2_BINARY
+    assert mm.p2_need(spec, "count") == spec.c_mat
+    assert mm.p2_need(spec, "spread") == pytest.approx(0.2)
+
+
+def test_m18_dedup_compares_the_whole_row() -> None:
+    a = _row(1, 4.5)
+    with pytest.raises(mm.DuplicateMismatchError, match="ts"):
+        mm.dedup([a, a._replace(ts=a.ts + 60)])
+    with pytest.raises(mm.DuplicateMismatchError, match="cluster"):
+        mm.dedup([a, a._replace(cluster=8)])
+    assert len(mm.dedup([a, a._replace()])) == 1
+
+
+def test_m5_import_closure_follows_function_level_imports(tmp_path: Path) -> None:
+    (tmp_path / "scripts/sofa").mkdir(parents=True)
+    (tmp_path / "src/bet/sofa").mkdir(parents=True)
+    (tmp_path / "scripts/sofa/measure_meta.py").write_text(
+        "from scripts.sofa import helper\n"
+    )
+    (tmp_path / "scripts/sofa/helper.py").write_text(
+        "def f():\n    from bet.sofa.deep import g\n    return g\n"
+    )
+    (tmp_path / "src/bet/sofa/deep.py").write_text("from . import leaf\n")
+    (tmp_path / "src/bet/sofa/leaf.py").write_text("x = 1\n")
+    (tmp_path / "src/bet/sofa/__init__.py").write_text("")
+    got = mm.import_closure(tmp_path, [tmp_path / "scripts/sofa/measure_meta.py"])
+    assert got == [
+        "scripts/sofa/helper.py",
+        "scripts/sofa/measure_meta.py",
+        "src/bet/sofa/__init__.py",
+        "src/bet/sofa/deep.py",
+        "src/bet/sofa/leaf.py",
+    ]

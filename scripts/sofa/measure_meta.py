@@ -13,13 +13,18 @@ sport-independent; every sport plugs in through a ``SportAdapter`` living in
     PYTHONPATH=src:. .venv/bin/python scripts/sofa/measure_meta.py <command> \\
         --sport football --family F1 [--level K] ...
 
-Commands (s.13): count, baseline, features, fit, score, boot, placebo, report,
-freeze, exam --family F --mode {fake,real} --freeze-sha SHA.
+Commands (s.13): count, baseline, features, fit, score / boot / placebo
+--run N [--rerun] (each a G3 look), report [--final], s6 --test <node id>,
+freeze, exam --family F --mode {fake,real} --freeze-sha SHA, boot --holm
+[--final]. --level defaults to the family's last level (U for H1).
+Fixes of the harness review 2026-12-14: harness_review.md; core API changes
+for adapters: data/measure_meta_2026-12-14/core_changes.md.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import importlib
 import json
@@ -137,6 +142,14 @@ P5_STRATUM_UPPER = 5e-4
 P5_MIN_STRATUM_ROWS = 2000
 BUCKET_Q = 0.70
 HOLM_DEADLINE = "2027-02-28"
+BACK_H = {  # as-of margin before t_b (s.7): tennis / CS2 4 h, the rest 3 h
+    "football": 3,
+    "hockey": 3,
+    "basketball": 3,
+    "volleyball": 3,
+    "tennis": 4,
+    "cs2": 4,
+}
 SPLITS = ("warmup", "burnin", "dev", "burned", "exam", "no_exam")
 
 
@@ -321,10 +334,17 @@ class Frame:
         ]
 
 
+def _same_value(a: Any, b: Any) -> bool:
+    if isinstance(a, float) and isinstance(b, float) and math.isnan(a):
+        return math.isnan(b)
+    return bool(a == b)
+
+
 def dedup(rows: Iterable[BaselineRow]) -> list[BaselineRow]:
     """One row per (event, market, subject, side). The tape writes full-match
-    side rows twice; a duplicate must carry the identical centre and
-    dispersion, anything else stops the run (s.2, D-M26)."""
+    side rows twice; a duplicate must be the identical row (every field:
+    ts, t_b, competition, centre, dispersion, n_sample, cluster, aux - exact,
+    NaN = NaN); anything else stops the run (s.2, D-M26)."""
     seen: dict[RowKey, BaselineRow] = {}
     for r in rows:
         k = r.key
@@ -332,12 +352,17 @@ def dedup(rows: Iterable[BaselineRow]) -> list[BaselineRow]:
         if old is None:
             seen[k] = r
             continue
-        same = all(
-            (a == b) or (isinstance(a, float) and math.isnan(a) and math.isnan(b))
-            for a, b in ((old.centre, r.centre), (old.dispersion, r.dispersion))
-        )
-        if not same:
-            raise DuplicateMismatchError(f"{k}: centre {old.centre} vs {r.centre}")
+        diff = [
+            name
+            for name, a, b in zip(BaselineRow._fields, old, r, strict=True)
+            if not _same_value(a, b)
+        ]
+        if diff:
+            was = [getattr(old, n) for n in diff]
+            now = [getattr(r, n) for n in diff]
+            raise DuplicateMismatchError(
+                f"{k}: duplicate differs in {diff} ({was} vs {now})"
+            )
     return list(seen.values())
 
 
@@ -424,6 +449,14 @@ class FamilySpec:
     control_markets: tuple[str, ...] = ()  # S2 mechanism-free control, outside Delta
     shared_component: bool = True  # P7: placebo shares a component with the feature
     p2_spread_r: float = 1.10  # V2 / C2 materiality ratio
+    # R arm with a only (log s_R = a + log s, s.6) for non-spread kinds whose
+    # centre is a scale (C2 kappa, kind custom); P2 then uses the spread rule
+    r_a_only: bool = False
+
+
+def spread_like(spec: FamilySpec, kind: str) -> bool:
+    """R arm a-only and P2 by |s'/s_R - 1| >= r - 1 (spread, C2 kappa)."""
+    return kind == "spread" or (spec.r_a_only and kind != "binary")
 
 
 @runtime_checkable
@@ -446,6 +479,15 @@ class SportAdapter(Protocol):
     def placebo_draw(
         self, family: str, level: str, seed: int, grid_value: float | None
     ) -> Mapping[RowKey, PlaceboDraw]: ...
+
+
+# Optional adapter hooks (looked up with getattr, never required):
+#   sources: Sequence[Path]                      raw inputs whose md5 G2 checks
+#   custom_loss(family, market, eta, aux, y)     loss of kind "custom"
+#   line_probs(family, frame, c_r, c_c, y)       P3 / P4 line probabilities
+#   fake_draw(family, market, c_r, aux, rng)     fake exam y of kind "custom"
+#   variance(family, frame, mask) -> float       s.9 v for kind "custom"
+#   s6_check(family) -> (ok, source)             S6 evidence (s.10)
 
 
 def load_adapter(sport: str) -> SportAdapter:
@@ -550,6 +592,30 @@ def ece_high(p: F64, y: F64, lo: float = 0.70, bins: int = 10) -> float:
             out += (
                 m.sum() / tot * abs(float(y[sel][m].mean()) - float(p[sel][m].mean()))
             )
+    return out
+
+
+def ece_with_low_bin(p: F64, y: F64, lo: float = 0.70, bins: int = 10) -> float:
+    """ECE over every row given: 10 equal bins of [lo, 1] plus one bin for
+    the rows under lo (P4: the candidate's own p on the rows the R arm
+    selected - a candidate p under 0.70 is not clipped, review m14)."""
+    if len(p) == 0:
+        return float("nan")
+    hi = p >= lo
+    idx = np.where(
+        hi,
+        np.clip(
+            np.searchsorted(np.linspace(lo, 1.0, bins + 1), p, side="right") - 1,
+            0,
+            bins - 1,
+        ),
+        bins,
+    )
+    out = 0.0
+    for b in range(bins + 1):
+        m = idx == b
+        if m.any():
+            out += m.sum() / len(p) * abs(float(y[m].mean()) - float(p[m].mean()))
     return out
 
 
@@ -695,6 +761,16 @@ class MarketFit:
     n_fit: int = 0
     r_raw: list[float] = field(default_factory=list)  # unshrunk
     cand_raw: list[float] = field(default_factory=list)  # unshrunk
+    # feature centring (R3): mean of the FITTING rows; empty = 0 (old files)
+    mean: list[float] = field(default_factory=list)
+
+
+def standardise(x: F64, fit: MarketFit) -> F64:
+    """(x - mean) / sd with the fitting rows' mean and sd (R3, D-M12): the
+    second-stage beta has no intercept, so a feature's mean never acts as a
+    recalibration; the exam uses the means / sds frozen from development."""
+    mu = np.asarray(fit.mean) if fit.mean else np.zeros(x.shape[1])
+    return np.asarray((x - mu) / np.asarray(fit.sd), dtype=float)
 
 
 def _kind_tau(spec: FamilySpec, kind: str) -> float:
@@ -705,16 +781,20 @@ def _kind_tau(spec: FamilySpec, kind: str) -> float:
     return TAU[kind]
 
 
-def _design_r(kind: str, eta_base: F64) -> tuple[F64, F64]:
+def _design_r(kind: str, eta_base: F64, a_only: bool = False) -> tuple[F64, F64]:
+    """Offset and design of the R arm: (1, link c) with theta = (a, b - 1);
+    a only (log s_R = a + log s) for spread and spread-like markets (s.6)."""
     n = len(eta_base)
-    if kind == "spread":
+    if kind == "spread" or a_only:
         return eta_base, np.ones((n, 1))
     return eta_base, np.column_stack([np.ones(n), eta_base])
 
 
 def _r_eta(kind: str, eta_base: F64, r: Sequence[float]) -> F64:
-    off, z = _design_r(kind, eta_base)
-    return np.asarray(off + z @ np.asarray(r[: z.shape[1]]), dtype=float)
+    """link c_R from the stored R coefficients: (a,) = a-only, (a, b - 1)."""
+    if len(r) == 1 or kind == "spread":
+        return np.asarray(eta_base + float(r[0]), dtype=float)
+    return np.asarray(float(r[0]) + (1.0 + float(r[1])) * eta_base, dtype=float)
 
 
 def _prep_x(spec: FamilySpec, x: F64, eta_r: F64) -> F64:
@@ -732,15 +812,15 @@ def _cand_eta(
     fit: MarketFit,
     beta_override: F64 | None = None,
 ) -> F64:
-    """Linear predictor of the candidate arm (s.7): link c' = link c_R + beta . x
-    on the R arm's final centre (beta estimated jointly with a', b'); offset
-    mode (F10 / T4) c' = c_R exp(x); replace mode (T1-T3, V1) = the
-    recalibration (a', b') fitted on the candidate's own forecasts."""
+    """Linear predictor of the candidate arm (s.7), the same model the fit
+    estimated: link c' = link c_R + beta . (x - mean)/sd, c_R the R arm's final centre
+    (beta fitted alone with offset link c_R - D7); offset mode (F10 / T4)
+    c' = c_R exp(x); replace mode (T1-T3, V1) = the recalibration (a', b')
+    fitted on the candidate's own forecasts."""
     eta_r = _r_eta(kind, eta_base, fit.r)
     xp = _prep_x(spec, x, eta_r)
     if spec.mode == "replace":
-        off, z = _design_r(kind, eta_base + xp[:, 0])
-        return np.asarray(off + z @ np.asarray(fit.cand), dtype=float)
+        return _r_eta(kind, eta_base + xp[:, 0], fit.cand)
     if spec.mode == "offset":
         return np.asarray(eta_r + xp[:, 0], dtype=float)
     k = len(spec.features)
@@ -749,7 +829,7 @@ def _cand_eta(
         if beta_override is not None
         else np.asarray(fit.cand[len(fit.cand) - k :])
     )
-    return np.asarray(eta_r + (xp / np.asarray(fit.sd)) @ beta, dtype=float)
+    return np.asarray(eta_r + standardise(xp, fit) @ beta, dtype=float)
 
 
 def fit_market(
@@ -763,12 +843,18 @@ def fit_market(
     custom: Callable[[F64], F64] | None = None,
     inherit_from: MarketFit | None = None,
 ) -> MarketFit:
-    """R arm and candidate on the fitting rows of one market. beta is estimated
-    jointly with (a', b') (s.6) and applied on top of c_R (s.7); every
-    coefficient is shrunk with the family's tau (D-M11)."""
+    """R arm and candidate on the fitting rows of one market, two stages
+    (s.7, D7): (1) the R arm (a, b) without x, shrunk toward (0, 1); (2) beta
+    ALONE with offset link c_R (Poisson pseudo-likelihood / logistic / normal
+    on log s / the adapter's custom loss), shrunk toward 0 with the family's
+    tau, on z = (x - mean) / sd with the mean / sd of these fitting rows
+    (R3). The candidate predicts link c' = link c_R + beta . z - the model
+    the fit estimated. ``cand`` stores (R's coefficients, beta) so that the
+    candidate's recalibration is visibly R's own."""
     tau = _kind_tau(spec, kind)
+    a_only = spread_like(spec, kind)
     eta_base = link(kind, centre)
-    off, z = _design_r(kind, eta_base)
+    off, z = _design_r(kind, eta_base, a_only)
     r, r_se = fit_glm(kind, y, off, z, cluster, aux, custom)
     r_s = shrink(r, r_se, tau)
     eta_r = off + z @ r_s
@@ -788,7 +874,7 @@ def fit_market(
         )
     if spec.mode == "replace":
         sd = [1.0] * k
-        off_c, z_c = _design_r(kind, eta_base + xp[:, 0])
+        off_c, z_c = _design_r(kind, eta_base + xp[:, 0], a_only)
         c, c_se = fit_glm(kind, y, off_c, z_c, cluster, aux, custom)
         cand = shrink(c, c_se, tau)
         return MarketFit(
@@ -802,40 +888,42 @@ def fit_market(
             r_raw=r.tolist(),
             cand_raw=c.tolist(),
         )
-    if inherit_from is not None:
+    if inherit_from is not None:  # beta of another market on this market's c_R
         sd = list(inherit_from.sd)
         beta = np.asarray(inherit_from.cand[len(inherit_from.cand) - k :])
-        c, c_se = fit_glm(
-            kind, y, off + (xp / np.asarray(sd)) @ beta, z, cluster, aux, custom
-        )
-        cand = np.concatenate([shrink(c, c_se, tau), beta])
         return MarketFit(
             kind,
             r_s.tolist(),
-            cand.tolist(),
+            [*r_s.tolist(), *beta.tolist()],
             r_se.tolist(),
-            c_se.tolist() + [0.0] * k,
+            [*r_se.tolist(), *([0.0] * k)],
             sd,
             beta_from="inherited",
             n_fit=len(y),
             r_raw=r.tolist(),
-            cand_raw=[*c.tolist(), *beta.tolist()],
+            cand_raw=[*r.tolist(), *beta.tolist()],
+            mean=list(inherit_from.mean),
         )
+    # centred and scaled on the fitting rows only (R3); a constant column is
+    # all zero after centring and pinned at 0
+    mu = np.mean(xp, axis=0) if len(xp) else np.zeros(k)
     sdv = np.std(xp, axis=0) if len(xp) else np.ones(k)
-    sd = [float(s) if s > 0 else 1.0 for s in sdv]
-    zc = np.column_stack([z, xp / np.asarray(sd)])
-    c, c_se = fit_glm(kind, y, off, zc, cluster, aux, custom)
-    cand = shrink(c, c_se, tau)
+    sd = [float(s) if s > 1e-12 else 1.0 for s in sdv]
+    zc = (xp - mu) / np.asarray(sd)
+    zc[np.abs(zc) < 1e-12] = 0.0
+    b, b_se = fit_glm(kind, y, eta_r, zc, cluster, aux, custom)
+    b_s = shrink(b, b_se, tau)
     return MarketFit(
         kind,
         r_s.tolist(),
-        cand.tolist(),
+        [*r_s.tolist(), *b_s.tolist()],
         r_se.tolist(),
-        c_se.tolist(),
+        [*r_se.tolist(), *b_se.tolist()],
         sd,
         n_fit=len(y),
         r_raw=r.tolist(),
-        cand_raw=c.tolist(),
+        cand_raw=[*r.tolist(), *b.tolist()],
+        mean=[float(v) for v in mu],
     )
 
 
@@ -896,8 +984,11 @@ def fit_fold(
     for m in spec.totals:
         kind = spec.markets[m]
         sel = use & (frame.market == m)
-        off, z = _design_r(kind, link(kind, frame.centre[sel]))
-        r, r_se = fit_glm(kind, y[sel], off, z, frame.cluster[sel], frame.aux[sel])
+        off, z = _design_r(kind, link(kind, frame.centre[sel]), spread_like(spec, kind))
+        cust = custom_for(m, frame.aux[sel], y[sel]) if custom_for else None
+        r, r_se = fit_glm(
+            kind, y[sel], off, z, frame.cluster[sel], frame.aux[sel], cust
+        )
         r_s = shrink(r, r_se, _kind_tau(spec, kind))
         fits[m] = MarketFit(
             kind,
@@ -967,21 +1058,25 @@ def walk_forward(
     spec: FamilySpec, frame: Frame, x: F64, y: F64, custom_for: CustomFor = None
 ) -> tuple[F64, F64, I64, Folds]:
     """Development walk-forward (s.7): month m predicted with coefficients fitted
-    on rows starting strictly before the first day of m. The first dev month
-    has no history and is never predicted; months 1-2 are burn-in (unscored)."""
+    on rows starting strictly before min(first day of m, earliest t_b of m's
+    rows - 3 h; tennis / CS2 - 4 h) - a row of a sports day that began in the
+    previous month never sees that day's matches (review m12). The first dev
+    month has no history and is never predicted; months 1-2 are burn-in."""
     assert_dev_only(frame, "fit")
     n = len(frame)
     c_r, c_c = np.full(n, np.nan), np.full(n, np.nan)
     month = np.full(n, -1, dtype=np.int64)
     in_dev = np.isin(frame.split, ("burnin", "dev"))
     months = dev_months(spec.family)
+    back = BACK_H[SPORT_OF[spec.family]] * 3600
     folds = Folds([], [])
     for i, m in enumerate(months):
         if i == 0:
             continue
         nxt = months[i + 1] if i + 1 < len(months) else PERIODS[spec.family].dev_end
-        fits = fit_fold(spec, frame, x, y, in_dev & (frame.ts < m), custom_for)
         pred = in_dev & (frame.ts >= m) & (frame.ts < nxt)
+        cut = min(m, int(frame.t_b[pred].min()) - back) if pred.any() else m
+        fits = fit_fold(spec, frame, x, y, in_dev & (frame.ts < cut), custom_for)
         r, c = predict_fold(spec, frame, x, fits, pred)
         c_r[pred], c_c[pred], month[pred] = r[pred], c[pred], m
         folds.labels.append(m)
@@ -1164,7 +1259,15 @@ def halves(ix: EventIndex) -> tuple[B1D, B1D]:
 
 
 def halves_delta(num: F64, den: F64, ix: EventIndex) -> tuple[float, float]:
-    a, b = halves(ix)
+    """Delta_f in the two halves of the SCORED events (den > 0) - the
+    family's rows, ordered by (start, id), split n // 2 / rest (s.3). An
+    event without a scored row (outside the population, a control market
+    only) never takes a place in a half (review M2)."""
+    scored = np.flatnonzero(den > 0)  # event_index order = (start, id)
+    a = np.zeros(len(den), dtype=bool)
+    a[scored[: len(scored) // 2]] = True
+    b = np.zeros(len(den), dtype=bool)
+    b[scored[len(scored) // 2 :]] = True
     da, db = float((den * a).sum()), float((den * b).sum())
     return (
         float((num * a).sum() / da) if da else float("nan"),
@@ -1180,6 +1283,15 @@ def g_u(share: float, c_mat: float, v: float) -> float:
 
 def n_required(v: float, c: float) -> float:
     return POWER_K * DEFF * v / c**2 if c > 0 else math.inf
+
+
+def p2_need(spec: FamilySpec, kind: str) -> float:
+    """P2 materiality threshold of one market's kind (s.10)."""
+    if kind == "binary":
+        return P2_BINARY
+    if spread_like(spec, kind):
+        return spec.p2_spread_r - 1
+    return spec.c_mat
 
 
 def variance_term(kind: str, centre: F64, dispersion: F64) -> float:
@@ -1276,38 +1388,78 @@ def placebo_matrix(
     return align(frame, {k: d.x for k, d in draws.items()}, width)
 
 
+def _same_feature(a: Any, b: Any) -> bool:
+    try:
+        return bool(
+            np.array_equal(
+                np.asarray(a, dtype=float), np.asarray(b, dtype=float), equal_nan=True
+            )
+        )
+    except (TypeError, ValueError):
+        return bool(a == b)
+
+
 def as_of_invariant(
     feature_fn: Callable[[list[dict[str, Any]]], Sequence[Any]],
     records: list[dict[str, Any]],
     r: int,
     outcome_keys: Sequence[str],
     seeds: Sequence[int] = (0, 1, 2, 3, 4),
+    *,
+    ts_key: str = "ts",
+    t_b: float | None = None,
+    back_h: float = 3.0,
 ) -> bool:
-    """s.13 invariance test for adapters: permuting the outcomes of record r
-    and of every later record (records sorted by start) must not change the
-    feature of record r. Returns True, raises AssertionError otherwise."""
+    """s.13 invariance test for adapters. The feature of record r must not
+    change when the outcomes of the records it may not read change:
+
+    - with a build cut-off (``t_b``, or the record's own ``"t_b"`` field):
+      every record starting after t_b - back_h hours (tennis / CS2: pass
+      back_h=4) - the studied match, every later match and the same-day
+      matches that started earlier;
+    - without one: record r and every record after it in list order, and
+      every record starting at or after record r.
+
+    Three perturbations per seed (review M10): the outcomes of ALL those
+    records replaced by fresh values (catches a pooled mean / sum /
+    quantile over future rows, which a permutation keeps), ONE random such
+    record replaced (catches a leak from a single later row), and the old
+    permutation among them. Returns True, raises AssertionError otherwise."""
     base = feature_fn([dict(x) for x in records])[r]
-    tail = len(records) - r
-    for s in seeds:
-        perm = np.random.default_rng(s).permutation(tail)
-        recs = [dict(x) for x in records]
-        for j in range(tail):
-            src = records[r + int(perm[j])]
-            for k in outcome_keys:
-                recs[r + j][k] = src[k]
+    cut_tb = t_b if t_b is not None else records[r].get("t_b")
+    if cut_tb is not None:
+        limit = float(cut_tb) - back_h * 3600
+        hit = [j for j, q in enumerate(records) if float(q[ts_key]) > limit]
+    else:
+        t_r = float(records[r][ts_key])
+        hit = [j for j, q in enumerate(records) if j >= r or float(q[ts_key]) >= t_r]
+    if r not in hit:
+        hit.append(r)
+    hit = sorted(hit)
+
+    def check(recs: list[dict[str, Any]], what: str) -> None:
         got = feature_fn(recs)[r]
-        if not (
-            got == base
-            or (
-                isinstance(got, float)
-                and isinstance(base, float)
-                and math.isnan(got)
-                and math.isnan(base)
-            )
-        ):
-            raise AssertionError(
-                f"record {r}: feature {base} -> {got} after permuting y"
-            )
+        if not _same_feature(got, base):
+            raise AssertionError(f"record {r}: feature {base} -> {got} after {what}")
+
+    for s in seeds:
+        rng = np.random.default_rng(s)
+        fresh = [dict(x) for x in records]
+        for j in hit:
+            for k in outcome_keys:
+                fresh[j][k] = float(records[j][k]) * 2 + 1 + float(rng.normal())
+        check(fresh, "replacing every unreadable outcome")
+        one = [dict(x) for x in records]
+        j1 = hit[int(rng.integers(0, len(hit)))]
+        for k in outcome_keys:
+            one[j1][k] = float(records[j1][k]) * 2 + 1 + float(rng.normal())
+        check(one, f"replacing the outcome of record {j1}")
+        perm = rng.permutation(len(hit))
+        shuf = [dict(x) for x in records]
+        for j, p in zip(hit, perm, strict=True):
+            for k in outcome_keys:
+                shuf[j][k] = records[hit[int(p)]][k]
+        check(shuf, "permuting the unreadable outcomes")
     return True
 
 
@@ -1443,15 +1595,35 @@ def source_problems(study: Study) -> list[str]:
     ]
 
 
-def dev_problems(study: Study) -> list[str]:
-    """G2 before every development run: the seal holds and the sources are
-    the recorded bytes."""
+def dev_problems(study: Study, adapter: Any = None) -> list[str]:
+    """G2 before every development stage (fit, score, boot, placebo): the
+    seal holds whenever an exam outcome file exists (a missing seal manifest
+    is a problem, review m11), and the sources the adapter declares are in
+    the source manifest with their recorded bytes."""
     probs = source_problems(study)
-    if study.seal_manifest.exists():
+    declared = [str(p) for p in getattr(adapter, "sources", ())]
+    if declared:
+        doc = (
+            json.loads(study.source_manifest.read_text())
+            if study.source_manifest.exists()
+            else {}
+        )
+        probs += [
+            f"{p}: declared source not in {study.source_manifest.name}"
+            for p in declared
+            if p not in doc
+        ]
+    if study.seal_manifest.exists() or any(study.root.glob("*/y_exam_*.npz")):
         probs += guard.seal_problems(
             study.root, study.seal_manifest, ["*/y_exam_*.npz"]
         )
     return probs
+
+
+def _dev_guard(study: Study, adapter: Any, stage: str) -> None:
+    probs = dev_problems(study, adapter)
+    if probs:
+        raise GuardRefusalError(f"{stage}: {probs[:3]}")
 
 
 # --------------------------------------------------------------------------
@@ -1460,6 +1632,93 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     return [json.loads(ln) for ln in path.read_text().splitlines() if ln.strip()]
+
+
+def _look_key(r: Mapping[str, Any]) -> tuple[str, int, str, str]:
+    return (str(r["family"]), int(r["run"]), str(r["level"]), str(r["stage"]))
+
+
+def check_look(
+    study: Study,
+    family: str,
+    run: int,
+    level: str,
+    stage: str,
+    change_class: str = "",
+    *,
+    rerun: bool = False,
+    state: Mapping[str, Any] | None = None,
+    inputs_md5: Mapping[str, str] | None = None,
+) -> dict[str, Any] | None:
+    """G3 refusals before a development look is computed (s.7, D-M23,
+    review M3): run <= 3; never back to an earlier run; no skipped number; a
+    new run > 1 needs a change of class (a) / (b); ONE look per (family,
+    run, level, stage). A repeat is refused unless flagged ``rerun`` and its
+    code (HEAD + diff of the working tree) and inputs (md5) equal the first
+    look's - then the earlier look is returned and ``log_look`` checks that
+    the number did not change."""
+    prior = [
+        r
+        for r in read_jsonl(study.looks)
+        if r["family"] == family and not r.get("refused")
+    ]
+    last = max((int(r["run"]) for r in prior), default=0)
+    if run < 1:
+        raise GuardRefusalError(f"{family}: run {run} - runs are numbered 1..3")
+    if run > MAX_RUNS:
+        raise GuardRefusalError(
+            f"{family}: run {run} > {MAX_RUNS} (a fourth run is forbidden)"
+        )
+    if run < last:
+        raise GuardRefusalError(f"{family}: run {run} after run {last}")
+    if run > last + 1:
+        raise GuardRefusalError(f"{family}: run {run} skips run {last + 1}")
+    if run > 1 and run == last + 1 and change_class not in ("a", "b"):
+        raise GuardRefusalError(
+            f"{family}: run {run} needs a change of class (a) or (b)"
+        )
+    same = [r for r in prior if _look_key(r) == (family, run, level, stage)]
+    if not same:
+        if rerun:
+            raise GuardRefusalError(
+                f"{family}: --rerun of run {run} {level} {stage}, but no earlier look"
+            )
+        return None
+    if not rerun:
+        raise GuardRefusalError(
+            f"{family}: run {run} {level} {stage} already looked at - one look "
+            "per (run, level, stage); a re-run of identical code and data needs "
+            "--rerun, anything else is the next run"
+        )
+    first = same[0]
+    if state is not None and (
+        first.get("code_sha"),
+        first.get("diff_md5", ""),
+    ) != (state.get("code_sha"), state.get("diff_md5", "")):
+        raise GuardRefusalError(
+            f"{family}: --rerun of run {run} {stage} with other code "
+            f"({first.get('code_sha')} / {state.get('code_sha')})"
+        )
+    if inputs_md5 is not None and dict(first.get("inputs_md5") or {}) != dict(
+        inputs_md5
+    ):
+        raise GuardRefusalError(
+            f"{family}: --rerun of run {run} {stage} with other inputs"
+        )
+    return first
+
+
+def _same_number(a: Any, b: Any) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    fa, fb = float(a), float(b)
+    return (math.isnan(fa) and math.isnan(fb)) or fa == fb
+
+
+def _append_look(study: Study, rec: Mapping[str, Any]) -> None:
+    study.looks.parent.mkdir(parents=True, exist_ok=True)
+    with study.looks.open("a") as f:
+        f.write(json.dumps(rec, sort_keys=True, default=_jsonable) + "\n")
 
 
 def log_look(
@@ -1474,24 +1733,30 @@ def log_look(
     change: str = "",
     change_class: str = "",
     code_sha: str = "",
+    *,
+    rerun: bool = False,
+    inputs_md5: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Append one development look; a fourth run, a run going back or a
-    skipped run number is refused (s.7, D-M23)."""
-    prior = [r for r in read_jsonl(study.looks) if r["family"] == family]
-    last = max((int(r["run"]) for r in prior), default=0)
-    if run > MAX_RUNS:
-        raise GuardRefusalError(
-            f"{family}: run {run} > {MAX_RUNS} (a fourth run is forbidden)"
-        )
-    if run < last:
-        raise GuardRefusalError(f"{family}: run {run} after run {last}")
-    if run > last + 1:
-        raise GuardRefusalError(f"{family}: run {run} skips run {last + 1}")
-    if run > 1 and run == last + 1 and change_class not in ("a", "b"):
-        raise GuardRefusalError(
-            f"{family}: run {run} needs a change of class (a) or (b)"
-        )
-    rec = {
+    """Append one development look after the G3 checks of ``check_look``. A
+    re-run must reproduce the first look's number exactly; otherwise it is
+    logged as refused (the number is not shown) and refused. Every record
+    carries HEAD, whether scripts/sofa / src/bet/sofa were dirty and the md5
+    of their diff (review m20), and the md5 of the stage's inputs."""
+    state = code_state(study.repo)
+    if code_sha:
+        state["code_sha"] = code_sha
+    first = check_look(
+        study,
+        family,
+        run,
+        level,
+        stage,
+        change_class,
+        rerun=rerun,
+        state=state,
+        inputs_md5=inputs_md5,
+    )
+    rec: dict[str, Any] = {
         "family": family,
         "run": run,
         "level": level,
@@ -1501,12 +1766,21 @@ def log_look(
         "ci": list(ci) if ci is not None else None,
         "change": change,
         "change_class": change_class,
-        "code_sha": code_sha or git_head(study.repo),
+        **state,
+        "inputs_md5": dict(inputs_md5 or {}),
+        "rerun": rerun,
         "utc": datetime.now(UTC).isoformat(timespec="seconds"),
     }
-    study.looks.parent.mkdir(parents=True, exist_ok=True)
-    with study.looks.open("a") as f:
-        f.write(json.dumps(rec, sort_keys=True) + "\n")
+    if first is not None and not _same_number(first.get("delta"), delta):
+        _append_look(
+            study,
+            {**rec, "delta": None, "ci": None, "refused": "rerun changed the number"},
+        )
+        raise GuardRefusalError(
+            f"{family}: --rerun of run {run} {stage} changed the number - "
+            "not a re-run of identical code and data"
+        )
+    _append_look(study, rec)
     return rec
 
 
@@ -1530,6 +1804,121 @@ def dirty_paths(repo: Path, paths: Sequence[str]) -> list[str]:
     return [ln for ln in r.stdout.splitlines() if ln.strip()]
 
 
+LOOK_CODE_PATHS = ("scripts/sofa", "src/bet/sofa")
+
+
+def code_state(repo: Path) -> dict[str, Any]:
+    """HEAD, whether the code paths are dirty, and the md5 of the working
+    tree's difference (tracked diff + untracked files) - the code that ran."""
+    head = git_head(repo)
+    diff = _git(repo, "diff", "HEAD", "--", *LOOK_CODE_PATHS, check=False).stdout
+    untracked = _git(
+        repo,
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "--",
+        *LOOK_CODE_PATHS,
+        check=False,
+    ).stdout.split()
+    h = hashlib.md5(diff.encode())
+    for rel in sorted(untracked):
+        p = repo / rel
+        if p.is_file():
+            h.update(rel.encode())
+            h.update(p.read_bytes())
+    dirty = bool(diff.strip() or untracked)
+    return {
+        "code_sha": head,
+        "dirty": dirty,
+        "diff_md5": h.hexdigest() if dirty else "",
+    }
+
+
+def _module_file(root: Path, module: str) -> Path | None:
+    parts = module.split(".")
+    if parts[0] == "scripts":
+        base = root.joinpath(*parts)
+    elif parts[0] == "bet":
+        base = root.joinpath("src", *parts)
+    else:
+        return None
+    if base.with_suffix(".py").is_file():
+        return base.with_suffix(".py")
+    if (base / "__init__.py").is_file():
+        return base / "__init__.py"
+    return None
+
+
+def _module_name(root: Path, path: Path) -> str:
+    rel = path.relative_to(root).with_suffix("")
+    parts = list(rel.parts)
+    if parts[0] == "src":
+        parts = parts[1:]
+    if parts[-1] == "__init__":
+        parts = parts[:-1]
+    return ".".join(parts)
+
+
+def import_closure(root: Path, entries: Iterable[Path]) -> list[str]:
+    """Repo-relative paths of every module under scripts/ and src/bet/ that
+    the entry files import, transitively - function-level imports included
+    (a static AST walk; review M5)."""
+    seen: set[Path] = set()
+    todo = [p for p in entries if p.is_file()]
+    while todo:
+        f = todo.pop()
+        if f in seen:
+            continue
+        seen.add(f)
+        try:
+            tree = ast.parse(f.read_text())
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        pkg = _module_name(root, f).split(".")
+        if f.name != "__init__.py":
+            pkg = pkg[:-1]
+        for node in ast.walk(tree):
+            mods: list[str] = []
+            if isinstance(node, ast.Import):
+                mods = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                if node.level:
+                    stem = pkg[: len(pkg) - (node.level - 1)]
+                    base = ".".join([*stem, *([node.module] if node.module else [])])
+                else:
+                    base = node.module or ""
+                mods = [base, *(f"{base}.{a.name}" for a in node.names)]
+            for m in mods:
+                q = _module_file(root, m) if m else None
+                if q is not None and q not in seen:
+                    todo.append(q)
+    return sorted(p.relative_to(root).as_posix() for p in seen)
+
+
+def loaded_closure(root: Path = REPO) -> list[str]:
+    """Repo-relative paths of the modules under scripts/ and src/bet/ loaded
+    in this process (catches a dynamic import the AST walk cannot see)."""
+    tops = (f"{root / 'scripts'}/", f"{root / 'src/bet'}/")
+    base = len(str(root)) + 1
+    out = set()
+    for mod in list(sys.modules.values()):
+        f = getattr(mod, "__file__", None)
+        if isinstance(f, str) and f.startswith(tops):
+            out.add(f[base:].replace("\\", "/"))
+    return sorted(out)
+
+
+def exam_code_paths(repo: Path) -> list[str]:
+    """Every module whose change after freeze_sha refuses the exam: the
+    harness and every adapter, their static import closure in ``repo`` and
+    the modules loaded in this process (G1 "kod zamrożony SHA")."""
+    entries = [repo / "scripts/sofa/measure_meta.py"] + sorted(
+        (repo / "scripts/sofa").glob("measure_meta_*.py")
+    )
+    return sorted({*import_closure(repo, entries), *loaded_closure()})
+
+
 # --------------------------------------------------------------------------
 # S0-S6 (s.10) and the frozen file
 def submission_gates(
@@ -1546,9 +1935,14 @@ def submission_gates(
     n_exposed: float | None,
     n_req: float | None,
     s6_ok: bool,
+    s1_draws: int | None = PLACEBO_DEV,
+    s6_source: str = "",
 ) -> dict[str, dict[str, Any]]:
     """Gates of submission, all against R. `k` / `u`: point, upper95, half1,
-    half2 of Delta_f. Returns gate -> {pass, note}; pass None = not applicable."""
+    half2 of Delta_f. Returns gate -> {pass, note}; pass None = not
+    applicable - only S0 (U = K) and an unregistered S2. A missing placebo
+    (S1), fewer than 200 draws, or a registered lag / control without its
+    result FAILS (review M4)."""
     g: dict[str, dict[str, Any]] = {}
     if u is not None:
         ok = (
@@ -1563,13 +1957,27 @@ def submission_gates(
         }
     else:
         g["S0"] = {"pass": None, "note": "U = K"}
-    g["S1"] = {"pass": None if s1_p is None else s1_p < 0.05, "note": f"p {s1_p}"}
+    if s1_p is None or not math.isfinite(s1_p):
+        g["S1"] = {"pass": False, "note": f"no placebo result (p {s1_p})"}
+    elif s1_draws != PLACEBO_DEV:
+        g["S1"] = {
+            "pass": False,
+            "note": f"p {s1_p} from {s1_draws} draws, {PLACEBO_DEV} registered",
+        }
+    else:
+        g["S1"] = {"pass": s1_p < 0.05, "note": f"p {s1_p} ({s1_draws} draws)"}
     s2: bool | None = None
     notes = []
-    if beta_lag is not None:
+    if spec.has_lag and beta_lag is None:
+        s2 = False
+        notes.append("lag control registered, no result")
+    elif beta_lag is not None:
         s2 = all(abs(bl) < 0.5 * abs(b) for bl, b in zip(beta_lag, beta, strict=True))
         notes.append(f"lag {list(beta_lag)} vs {list(beta)}")
-    if control_ci is not None:
+    if spec.control_markets and control_ci is None:
+        s2 = False
+        notes.append("control market registered, no result")
+    elif control_ci is not None:
         c_ok = all(lo <= 0 <= hi for lo, hi in control_ci)
         s2 = c_ok if s2 is None else (s2 and c_ok)
         notes.append(f"control CI {list(control_ci)}")
@@ -1593,7 +2001,11 @@ def submission_gates(
             "pass": n_exposed >= n_req,
             "note": f"N exposed {n_exposed} vs {n_req:.0f}",
         }
-    g["S6"] = {"pass": s6_ok, "note": "K reads nothing after t_b"}
+    g["S6"] = {
+        "pass": bool(s6_ok),
+        "note": f"K reads nothing after t_b ({s6_source or 'no evidence named'})",
+        "source": s6_source,
+    }
     return g
 
 
@@ -1611,11 +2023,25 @@ def fits_from_json(doc: Mapping[str, Any]) -> dict[str, MarketFit]:
 
 def build_freeze(study: Study) -> dict[str, Any]:
     """G1b: a status for all 25 families or a refusal; written to the study
-    dir and copied (with every frozen file) to the committed frozen dir."""
+    dir and copied (with every frozen file) to the committed frozen dir.
+    Refused once any real exam has opened (one global freeze, review M7) and
+    for a family with both a frozen and a not_submitted file (review M8).
+    The sha256 of each frozen family's sealed y_exam goes into the committed
+    manifest (review m19)."""
+    opened = [ln for ln in _study_log_lines(study) if _cell(ln, 2) == "open"]
+    if opened:
+        raise GuardRefusalError(
+            f"freeze: {len(opened)} exam(s) already opened - one global freeze (G1b)"
+        )
     statuses: dict[str, dict[str, Any]] = {}
     missing = []
+    seals = guard.load_manifest(study.seal_manifest)
     for f in FAMILIES:
         frz, ns = study.path(f, "frozen"), study.path(f, "not_submitted")
+        if frz.exists() and ns.exists():
+            raise GuardRefusalError(
+                f"freeze: {f} has both {frz.name} and {ns.name} - one final status"
+            )
         if frz.exists():
             doc = json.loads(frz.read_text())
             st = (
@@ -1626,6 +2052,9 @@ def build_freeze(study: Study) -> dict[str, Any]:
                 else "FROZEN"
             )
             statuses[f] = {"status": st, "md5": md5(frz)}
+            ye = study.path(f, "y_exam", ext="npz").relative_to(study.root).as_posix()
+            if ye in seals:
+                statuses[f]["y_exam_sha256"] = seals[ye]["sha256"]
         elif ns.exists():
             statuses[f] = {
                 "status": "NOT_SUBMITTED",
@@ -1664,15 +2093,45 @@ def _log_line(*cells: str) -> str:
     return "| " + " | ".join([STUDY_ID, *cells]) + " |"
 
 
-def exam_lines(study: Study, family: str, what: str) -> list[str]:
+def _study_log_lines(study: Study) -> list[str]:
     if not study.exam_log.exists():
         return []
-    head = _log_line(family, what)[:-2]
+    head = f"| {STUDY_ID} |"
     return [ln for ln in study.exam_log.read_text().splitlines() if ln.startswith(head)]
+
+
+def _cell(line: str, i: int) -> str:
+    cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    return cells[i] if i < len(cells) else ""
+
+
+def _log_freeze(line: str) -> str | None:
+    for c in line.strip().strip("|").split("|"):
+        c = c.strip()
+        if c.startswith("freeze="):
+            return c[len("freeze=") :]
+    return None
+
+
+def exam_lines(study: Study, family: str, what: str) -> list[str]:
+    head = _log_line(family, what)[:-2]
+    return [ln for ln in _study_log_lines(study) if ln.startswith(head)]
 
 
 def exam_already_run(study: Study, family: str) -> bool:
     return bool(exam_lines(study, family, "open"))
+
+
+def y_exam_opened(study: Study, family: str) -> bool:
+    """The exam access log shows the family's sealed y_exam opened (m19)."""
+    if not study.access_log.exists():
+        return False
+    rel = study.path(family, "y_exam", ext="npz").relative_to(study.root).as_posix()
+    for ln in study.access_log.read_text().splitlines():
+        parts = ln.split("\t")
+        if len(parts) >= 3 and parts[1] == "open" and parts[2] == rel:
+            return True
+    return False
 
 
 def append_exam_log(study: Study, line: str) -> None:
@@ -1710,15 +2169,33 @@ def exam_guards(
     st = man["families"][family]
     if st["status"] != "FROZEN":
         raise GuardRefusalError(f"exam: {family} status {st['status']} - no exam")
+    # G1b: one global freeze - every exam ever opened used this freeze_sha (M7)
+    other = sorted(
+        {
+            fz
+            for ln in _study_log_lines(study)
+            if (fz := _log_freeze(ln)) is not None and fz != freeze_sha
+        }
+    )
+    if other:
+        raise GuardRefusalError(
+            f"exam: exams were opened under another freeze {other} - one global "
+            "freeze (G1b)"
+        )
     code = [*CODE_PATHS, study.frozen_dir.relative_to(study.repo).as_posix()]
     dirty = dirty_paths(study.repo, code)
     if dirty:
         raise GuardRefusalError(f"exam: dirty tree {dirty[:5]}")
-    for pat in ("scripts/sofa/measure_meta*.py",):
-        if _git(
-            study.repo, "diff", "--quiet", freeze_sha, "--", pat, check=False
-        ).returncode:
-            raise GuardRefusalError(f"exam: {pat} changed since {freeze_sha}")
+    # G1: the harness, every adapter and their import closure equal freeze_sha (M5)
+    closure = exam_code_paths(study.repo)
+    changed = _git(
+        study.repo, "diff", "--name-only", freeze_sha, "--", *closure, check=False
+    )
+    if changed.returncode or changed.stdout.strip():
+        raise GuardRefusalError(
+            f"exam: code changed since {freeze_sha}: "
+            f"{changed.stdout.split()[:5] or changed.stderr.strip()[:200]}"
+        )
     spec_ok = _git(
         study.repo, "diff", "--quiet", study.spec_sha, "--", PREREG, check=False
     )
@@ -1726,18 +2203,35 @@ def exam_guards(
         raise GuardRefusalError(
             f"exam: {PREREG} differs from spec_sha {study.spec_sha}"
         )
-    frz = study.path(family, "frozen")
-    if not frz.exists() or md5(frz) != st["md5"]:
-        raise GuardRefusalError(
-            f"exam: {frz.name} md5 differs from the freeze manifest"
-        )
-    doc = json.loads(frz.read_text())
-    for p, h in doc.get("inputs_md5", {}).items():
-        if not (study.root / p).exists() or md5(study.root / p) != h:
-            raise GuardRefusalError(f"exam: input {p} md5 differs from {frz.name}")
+    fams = [family] + ([st["pooled_with"]] if st.get("pooled_with") else [])
+    seals = guard.load_manifest(study.seal_manifest)
+    for f in fams:  # the pooled child too (M6)
+        fst = man["families"][f]
+        if f != family and fst["status"] != f"POOLED_INTO_{family}":
+            raise GuardRefusalError(f"exam: {f} status {fst['status']}, not pooled")
+        frz = study.path(f, "frozen")
+        if not frz.exists() or md5(frz) != fst.get("md5"):
+            raise GuardRefusalError(
+                f"exam: {frz.name} md5 differs from the freeze manifest"
+            )
+        doc = json.loads(frz.read_text())
+        for p, h in doc.get("inputs_md5", {}).items():
+            if not (study.root / p).exists() or md5(study.root / p) != h:
+                raise GuardRefusalError(f"exam: input {p} md5 differs from {frz.name}")
+        ye = study.path(f, "y_exam", ext="npz").relative_to(study.root).as_posix()
+        want = fst.get("y_exam_sha256")
+        if want is not None and seals.get(ye, {}).get("sha256") != want:
+            raise GuardRefusalError(
+                f"exam: sealed {ye} sha256 differs from the freeze manifest"
+            )
     if mode == "real":
         if exam_already_run(study, family):
             raise GuardRefusalError(f"exam: {family} already run (exam_already_run)")
+        seen = [f for f in fams if y_exam_opened(study, f)]
+        if seen:
+            raise GuardRefusalError(
+                f"exam: the access log shows y_exam of {seen} already opened"
+            )
         faked = {
             r["family"]
             for r in read_jsonl(study.fake_runs)
@@ -1778,10 +2272,22 @@ class ExamPart:
     placebo: list[F64]  # 20 placebo feature matrices (seeds 0..19)
     dev_beta: list[float]
     line: tuple[I64, F64, F64, F64] | None = None  # (event, p_R, p_cand, y_line)
+    custom: CustomLoss | None = None  # kind "custom" loss (adapter hook)
+    custom_for: CustomFor = None  # the same loss as a fitting function
 
 
-def fake_outcomes(spec: FamilySpec, frame: Frame, c_r: F64, seed: int = SEED) -> F64:
-    """Exam outcomes drawn from the R arm (the fake run, G4)."""
+FakeDraw = Callable[[str, str, F64, F64, np.random.Generator], F64]
+
+
+def fake_outcomes(
+    spec: FamilySpec,
+    frame: Frame,
+    c_r: F64,
+    seed: int = SEED,
+    draw: FakeDraw | None = None,
+) -> F64:
+    """Exam outcomes drawn from the R arm (the fake run, G4); kind custom
+    through the adapter's ``fake_draw(family, market, c_r, aux, rng)``."""
     rng = np.random.default_rng(seed)
     y = np.full(len(frame), np.nan)
     for m, kind in spec.markets.items():
@@ -1800,6 +2306,10 @@ def fake_outcomes(spec: FamilySpec, frame: Frame, c_r: F64, seed: int = SEED) ->
             y[sel] = rng.normal(c, d)
         elif kind == "spread":
             y[sel] = rng.normal(frame.aux[sel], c)
+        elif draw is not None:
+            y[sel] = np.asarray(
+                draw(spec.family, m, c, frame.aux[sel], rng), dtype=float
+            )
         else:
             raise ValueError(f"{spec.family}: no fake draw for kind {kind}")
     return y
@@ -1815,7 +2325,7 @@ def _eta(spec: FamilySpec, fits: Mapping[str, MarketFit], x: F64) -> F64:
     if spec.mode != "beta":
         return np.asarray(x[:, 0], dtype=float)
     return np.asarray(
-        (x / np.asarray(f.sd)) @ np.asarray(_primary_beta(spec, fits)), dtype=float
+        standardise(x, f) @ np.asarray(_primary_beta(spec, fits)), dtype=float
     )
 
 
@@ -1838,33 +2348,35 @@ def evaluate_exam(
     for j, p in enumerate(parts):
         sp, fr = p.spec, p.frame
         c_r, c_c = predict_fold(sp, fr, p.x, p.fits, np.ones(len(fr), bool))
-        l_r, l_c = arm_losses(sp, fr, p.y, c_r, c_c)
+        l_r, l_c = arm_losses(sp, fr, p.y, c_r, c_c, p.custom)
         dm = delta_mask(sp, fr, l_r, l_c)
         vals.append(np.where(dm, l_c - l_r, 0.0))
         mask.append(dm)
         rows = np.arange(offs[j], offs[j + 1])
         rev = ix.row_event[rows]
         res: dict[str, Any] = {"rows": int(dm.sum())}
-        # P2 materiality in the frozen bucket
+        # P2 materiality in the frozen bucket; each row's effect by its own
+        # market's kind and threshold (review m17), mean of effect / threshold
         side = dm & ~np.isin(fr.market, list(sp.totals))
         eta = _eta(sp, p.fits, p.x)
         nat = natural.get(sp.family) if natural else None
         bk = in_bucket(sp, p.threshold, p.x, eta, nat) & side
         share = float(bk.sum() / max(side.sum(), 1))
         kind = sp.markets[sp.primary_market]
-        eff = float(np.mean(effect_size(kind, c_r[bk], c_c[bk]))) if bk.any() else 0.0
-        need = (
-            P2_BINARY
-            if kind == "binary"
-            else sp.p2_spread_r - 1
-            if kind == "spread"
-            else sp.c_mat
-        )
+        eff_row, need_row = np.zeros(len(fr)), np.ones(len(fr))
+        for m, knd in sp.markets.items():
+            sel_m = bk & (fr.market == m)
+            if sel_m.any():
+                eff_row[sel_m] = effect_size(knd, c_r[sel_m], c_c[sel_m])
+                need_row[sel_m] = p2_need(sp, knd)
+        ratio = float(np.mean(eff_row[bk] / need_row[bk])) if bk.any() else 0.0
+        need = p2_need(sp, kind)
         res["P2"] = {
-            "pass": share >= P2_MIN_SHARE and eff >= need,
+            "pass": share >= P2_MIN_SHARE and ratio >= 1.0,
             "share": share,
-            "c_bucket": eff,
+            "c_bucket": ratio * need,
             "c_mat": need,
+            "effect_over_threshold": ratio,
         }
         # P3 / P4 at the calibrated line level
         line = p.line
@@ -1923,8 +2435,20 @@ def evaluate_exam(
         # P6 (refit sign, descriptive coefficient)
         if sp.mode == "beta":
             pm = dm & (fr.market == sp.primary_market)
+            cust = (
+                p.custom_for(sp.primary_market, fr.aux[pm], p.y[pm])
+                if p.custom_for
+                else None
+            )
             refit = fit_market(
-                sp, kind, p.y[pm], fr.centre[pm], p.x[pm], fr.cluster[pm], fr.aux[pm]
+                sp,
+                kind,
+                p.y[pm],
+                fr.centre[pm],
+                p.x[pm],
+                fr.cluster[pm],
+                fr.aux[pm],
+                cust,
             )
             nb = len(sp.features)
             rb = [float(b) for b in refit.cand_raw[len(refit.cand_raw) - nb :]]
@@ -1951,7 +2475,7 @@ def evaluate_exam(
             for xp in p.placebo:
                 xq = np.where(np.isfinite(xp), xp, 0.0)
                 _, c_p = predict_fold(sp, fr, xq, p.fits, adm)
-                _, l_p = arm_losses(sp, fr, p.y, c_r, c_p)
+                _, l_p = arm_losses(sp, fr, p.y, c_r, c_p, p.custom)
                 lp.append(l_p)
             plac = np.mean(lp, axis=0)
             ok = dm & adm & np.isfinite(plac)
@@ -2040,8 +2564,9 @@ def p4(p_r: F64, p_c: F64, y: F64) -> dict[str, Any]:
         return {"pass": False, "rows": 0, "note": "no R row >= 0.70"}
     r = float(y[sel].mean())
     gap_r, gap_c = abs(r - float(p_r[sel].mean())), abs(r - float(p_c[sel].mean()))
-    e_r = ece_high(p_r[sel], y[sel])
-    e_c = ece_high(np.clip(p_c[sel], 0.70, 1.0), y[sel])
+    e_r = ece_with_low_bin(p_r[sel], y[sel])
+    e_c = ece_with_low_bin(p_c[sel], y[sel])  # the candidate's own p (m14)
+    e_c_clip = ece_high(np.clip(p_c[sel], 0.70, 1.0), y[sel])
     if len(set(y[sel].tolist())) > 1:
         cr, cc = calibration(p_r[sel], y[sel]), calibration(p_c[sel], y[sel])
     else:
@@ -2059,6 +2584,7 @@ def p4(p_r: F64, p_c: F64, y: F64) -> dict[str, Any]:
         "gap_c": gap_c,
         "ece_r": e_r,
         "ece_c": e_c,
+        "ece_c_clipped": e_c_clip,
         "slope_r": cr["slope"],
         "slope_c": cc["slope"],
         "intercept_r": cr["intercept"],
@@ -2072,6 +2598,21 @@ def grid_values(spec: FamilySpec) -> list[float | None]:
     return list(spec.grid) if spec.grid else [None]
 
 
+def common_x(xs: Mapping[float | None, F64]) -> dict[float | None, F64]:
+    """Every grid value's feature matrix restricted to the rows with a value
+    at EVERY grid value: one population, one R arm, the grid compared on
+    identical rows (review m13)."""
+    if len(xs) <= 1:
+        return dict(xs)
+    ok = np.logical_and.reduce(
+        [
+            np.all(np.isfinite(x), axis=1) if x.shape[1] else np.ones(len(x), bool)
+            for x in xs.values()
+        ]
+    )
+    return {g: np.where(ok[:, None], x, np.nan) for g, x in xs.items()}
+
+
 @dataclass
 class DevResult:
     c_r: F64
@@ -2082,29 +2623,34 @@ class DevResult:
     final: dict[str, MarketFit]
 
 
-def run_dev(
+def _wf_select(
     spec: FamilySpec,
     frame: Frame,
     xs: Mapping[float | None, F64],
     y: F64,
     custom_for: CustomFor = None,
-) -> DevResult:
-    """Walk-forward for every grid value, the grid choice per month from
-    earlier months only, and the coefficients frozen from the whole dev."""
+    custom: CustomLoss | None = None,
+) -> tuple[F64, F64, I64, dict[int, float | None]]:
+    """Walk-forward for every grid value on the common rows, the grid choice
+    per month from earlier months only (s.7 (b)), the chosen candidate."""
     assert_dev_only(frame, "fit")
     gv = grid_values(spec)
+    xc = common_x({g: xs[g] for g in gv})
     per: dict[float | None, tuple[F64, F64, I64]] = {}
     for g in gv:
-        c_r, c_c, month, _ = walk_forward(spec, frame, xs[g], y, custom_for)
+        c_r, c_c, month, _ = walk_forward(spec, frame, xc[g], y, custom_for)
         per[g] = (c_r, c_c, month)
     month = per[gv[0]][2]
     if spec.grid:
         deltas: dict[float, F64] = {}
         for g in spec.grid:
-            l_r, l_c = arm_losses(spec, frame, y, per[g][0], per[g][1])
+            l_r, l_c = arm_losses(spec, frame, y, per[g][0], per[g][1], custom)
             deltas[g] = np.where(delta_mask(spec, frame, l_r, l_c), l_c - l_r, np.nan)
-        chosen = choose_grid(month, deltas, spec.grid)
-        choice: dict[int, float | None] = dict(chosen.items())
+        both = np.logical_and.reduce([np.isfinite(d) for d in deltas.values()])
+        deltas = {g: np.where(both, d, np.nan) for g, d in deltas.items()}
+        choice: dict[int, float | None] = dict(
+            choose_grid(month, deltas, spec.grid).items()
+        )
     else:
         choice = {int(m): None for m in sorted(set(month.tolist())) if m >= 0}
         choice[-1] = None
@@ -2114,14 +2660,29 @@ def run_dev(
         if m >= 0:
             sel = month == m
             c_c[sel] = per[g][1][sel]
+    return c_r, c_c, month, choice
+
+
+def run_dev(
+    spec: FamilySpec,
+    frame: Frame,
+    xs: Mapping[float | None, F64],
+    y: F64,
+    custom_for: CustomFor = None,
+    custom: CustomLoss | None = None,
+) -> DevResult:
+    """Walk-forward for every grid value, the grid choice per month from
+    earlier months only, and the coefficients frozen from the whole dev."""
+    c_r, c_c, month, choice = _wf_select(spec, frame, xs, y, custom_for, custom)
     g_star = choice[-1]
+    xc = common_x({g: xs[g] for g in grid_values(spec)})
     return DevResult(
         c_r,
         c_c,
         month,
         choice,
         g_star,
-        final_fit(spec, frame, xs[g_star], y, custom_for),
+        final_fit(spec, frame, xc[g_star], y, custom_for),
     )
 
 
@@ -2134,11 +2695,12 @@ def dev_delta(
     labels: Mapping[int, tuple[tuple[int, ...], ...]],
     seed: int = SEED,
     reps: int | None = None,
+    custom: CustomLoss | None = None,
 ) -> dict[str, Any]:
     """Delta_f over the scored development months (S0 / S4), halves, p."""
     reps = REPS if reps is None else reps
     assert_dev_only(frame, "score")
-    l_r, l_c = arm_losses(spec, frame, y, c_r, c_c)
+    l_r, l_c = arm_losses(spec, frame, y, c_r, c_c, custom)
     dm = delta_mask(spec, frame, l_r, l_c) & (frame.split == "dev")
     if not dm.any():
         return {
@@ -2170,33 +2732,79 @@ def dev_delta(
     }
 
 
+XGrid = F64 | Mapping[float | None, F64]
+
+
+def _as_grid(spec: FamilySpec, x: XGrid, what: str) -> dict[float | None, F64]:
+    if isinstance(x, np.ndarray):
+        if spec.grid:
+            raise ValueError(
+                f"{spec.family}: {what} of a grid family needs one matrix per grid "
+                "value - the placebo goes through the same grid selection (M9)"
+            )
+        return {None: x}
+    return {g: np.asarray(x[g], dtype=float) for g in grid_values(spec)}
+
+
 def placebo_null(
     spec: FamilySpec,
     frame: Frame,
-    x_true: F64,
-    placebos: Sequence[F64],
+    x_true: XGrid,
+    placebos: Sequence[XGrid],
     y: F64,
     labels: Mapping[int, tuple[tuple[int, ...], ...]],
+    custom_for: CustomFor = None,
+    custom: CustomLoss | None = None,
 ) -> dict[str, Any]:
-    """S1: beta refitted on every placebo draw (walk-forward); the true
-    feature's Delta ranked against the null on the rows with an admissible
-    draw in every draw. p = (1 + #{Delta_placebo <= Delta_true}) / (1 + n)."""
+    """S1: beta refitted on every placebo draw; the statistic of the true
+    feature and of every draw is the WALK-FORWARD Delta with the per-month
+    grid choice (S4's statistic), so a grid family's placebo goes through the
+    same selection as the truth (review M9). Rows: an admissible draw in
+    every draw at every grid value. p = (1 + #{Delta_placebo <= Delta_true})
+    / (1 + n) over the finite nulls; no admissible row or a NaN true Delta =
+    p NaN (CR-TCV-2)."""
     assert_dev_only(frame, "placebo")
-    adm = np.all([np.all(np.isfinite(xp), axis=1) for xp in placebos], axis=0)
-    adm |= np.isin(frame.market, list(spec.totals))
+    xt = _as_grid(spec, x_true, "the true feature")
+    pls = [_as_grid(spec, xp, "a placebo draw") for xp in placebos]
+    adm = (
+        np.logical_and.reduce(
+            [np.all(np.isfinite(xp[g]), axis=1) for xp in pls for g in xp]
+        )
+        if pls
+        else np.zeros(len(frame), bool)
+    )
+    adm |= np.isin(frame.market, list(spec.totals)) & bool(pls)
+    side_adm = adm & ~np.isin(frame.market, list(spec.totals))
+    if not side_adm.any():
+        return {
+            "delta_true": float("nan"),
+            "null": [float("nan")] * len(pls),
+            "n_null": 0,
+            "p": float("nan"),
+            "admissible_share": 0.0,
+        }
     keep = np.flatnonzero(adm)
     fr = frame.take(keep)
 
-    def delta_of(x: F64) -> float:
-        c_r, c_c, _, _ = walk_forward(spec, fr, x[keep], y[keep])
-        return float(dev_delta(spec, fr, c_r, c_c, y[keep], labels, reps=1)["point"])
+    def delta_of(xs: Mapping[float | None, F64]) -> float:
+        c_r, c_c, _, _ = _wf_select(
+            spec, fr, {g: v[keep] for g, v in xs.items()}, y[keep], custom_for, custom
+        )
+        d = dev_delta(spec, fr, c_r, c_c, y[keep], labels, reps=1, custom=custom)
+        return float(d["point"])
 
-    true = delta_of(x_true)
-    null = [delta_of(xp) for xp in placebos]
-    p = (1 + sum(d <= true for d in null)) / (1 + len(null))
+    true = delta_of(xt)
+    null = [delta_of(xp) for xp in pls]
+    fin = [d for d in null if math.isfinite(d)]
+    p = (
+        (1 + sum(d <= true for d in fin)) / (1 + len(fin))
+        if math.isfinite(true)
+        else float("nan")
+    )
     return {
         "delta_true": true,
         "null": null,
+        "n_null": len(fin),
         "p": p,
         "admissible_share": float(adm.mean()) if len(adm) else 0.0,
     }
@@ -2215,11 +2823,15 @@ def _load_x(study: Study, spec: FamilySpec, level: str, g_index: int | None) -> 
 
 
 def _xs(study: Study, spec: FamilySpec, level: str) -> dict[float | None, F64]:
+    """Feature matrices of every grid value, restricted to the rows with a
+    value at every grid value (one population for dev and exam, m13)."""
     gv = grid_values(spec)
-    return {
-        g: _load_x(study, spec, level, i if spec.grid else None)
-        for i, g in enumerate(gv)
-    }
+    return common_x(
+        {
+            g: _load_x(study, spec, level, i if spec.grid else None)
+            for i, g in enumerate(gv)
+        }
+    )
 
 
 def _custom_for(adapter: SportAdapter, family: str) -> CustomFor:
@@ -2231,6 +2843,50 @@ def _custom_for(adapter: SportAdapter, family: str) -> CustomFor:
         return lambda eta: np.asarray(fn(family, market, eta, aux, y), dtype=float)
 
     return make
+
+
+def _custom_loss(adapter: SportAdapter, family: str) -> CustomLoss | None:
+    """The adapter's custom loss as a scoring function (review m15)."""
+    fn = getattr(adapter, "custom_loss", None)
+    if fn is None:
+        return None
+
+    def loss(market: str, eta: F64, aux: F64, y: F64) -> F64:
+        return np.asarray(fn(family, market, eta, aux, y), dtype=float)
+
+    return loss
+
+
+def _fake_draw(adapter: SportAdapter) -> FakeDraw | None:
+    fn = getattr(adapter, "fake_draw", None)
+    return fn if callable(fn) else None
+
+
+def look_inputs(study: Study, spec: FamilySpec, level: str) -> dict[str, str]:
+    """md5 of the files a development stage reads (G3 re-run identity)."""
+    paths = [study.path(spec.family, "baseline", ext="npz")]
+    levels = [level, *(["lag"] if spec.has_lag else [])]
+    for lv in levels:
+        for i, _ in enumerate(grid_values(spec)):
+            paths.append(
+                study.path(spec.family, "features", lv, "npz", i if spec.grid else None)
+            )
+    paths += [
+        study.path(spec.family, "y_dev", ext="npz"),
+        study.path(spec.family, "arms", level, "npz"),
+        study.path(spec.family, "fit", level),
+    ]
+    return {p.relative_to(study.root).as_posix(): md5(p) for p in paths if p.exists()}
+
+
+def _level(spec: FamilySpec, level: str | None) -> str:
+    """The level a stage reads: given, else the family's last registered
+    level (K; U for a U-only family such as H1, CR-HB-1)."""
+    if level is None:
+        return spec.levels[-1]
+    if level not in spec.levels:
+        raise GuardRefusalError(f"{spec.family}: level {level} not in {spec.levels}")
+    return level
 
 
 def cmd_baseline(study: Study, adapter: SportAdapter, family: str) -> dict[str, Any]:
@@ -2268,18 +2924,25 @@ def cmd_features(study: Study, adapter: SportAdapter, family: str) -> dict[str, 
 def cmd_fit(
     study: Study, adapter: SportAdapter, family: str, level: str
 ) -> dict[str, Any]:
-    probs = dev_problems(study)
-    if probs:
-        raise GuardRefusalError(f"fit: {probs[:3]}")
+    """Arms and coefficients; no Delta and no loss difference is computed
+    or written here (the grid choice inside the walk-forward is s.7 (b)), so
+    fit is not a look - score / boot / placebo are."""
+    _dev_guard(study, adapter, "fit")
     spec = adapter.specs[family]
     full = load_frame(study.path(family, "baseline", ext="npz"))
     keep = np.flatnonzero(_dev_rows(full))
     frame = full.take(keep)
     y = load_y(study.path(family, "y_dev", ext="npz"), len(full))[keep]
     xs = {g: x[keep] for g, x in _xs(study, spec, level).items()}
-    res = run_dev(spec, frame, xs, y, _custom_for(adapter, family))
+    res = run_dev(
+        spec, frame, xs, y, _custom_for(adapter, family), _custom_loss(adapter, family)
+    )
     xg = xs[res.g_star]
-    use = usable_rows(spec, frame, xg) & ~np.isin(frame.market, list(spec.totals))
+    use = (
+        usable_rows(spec, frame, xg)
+        & ~np.isin(frame.market, list(spec.totals))
+        & ~np.isin(frame.market, list(spec.control_markets))  # m17
+    )
     eta = _eta(spec, res.final, xg[use])
     thr = bucket_threshold(spec, xg[use], eta)
     save_array(
@@ -2308,9 +2971,31 @@ def _arms(study: Study, family: str, level: str, n_full: int) -> tuple[I64, F64,
 
 
 def cmd_score(
-    study: Study, adapter: SportAdapter, family: str, level: str
+    study: Study,
+    adapter: SportAdapter,
+    family: str,
+    level: str,
+    run: int,
+    change: str = "",
+    change_class: str = "",
+    rerun: bool = False,
 ) -> dict[str, Any]:
+    """S(R), S(R + feature), S(base) on the scored dev months - a look (G3)."""
+    _dev_guard(study, adapter, "score")
     spec = adapter.specs[family]
+    inputs = look_inputs(study, spec, level)
+    check_look(
+        study,
+        family,
+        run,
+        level,
+        "score",
+        change_class,
+        rerun=rerun,
+        state=code_state(study.repo),
+        inputs_md5=inputs,
+    )
+    custom = _custom_loss(adapter, family)
     full = load_frame(study.path(family, "baseline", ext="npz"))
     row, c_r, c_c = _arms(study, family, level, len(full))
     frame = full.take(row)
@@ -2320,40 +3005,58 @@ def cmd_score(
         json.loads(study.path(family, "fit", level).read_text())["g_star"]
     ]
     x = x[row]
-    l_r, l_c = arm_losses(spec, frame, y, c_r, c_c)
+    l_r, l_c = arm_losses(spec, frame, y, c_r, c_c, custom)
     base = frame.centre
-    l_b, _ = arm_losses(spec, frame, y, base, base)
+    l_b, _ = arm_losses(spec, frame, y, base, base, custom)
     dm = delta_mask(spec, frame, l_r, l_c) & (frame.split == "dev")
+    n_ev = len(set(frame.event_id[dm].tolist()))
     out: dict[str, Any] = {
+        "run": run,
         "S_R": float(l_r[dm].sum()),
         "S_cand": float(l_c[dm].sum()),
         "S_base": float(l_b[dm].sum()),
         "rows": int(dm.sum()),
+        "events": n_ev,
         "markets": {},
     }
     for m, kind in spec.markets.items():
-        mm = dm & (frame.market == m)
-        if not mm.any():
+        mm_ = dm & (frame.market == m)
+        if not mm_.any():
             continue
         cell: dict[str, Any] = {
-            "rows": int(mm.sum()),
-            "loss_R": float(l_r[mm].mean()),
-            "loss_cand": float(l_c[mm].mean()),
-            "loss_base": float(l_b[mm].mean()),
-            "se_R": float(squared_error(y[mm], c_r[mm]).mean()),
-            "se_cand": float(squared_error(y[mm], c_c[mm]).mean()),
+            "rows": int(mm_.sum()),
+            "loss_R": float(l_r[mm_].mean()),
+            "loss_cand": float(l_c[mm_].mean()),
+            "loss_base": float(l_b[mm_].mean()),
+            "se_R": float(squared_error(y[mm_], c_r[mm_]).mean()),
+            "se_cand": float(squared_error(y[mm_], c_c[mm_]).mean()),
         }
         if m not in spec.totals and x.shape[1]:
-            cell["ratio_by_decile_R"] = ratio_by_decile(x[mm, 0], y[mm], c_r[mm])
-            cell["ratio_by_decile_cand"] = ratio_by_decile(x[mm, 0], y[mm], c_c[mm])
+            cell["ratio_by_decile_R"] = ratio_by_decile(x[mm_, 0], y[mm_], c_r[mm_])
+            cell["ratio_by_decile_cand"] = ratio_by_decile(x[mm_, 0], y[mm_], c_c[mm_])
         if kind == "binary":
-            cell["calibration_R"] = calibration(c_r[mm], y[mm])
-            cell["calibration_cand"] = calibration(c_c[mm], y[mm])
+            cell["calibration_R"] = calibration(c_r[mm_], y[mm_])
+            cell["calibration_cand"] = calibration(c_c[mm_], y[mm_])
             cell["ece70_R"], cell["ece70_cand"] = (
-                ece_high(c_r[mm], y[mm]),
-                ece_high(c_c[mm], y[mm]),
+                ece_high(c_r[mm_], y[mm_]),
+                ece_high(c_c[mm_], y[mm_]),
             )
         out["markets"][m] = cell
+    delta = (out["S_cand"] - out["S_R"]) / n_ev if n_ev else float("nan")
+    log_look(
+        study,
+        family,
+        run,
+        level,
+        "score",
+        out["rows"],
+        delta,
+        None,
+        change,
+        change_class,
+        rerun=rerun,
+        inputs_md5=inputs,
+    )
     write_json(study.path(family, "score", level), out)
     return out
 
@@ -2366,13 +3069,35 @@ def cmd_boot(
     run: int,
     change: str,
     change_class: str,
+    rerun: bool = False,
 ) -> dict[str, Any]:
+    _dev_guard(study, adapter, "boot")
     spec = adapter.specs[family]
+    inputs = look_inputs(study, spec, level)
+    check_look(
+        study,
+        family,
+        run,
+        level,
+        "boot",
+        change_class,
+        rerun=rerun,
+        state=code_state(study.repo),
+        inputs_md5=inputs,
+    )
     full = load_frame(study.path(family, "baseline", ext="npz"))
     row, c_r, c_c = _arms(study, family, level, len(full))
     frame = full.take(row)
     y = load_y(study.path(family, "y_dev", ext="npz"), len(full))[row]
-    d = dev_delta(spec, frame, c_r, c_c, y, adapter.clusters(family))
+    d = dev_delta(
+        spec,
+        frame,
+        c_r,
+        c_c,
+        y,
+        adapter.clusters(family),
+        custom=_custom_loss(adapter, family),
+    )
     log_look(
         study,
         family,
@@ -2384,35 +3109,69 @@ def cmd_boot(
         [d.get("lower05", float("nan")), d["upper95"]],
         change,
         change_class,
+        rerun=rerun,
+        inputs_md5=inputs,
     )
+    d["run"] = run
     write_json(study.path(family, "boot", level), d)
     return d
 
 
 def cmd_placebo(
-    study: Study, adapter: SportAdapter, family: str, draws: int
+    study: Study,
+    adapter: SportAdapter,
+    family: str,
+    draws: int,
+    run: int,
+    change: str = "",
+    change_class: str = "",
+    rerun: bool = False,
+    level: str | None = None,
 ) -> dict[str, Any]:
+    """S1 (and the S2 controls) - a look (G3); level = the family's last
+    registered level by default (H1: U only, CR-HB-1). A grid family's draws are
+    taken at every grid value and go through the per-month selection (M9)."""
+    _dev_guard(study, adapter, "placebo")
     spec = adapter.specs[family]
+    lv = _level(spec, level)
+    inputs = look_inputs(study, spec, lv)
+    check_look(
+        study,
+        family,
+        run,
+        lv,
+        "placebo",
+        change_class,
+        rerun=rerun,
+        state=code_state(study.repo),
+        inputs_md5=inputs,
+    )
     full = load_frame(study.path(family, "baseline", ext="npz"))
     keep = np.flatnonzero(_dev_rows(full))
     frame = full.take(keep)
     y = load_y(study.path(family, "y_dev", ext="npz"), len(full))[keep]
-    fit = json.loads(study.path(family, "fit", "K").read_text())
-    g = fit["g_star"]
-    x = _xs(study, spec, "K")[g][keep]
+    fit = json.loads(study.path(family, "fit", lv).read_text())
+    xs = {g: v[keep] for g, v in _xs(study, spec, lv).items()}
+    gv = grid_values(spec)
     pl = [
-        placebo_matrix(
-            frame, adapter.placebo_draw(family, "K", s, g), len(spec.features)
-        )
+        {
+            g: placebo_matrix(
+                frame, adapter.placebo_draw(family, lv, s, g), len(spec.features)
+            )
+            for g in gv
+        }
         for s in range(draws)
     ]
-    out: dict[str, Any] = {
-        "S1": placebo_null(spec, frame, x, pl, y, adapter.clusters(family))
-    }
+    custom_for, custom = _custom_for(adapter, family), _custom_loss(adapter, family)
+    s1 = placebo_null(
+        spec, frame, xs, pl, y, adapter.clusters(family), custom_for, custom
+    )
+    out: dict[str, Any] = {"run": run, "draws": draws, "S1": s1}
     beta = fit["dev_beta"]
+    g = fit["g_star"]
     if spec.has_lag:
         xl = _xs(study, spec, "lag")[g][keep]
-        out["beta_lag"] = _primary_beta(spec, final_fit(spec, frame, xl, y))
+        out["beta_lag"] = _primary_beta(spec, final_fit(spec, frame, xl, y, custom_for))
     if spec.control_markets:
         fits = fits_from_json(fit["fits"])
         cis = []
@@ -2426,7 +3185,21 @@ def cmd_placebo(
                 cis.append((raw - 1.96 * se, raw + 1.96 * se))
         out["control_ci"] = cis
     out["dev_beta"] = beta
-    write_json(study.path(family, "placebo"), out)
+    log_look(
+        study,
+        family,
+        run,
+        lv,
+        "placebo",
+        draws,
+        s1["delta_true"],
+        None,
+        change,
+        change_class,
+        rerun=rerun,
+        inputs_md5=inputs,
+    )
+    write_json(study.path(family, "placebo", lv), out)
     return out
 
 
@@ -2437,14 +3210,17 @@ def _counts_entry(study: Study, family: str) -> dict[str, Any]:
     return entry
 
 
-def cmd_count(study: Study, adapter: SportAdapter, family: str) -> dict[str, Any]:
+def cmd_count(
+    study: Study, adapter: SportAdapter, family: str, level: str | None = None
+) -> dict[str, Any]:
     """Counts without outcomes (s.3, s.9): rows / matches per split x quarter x
     market x stratum, r_f, and the exposed rows of the frozen bucket when a
     fit exists."""
     spec = adapter.specs[family]
+    lev = _level(spec, level)
     frame = load_frame(study.path(family, "baseline", ext="npz"))
-    x = _xs(study, spec, "K")
-    fitp = study.path(family, "fit", "K")
+    x = _xs(study, spec, lev)
+    fitp = study.path(family, "fit", lev)
     fit = json.loads(fitp.read_text()) if fitp.exists() else None
     xg = x[fit["g_star"]] if fit else x[grid_values(spec)[0]]
     use = usable_rows(spec, frame, xg) & ~np.isin(
@@ -2488,15 +3264,16 @@ def cmd_count(study: Study, adapter: SportAdapter, family: str) -> dict[str, Any
     entry: dict[str, Any] = {"cells": cells, "r_f": r_f}
     kind = spec.markets[spec.primary_market]
     pm = use & (frame.market == spec.primary_market)
-    entry["v_primary_exam"] = (
-        variance_term(
-            kind,
-            frame.centre[pm & (frame.split == "exam")],
-            frame.dispersion[pm & (frame.split == "exam")],
+    pe = pm & (frame.split == "exam")
+    hook = getattr(adapter, "variance", None)
+    if not pe.any():
+        entry["v_primary_exam"] = None
+    elif hook is not None:  # kind custom (C2: p(1-p) of maps_total, s.9)
+        entry["v_primary_exam"] = float(hook(family, frame, pe))
+    else:
+        entry["v_primary_exam"] = variance_term(
+            kind, frame.centre[pe], frame.dispersion[pe]
         )
-        if (pm & (frame.split == "exam")).any()
-        else None
-    )
     if fit:
         fits = fits_from_json(fit["fits"])
         side = use & ~np.isin(frame.market, list(spec.totals))
@@ -2526,26 +3303,97 @@ def cmd_count(study: Study, adapter: SportAdapter, family: str) -> dict[str, Any
     return entry
 
 
+def _run_pytest(test: str, repo: Path) -> int:
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", test],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=False,
+    ).returncode
+
+
+def cmd_s6(study: Study, family: str, test: str) -> dict[str, Any]:
+    """S6 evidence (review m21): runs the adapter's S6 test (a pytest node
+    id naming a test in tests/sofa) and records its result, the node id and
+    the code it ran on in ``s6_<F>.json``; ``report`` reads it."""
+    if not test.startswith("tests/sofa/"):
+        raise GuardRefusalError(f"s6: {test} is not a test under tests/sofa/")
+    rc = _run_pytest(test, study.repo)
+    doc = {
+        "family": family,
+        "ok": rc == 0,
+        "rc": rc,
+        "source": test,
+        **code_state(study.repo),
+        "utc": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    write_json(study.path(family, "s6"), doc)
+    return doc
+
+
+def s6_evidence(study: Study, adapter: SportAdapter, family: str) -> tuple[bool, str]:
+    """S6 from the adapter's own check or the recorded test result; a hand
+    flag is not evidence (review m21)."""
+    hook = getattr(adapter, "s6_check", None)
+    if hook is not None:
+        ok, src = hook(family)
+        return bool(ok), f"adapter s6_check: {src}"
+    p = study.path(family, "s6")
+    if p.exists():
+        doc = json.loads(p.read_text())
+        return bool(doc.get("ok")), f"test {doc.get('source')} rc {doc.get('rc')}"
+    return False, "no S6 evidence (measure_meta.py s6 --test <node id>)"
+
+
+def _last_run(study: Study, family: str) -> int:
+    return max(
+        (
+            int(r["run"])
+            for r in read_jsonl(study.looks)
+            if r["family"] == family and not r.get("refused")
+        ),
+        default=0,
+    )
+
+
 def cmd_report(
     study: Study,
     adapter: SportAdapter,
     family: str,
     final: bool,
     pool_into: str | None,
-    s6_ok: bool,
+    s6_ok: bool = False,
+    level: str | None = None,
 ) -> dict[str, Any]:
+    """Submission gates S0-S6 (s.10) on ``level`` (default the family's last
+    level: K, or U for a U-only family such as H1 - S0 then n/d, CR-HB-1).
+    ``s6_ok`` (the old hand flag) is kept for the CLI but is not evidence: S6
+    comes from ``s6_evidence``. ``--final`` freezes, with the coefficients,
+    the adapter's line calibration (R2) so that the exam refits nothing."""
     if pool_into and (family, pool_into) != (POOL_CHILD, POOL_PARENT):
         raise GuardRefusalError("report: the only pooling is F7 -> F5 (D-M10)")
     spec = adapter.specs[family]
+    lv = _level(spec, level)
 
     def rd(what: str, level: str | None = None) -> dict[str, Any] | None:
         p = study.path(family, what, level)
         return dict(json.loads(p.read_text())) if p.exists() else None
 
-    k, fit, pl = rd("boot", "K"), rd("fit", "K"), rd("placebo")
+    k, fit, pl = rd("boot", lv), rd("fit", lv), rd("placebo", lv)
     if k is None or fit is None:
-        raise GuardRefusalError(f"report: {family} lacks boot / fit of level K")
-    u = rd("boot", "U") if "U" in spec.levels else None
+        raise GuardRefusalError(f"report: {family} lacks boot / fit of level {lv}")
+    last = _last_run(study, family)
+    stale = [
+        n
+        for n, d in ((f"boot {lv}", k), ("placebo", pl))
+        if d is not None and d.get("run") != last
+    ]
+    if stale:
+        raise GuardRefusalError(
+            f"report: {stale} not from the family's latest run {last} (G3)"
+        )
+    u = rd("boot", "U") if "U" in spec.levels and lv != "U" else None
     cnt = _counts_entry(study, family)
     kind = spec.markets[spec.primary_market]
     v = cnt.get("v_primary_exam")
@@ -2554,13 +3402,18 @@ def cmd_report(
     c_star = cnt.get("c_star")
     n_req = n_required(float(v), float(c_star)) if v and c_star else None
     beta = fit["dev_beta"] or [0.0] * len(spec.features)
+    r_f = cnt.get("r_f", {}).get("dev")  # s.7: counts.json, one value for U and K
+    s6, s6_src = s6_evidence(study, adapter, family)
+    if s6_ok and not s6:
+        s6_src += "; --s6-ok typed by hand is not evidence"
+    s1 = pl["S1"] if pl else None
     gates = submission_gates(
         spec,
         k=k,
         u=u,
-        r_f=float(k.get("r_f") or 1.0),
+        r_f=float(r_f) if r_f else float("nan"),
         g_u_value=gu,
-        s1_p=pl["S1"]["p"] if pl else None,
+        s1_p=s1["p"] if s1 else None,
         beta=beta,
         beta_lag=pl.get("beta_lag") if pl else None,
         control_ci=[tuple(c) for c in pl["control_ci"]]
@@ -2568,8 +3421,12 @@ def cmd_report(
         else None,
         n_exposed=cnt.get("exposed_exam_primary"),
         n_req=n_req,
-        s6_ok=s6_ok,
+        s6_ok=s6,
+        s1_draws=(s1.get("n_null", len(s1.get("null", []))) if s1 else None),
+        s6_source=s6_src,
     )
+    if u is not None and not r_f:
+        gates["S0"] = {"pass": False, "note": "no r_f (dev) in counts.json (s.7)"}
     if spec.mode != "beta":
         gates["S3"] = {"pass": True, "note": "no free beta (offset / replace)"}
     doc = {
@@ -2581,25 +3438,54 @@ def cmd_report(
         "delta_U": u,
         "placebo": pl,
         "counts": cnt,
+        "run": last,
+        "level": lv,
     }
     write_json(study.path(family, "gates"), doc)
     (study.root / SPORT_OF[family] / f"raport_{family}.md").write_text(
         polish_report(doc)
     )
     if final:
+        if any(_cell(ln, 2) == "open" for ln in _study_log_lines(study)):
+            raise GuardRefusalError(
+                "report: an exam has opened - no family changes status (G1b)"
+            )
         failing = [g for g, r in gates.items() if r["pass"] is False]
         if pool_into and failing != ["S5"]:
             raise GuardRefusalError(
                 f"report: pooling only when S5 alone fails ({failing})"
             )
+        frz, ns = study.path(family, "frozen"), study.path(family, "not_submitted")
         if failing and not pool_into:
             write_json(
-                study.path(family, "not_submitted"),
+                ns,
                 {"family": family, "reason": f"gates {failing}", "gates": gates},
             )
+            frz.unlink(missing_ok=True)  # the latest final status wins (M8)
         else:
-            write_frozen(study, spec, fit, gates, pool_into)
+            cal = line_calibration(study, adapter, family, lv)
+            write_frozen(study, spec, fit, gates, pool_into, lv, cal)
+            ns.unlink(missing_ok=True)
     return doc
+
+
+def line_calibration(
+    study: Study, adapter: SportAdapter, family: str, level: str
+) -> Any:
+    """R2: the adapter's P3 / P4 line calibration fitted on DEVELOPMENT arms
+    and outcomes only, frozen into frozen_<F>.json. Optional hook
+    ``line_calibration(family, frame, c_r, c_c, y) -> JSON-able``; the exam
+    hands the frozen value to ``line_probs(..., calibration)``."""
+    hook = getattr(adapter, "line_calibration", None)
+    if hook is None:
+        return None
+    full = load_frame(study.path(family, "baseline", ext="npz"))
+    row, c_r, c_c = _arms(study, family, level, len(full))
+    frame = full.take(row)
+    assert_dev_only(frame, "line_calibration")
+    y = load_y(study.path(family, "y_dev", ext="npz"), len(full))[row]
+    cal = hook(family, frame, c_r, c_c, y)
+    return json.loads(json.dumps(cal, default=_jsonable))
 
 
 def write_frozen(
@@ -2608,27 +3494,30 @@ def write_frozen(
     fit: Mapping[str, Any],
     gates: Mapping[str, Any],
     pool_into: str | None = None,
+    level: str = "K",
+    line_cal: Any = None,
 ) -> dict[str, Any]:
     """frozen_<family>.json: the coefficients frozen from the whole dev, the
-    grid choice, the bucket threshold, and the md5 of the inputs the exam
-    reads (s.7 "Ostatnia iteracja")."""
+    grid choice, the bucket threshold, the adapter's line calibration (R2),
+    and the md5 of the inputs the exam reads (s.7 "Ostatnia iteracja")."""
     family = spec.family
     rels = [
         study.path(family, "baseline", ext="npz"),
         *[
-            study.path(family, "features", "K", "npz", i if spec.grid else None)
+            study.path(family, "features", level, "npz", i if spec.grid else None)
             for i, _ in enumerate(grid_values(spec))
         ],
     ]
     frozen = {
         "family": family,
-        "level": "K",
+        "level": level,
         "g_star": fit["g_star"],
         "fits": fit["fits"],
         "threshold": fit["threshold"],
         "dev_beta": fit["dev_beta"],
         "gates": dict(gates),
         "pooled_into": pool_into,
+        "line_calibration": line_cal,
         "inputs_md5": {p.relative_to(study.root).as_posix(): md5(p) for p in rels},
         "spec_sha": study.spec_sha,
         "code_sha": git_head(study.repo),
@@ -2669,6 +3558,15 @@ def cmd_exam(
         if man["families"][family].get("pooled_with")
         else []
     )
+    if getattr(adapter, "line_calibration", None) is not None:
+        for f in fams:  # R2, before anything is opened or logged
+            if (
+                json.loads(study.path(f, "frozen").read_text()).get("line_calibration")
+                is None
+            ):
+                raise GuardRefusalError(
+                    f"exam: {f} frozen file carries no line calibration (R2)"
+                )
     frz_md5 = man["families"][family]["md5"]
     code_sha = git_head(study.repo)
     now = datetime.now(UTC).isoformat(timespec="seconds")
@@ -2693,13 +3591,15 @@ def cmd_exam(
         with guard.unsealing(study.root, study.seal_manifest, study.access_log) as uns:
             for f in fams:
                 spec = adapter.specs[f]
+                custom, custom_for = _custom_loss(adapter, f), _custom_for(adapter, f)
                 frozen = json.loads(study.path(f, "frozen").read_text())
                 fits = fits_from_json(frozen["fits"])
                 full = load_frame(study.path(f, "baseline", ext="npz"))
                 ex = np.flatnonzero(full.split == "exam")
                 frame = full.take(ex)
                 g = frozen["g_star"]
-                xg = _xs(study, spec, "K")[g][ex]
+                flv = str(frozen.get("level", "K"))
+                xg = _xs(study, spec, flv)[g][ex]
                 if mode == "real":
                     p = uns.open(study.path(f, "y_exam", ext="npz"))
                     y = load_y(p, len(full))[ex]
@@ -2707,10 +3607,10 @@ def cmd_exam(
                     c_r, _ = predict_fold(
                         spec, frame, xg, fits, np.ones(len(frame), bool)
                     )
-                    y = fake_outcomes(spec, frame, c_r)
+                    y = fake_outcomes(spec, frame, c_r, draw=_fake_draw(adapter))
                 plac = [
                     placebo_matrix(
-                        frame, adapter.placebo_draw(f, "K", s, g), len(spec.features)
+                        frame, adapter.placebo_draw(f, flv, s, g), len(spec.features)
                     )
                     for s in range(PLACEBO_EXAM)
                 ]
@@ -2721,7 +3621,15 @@ def cmd_exam(
                     c_r, c_c = predict_fold(
                         spec, frame, xg, fits, np.ones(len(frame), bool)
                     )
-                    line = hook(f, frame, c_r, c_c, y)
+                    cal = frozen.get("line_calibration")
+                    if getattr(adapter, "line_calibration", None) is not None:
+                        if cal is None:  # R2: the exam never refits
+                            raise GuardRefusalError(
+                                f"exam: {f} frozen file carries no line calibration"
+                            )
+                        line = hook(f, frame, c_r, c_c, y, cal)
+                    else:
+                        line = hook(f, frame, c_r, c_c, y)
                 if spec.bucket == "natural":
                     lab = strata.get("bucket", {})
                     natural[f] = np.array(
@@ -2740,6 +3648,8 @@ def cmd_exam(
                         plac,
                         list(frozen["dev_beta"]),
                         line,
+                        custom,
+                        custom_for,
                     )
                 )
         res = evaluate_exam(parts, labels, natural=natural)
@@ -2751,6 +3661,7 @@ def cmd_exam(
                     family,
                     "EXAM_ABORTED",
                     type(exc).__name__,
+                    f"freeze={freeze_sha}",
                     datetime.now(UTC).isoformat(timespec="seconds"),
                 ),
             )
@@ -2777,6 +3688,7 @@ def cmd_exam(
                 f"delta={d['point']:.4e}",
                 f"upper95={d['upper95']:.4e}",
                 f"p={d['p']:.4g}",
+                f"freeze={freeze_sha}",
                 datetime.now(UTC).isoformat(timespec="seconds"),
             ),
         )
@@ -2797,19 +3709,55 @@ def cmd_exam(
     return res
 
 
-def cmd_holm(study: Study) -> dict[str, Any]:
-    """Final Holm over the 25 families from the real exam results."""
+def cmd_holm(
+    study: Study, final: bool = False, today: str | None = None
+) -> dict[str, Any]:
+    """Holm over the 25 families from the real exam results, and every
+    examined family's status recomputed with the Holm decision for P1 (it can
+    only add passes, s.10). ``final`` refuses while a FROZEN family of the
+    freeze manifest has no real exam, unless the deadline has come (then it
+    enters with p = 1) (review m22)."""
+    today = today or datetime.now(UTC).date().isoformat()
     pv: dict[str, float] = {}
+    docs: dict[str, dict[str, Any]] = {}
     pooled = False
     for f in FAMILIES:
         p = study.path(f, "exam", "real")
         if p.exists():
             doc = json.loads(p.read_text())
+            docs[f] = doc
             pv[f] = float(doc["delta"]["p"])
             pooled = pooled or POOL_CHILD in doc.get("pooled", [])
+    pending: list[str] | None = None
+    if study.freeze_manifest.exists():
+        man = json.loads(study.freeze_manifest.read_text())
+        pending = [
+            f
+            for f, st in man["families"].items()
+            if st["status"] == "FROZEN" and f not in docs
+        ]
+    if final and (pending is None or (pending and today < HOLM_DEADLINE)):
+        raise GuardRefusalError(
+            f"holm: final Holm before every exam closed ({pending}) and before "
+            f"the deadline {HOLM_DEADLINE}"
+        )
     out = holm_registered(pv, pooled)
-    write_json(study.root / "holm.json", {"deadline": HOLM_DEADLINE, "holm": out})
-    return out
+    statuses: dict[str, str] = {}
+    for f, doc in docs.items():
+        gates = doc.get("gates", {})
+        p1 = bool(out[f]["reject"]) and float(doc["delta"]["upper95"]) < 0
+        rest = all(bool(gates.get(f"P{i}")) for i in range(2, 8))
+        statuses[f] = status_of(f, p1 and rest)
+    res = {
+        "deadline": HOLM_DEADLINE,
+        "final": final,
+        "today": today,
+        "pending": pending,
+        "holm": out,
+        "statuses": statuses,
+    }
+    write_json(study.root / "holm.json", res)
+    return res
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -2827,16 +3775,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         "placebo",
         "report",
         "exam",
+        "s6",
     ):
         sp = sub.add_parser(name)
         sp.add_argument("--sport", required=name != "boot")
         sp.add_argument("--family", required=name != "boot")
-        sp.add_argument("--level", default="K")
-        if name == "boot":
+        sp.add_argument(
+            "--level", default=None, help="U / K (default: the family's last level)"
+        )
+        if name in ("score", "boot", "placebo"):
             sp.add_argument("--run", type=int, default=0)
             sp.add_argument("--change", default="")
             sp.add_argument("--change-class", default="")
+            sp.add_argument(
+                "--rerun",
+                action="store_true",
+                help="repeat a look with identical code and inputs (G3)",
+            )
+        if name == "boot":
             sp.add_argument("--holm", action="store_true")
+            sp.add_argument("--final", action="store_true")
         if name == "placebo":
             sp.add_argument("--draws", type=int, default=PLACEBO_DEV)
         if name == "report":
@@ -2846,6 +3804,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if name == "exam":
             sp.add_argument("--mode", choices=("fake", "real"), required=True)
             sp.add_argument("--freeze-sha", default="")
+        if name == "s6":
+            sp.add_argument("--test", required=True)
     sub.add_parser("freeze")
     for sp_ in sub.choices.values():
         sp_.add_argument("--study-root", type=Path, default=STUDY_DIR)
@@ -2854,31 +3814,48 @@ def main(argv: Sequence[str] | None = None) -> int:
     if a.cmd == "freeze":
         out: Any = build_freeze(study)
     elif a.cmd == "boot" and a.holm:
-        out = cmd_holm(study)
+        out = cmd_holm(study, final=a.final)
     else:
         if a.family not in FAMILIES or SPORT_OF[a.family] != a.sport:
             raise SystemExit(f"{a.family} is not a {a.sport} family")
+        if a.cmd in ("score", "boot", "placebo") and a.run < 1:
+            raise SystemExit(f"{a.cmd}: --run 1..3 (G3)")
+        if a.cmd == "s6":
+            out = cmd_s6(study, a.family, a.test)
+            print(json.dumps(out, indent=1, default=_jsonable)[:4000])
+            return 0
         ad = load_adapter(a.sport)
+        lv = _level(ad.specs[a.family], a.level)
         if a.cmd == "count":
-            out = cmd_count(study, ad, a.family)
+            out = cmd_count(study, ad, a.family, lv)
         elif a.cmd == "baseline":
             out = cmd_baseline(study, ad, a.family)
         elif a.cmd == "features":
             out = cmd_features(study, ad, a.family)
         elif a.cmd == "fit":
-            out = cmd_fit(study, ad, a.family, a.level)
+            out = cmd_fit(study, ad, a.family, lv)
         elif a.cmd == "score":
-            out = cmd_score(study, ad, a.family, a.level)
+            out = cmd_score(
+                study, ad, a.family, lv, a.run, a.change, a.change_class, a.rerun
+            )
         elif a.cmd == "boot":
-            if a.run < 1:
-                raise SystemExit("boot: --run 1..3 (G3)")
             out = cmd_boot(
-                study, ad, a.family, a.level, a.run, a.change, a.change_class
+                study, ad, a.family, lv, a.run, a.change, a.change_class, a.rerun
             )
         elif a.cmd == "placebo":
-            out = cmd_placebo(study, ad, a.family, a.draws)
+            out = cmd_placebo(
+                study,
+                ad,
+                a.family,
+                a.draws,
+                a.run,
+                a.change,
+                a.change_class,
+                a.rerun,
+                lv,
+            )
         elif a.cmd == "report":
-            out = cmd_report(study, ad, a.family, a.final, a.pool_into, a.s6_ok)
+            out = cmd_report(study, ad, a.family, a.final, a.pool_into, a.s6_ok, lv)
         else:
             out = cmd_exam(study, ad, a.family, a.mode, a.freeze_sha)
     print(json.dumps(out, indent=1, default=_jsonable)[:4000])

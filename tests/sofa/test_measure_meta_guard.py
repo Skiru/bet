@@ -108,7 +108,8 @@ def test_score_stage_refuses_exam_rows(study: mm.Study) -> None:
         month=np.zeros(len(full), dtype=np.int64),
     )
     with pytest.raises(mm.ExamLeakError):
-        mm.cmd_score(study, ad, "F1", "K")
+        mm.cmd_score(study, ad, "F1", "K", 1)
+    assert mm.read_jsonl(study.looks) == []  # refused before any look
 
 
 # --------------------------------------------------------------------------
@@ -222,7 +223,7 @@ def test_report_pools_f7_only_when_s5_alone_fails(study: mm.Study) -> None:
     mm.cmd_features(study, ad, "F7")
     mm.cmd_fit(study, ad, "F7", "K")
     mm.cmd_boot(study, ad, "F7", "K", 1, "", "")
-    mm.cmd_placebo(study, ad, "F7", 3)  # S1 cannot pass with 3 draws
+    mm.cmd_placebo(study, ad, "F7", 3, 1)  # S1 cannot pass with 3 draws
     with pytest.raises(mm.GuardRefusalError, match="S5 alone"):
         mm.cmd_report(study, ad, "F7", True, "F5", True)
     doc = mm.cmd_report(study, ad, "F7", True, None, True)
@@ -251,16 +252,18 @@ def test_cli_runs_the_dev_chain_on_a_study_root(
     monkeypatch.setattr(mm, "load_adapter", lambda sport: ad)
     root = ["--study-root", str(study.root)]
     common = ["--sport", "football", "--family", "F1", *root]
-    for cmd in ("baseline", "features", "fit", "score"):
+    for cmd in ("baseline", "features", "fit"):
         assert mm.main([cmd, *common]) == 0
-    with pytest.raises(SystemExit):
-        mm.main(["boot", *common])  # a look needs its run number (G3)
-    assert mm.main(["boot", *common, "--run", "1"]) == 0
+    for cmd in ("score", "boot"):
+        with pytest.raises(SystemExit):
+            mm.main([cmd, *common])  # a look needs its run number (G3)
+        assert mm.main([cmd, *common, "--run", "1"]) == 0
     assert mm.main(["count", *common]) == 0
     with pytest.raises(SystemExit):
         mm.main(["fit", "--sport", "hockey", "--family", "F1", *root])
     assert (study.root / "football/score_F1_K.json").exists()
-    assert mm.read_jsonl(study.root / "looks.jsonl")[0]["run"] == 1
+    looks = mm.read_jsonl(study.root / "looks.jsonl")
+    assert [(r["run"], r["stage"]) for r in looks] == [(1, "score"), (1, "boot")]
     capsys.readouterr()
 
 
@@ -464,3 +467,388 @@ def test_status_names() -> None:
     assert mm.status_of("T3", True) == "PASS_EXAM_SEEN"
     assert mm.status_of("H1", True) == "PASS_K_KICKOFF"
     assert mm.status_of("F2", False) == "NOT_PASSED"
+
+
+# --------------------------------------------------------------------------
+# regressions of the harness review 2026-12-14 (each probe asserted the defect)
+def test_m3_one_look_per_run_level_stage(study: mm.Study) -> None:
+    mm.log_look(study, "F1", 1, "K", "boot", 10, -1e-3, [-2e-3, 0.0])
+    with pytest.raises(mm.GuardRefusalError, match="already looked"):
+        mm.log_look(study, "F1", 1, "K", "boot", 10, -1e-3, [-2e-3, 0.0])
+    # a flagged re-run of identical code and inputs that reproduces the number
+    mm.log_look(study, "F1", 1, "K", "boot", 10, -1e-3, None, rerun=True)
+    with pytest.raises(mm.GuardRefusalError, match="changed the number"):
+        mm.log_look(study, "F1", 1, "K", "boot", 10, -2e-3, None, rerun=True)
+    with pytest.raises(mm.GuardRefusalError, match="other inputs"):
+        mm.log_look(
+            study,
+            "F1",
+            1,
+            "K",
+            "boot",
+            10,
+            -1e-3,
+            None,
+            rerun=True,
+            inputs_md5={"x": "y"},
+        )
+    with pytest.raises(mm.GuardRefusalError, match="no earlier look"):
+        mm.log_look(study, "F1", 1, "K", "score", 10, -1e-3, None, rerun=True)
+    mm.log_look(study, "F1", 2, "K", "boot", 10, -1e-3, None, "fix", "a")
+    with pytest.raises(mm.GuardRefusalError):
+        mm.log_look(study, "F1", 2, "K", "boot", 10, -1e-3, None)
+    recs = mm.read_jsonl(study.looks)
+    ok = [r for r in recs if not r.get("refused")]
+    assert len(ok) == 3 and len(recs) == 4  # the changed re-run is logged refused
+    assert all({"dirty", "diff_md5", "inputs_md5"} <= set(r) for r in recs)
+
+
+def test_m3_score_and_placebo_are_looks(study: mm.Study) -> None:
+    ad = FakeAdapter(per_month=3)
+    mm.cmd_baseline(study, ad, "F1")
+    mm.cmd_features(study, ad, "F1")
+    mm.cmd_fit(study, ad, "F1", "K")
+    mm.cmd_score(study, ad, "F1", "K", 1)
+    mm.cmd_placebo(study, ad, "F1", 2, 1)
+    stages = [(r["run"], r["stage"]) for r in mm.read_jsonl(study.looks)]
+    assert stages == [(1, "score"), (1, "placebo")]
+    with pytest.raises(mm.GuardRefusalError, match="already looked"):
+        mm.cmd_score(study, ad, "F1", "K", 1)
+    mm.cmd_score(study, ad, "F1", "K", 1, rerun=True)  # identical code and data
+    with pytest.raises(mm.GuardRefusalError, match="change of class"):
+        mm.cmd_placebo(study, ad, "F1", 2, 2)
+
+
+def test_m4_missing_placebo_or_control_fails_submission() -> None:
+    kw: dict[str, Any] = dict(
+        k={"point": -1e-3, "upper95": 1e-3, "half1": -1e-3, "half2": -1e-3},
+        u=None,
+        r_f=1.0,
+        g_u_value=1e-4,
+        beta=[0.1],
+        beta_lag=None,
+        control_ci=None,
+        n_exposed=10_000,
+        n_req=100.0,
+        s6_ok=True,
+    )
+    g = mm.submission_gates(SPEC_F1, s1_p=None, **kw)
+    assert g["S1"]["pass"] is False and not mm.gates_pass(g)
+    g = mm.submission_gates(SPEC_F1, s1_p=0.001, s1_draws=19, **kw)
+    assert g["S1"]["pass"] is False
+    assert mm.submission_gates(SPEC_F1, s1_p=0.001, **kw)["S1"]["pass"] is True
+    lag = dataclasses.replace(SPEC_F1, has_lag=True)
+    assert mm.submission_gates(lag, s1_p=0.001, **kw)["S2"]["pass"] is False
+    ctl = dataclasses.replace(SPEC_F1, control_markets=("corners_total",))
+    assert mm.submission_gates(ctl, s1_p=0.001, **kw)["S2"]["pass"] is False
+    assert mm.submission_gates(SPEC_F1, s1_p=0.001, **kw)["S2"]["pass"] is None
+
+
+def test_m11_dev_problems_not_silent_without_manifests(study: mm.Study) -> None:
+    p = study.path("F1", "y_exam", ext="npz")
+    mm.save_array(p, row=np.arange(3), y=np.ones(3))  # readable, unsealed exam y
+    assert any("seal manifest" in q for q in mm.dev_problems(study))
+
+    class WithSources:
+        sources = [study.root / "marginal.pkl"]
+
+    assert any("declared source" in q for q in mm.dev_problems(study, WithSources()))
+
+
+def test_m11_score_boot_placebo_check_the_seal(study: mm.Study) -> None:
+    ad = FakeAdapter(per_month=3)
+    mm.cmd_baseline(study, ad, "F1")
+    mm.cmd_features(study, ad, "F1")
+    mm.cmd_fit(study, ad, "F1", "K")
+    os.chmod(study.path("F1", "y_exam", ext="npz"), 0o644)
+    with pytest.raises(mm.GuardRefusalError, match="seal"):
+        mm.cmd_score(study, ad, "F1", "K", 1)
+    with pytest.raises(mm.GuardRefusalError, match="seal"):
+        mm.cmd_boot(study, ad, "F1", "K", 1, "", "")
+    with pytest.raises(mm.GuardRefusalError, match="seal"):
+        mm.cmd_placebo(study, ad, "F1", 2, 1)
+    assert mm.read_jsonl(study.looks) == []
+
+
+def test_m5_exam_refuses_a_committed_change_to_scoring_helpers(
+    study: mm.Study,
+) -> None:
+    (study.repo / "scripts/sofa/measure_schedule_exam.py").write_text("# boot v1\n")
+    (study.repo / "src/bet/sofa").mkdir(parents=True)
+    (study.repo / "src/bet/sofa/centre_replay.py").write_text("# nb v1\n")
+    commit_all(study.repo, "helpers")
+    ad = FakeAdapter(per_month=3)
+    sha = freeze(study, ad)
+    (study.repo / "src/bet/sofa/centre_replay.py").write_text("# nb v2\n")
+    commit_all(study.repo, "change scoring after freeze")
+    with pytest.raises(mm.GuardRefusalError, match="code changed"):
+        mm.exam_guards(study, "F1", "fake", sha)
+
+
+def test_m5_exam_refuses_a_changed_module_of_an_adapters_closure(
+    study: mm.Study,
+) -> None:
+    (study.repo / "scripts/sofa/measure_meta_football.py").write_text(
+        "from scripts.sofa import zz_helper_only_here\n"
+    )
+    (study.repo / "scripts/sofa/zz_helper_only_here.py").write_text("v = 1\n")
+    commit_all(study.repo, "adapter")
+    ad = FakeAdapter(per_month=3)
+    sha = freeze(study, ad)
+    mm.exam_guards(study, "F1", "fake", sha)
+    (study.repo / "scripts/sofa/zz_helper_only_here.py").write_text("v = 2\n")
+    commit_all(study.repo, "helper after freeze")
+    with pytest.raises(mm.GuardRefusalError, match="zz_helper_only_here"):
+        mm.exam_guards(study, "F1", "fake", sha)
+
+
+def _develop_pooled(study: mm.Study, ad: FakeAdapter) -> str:
+    spec5 = dataclasses.replace(SPEC_F1, family="F5")
+    spec7 = dataclasses.replace(SPEC_F1, family="F7")
+    ad.specs = {"F5": spec5, "F7": spec7}
+    for f, sp in (("F5", spec5), ("F7", spec7)):
+        mm.cmd_baseline(study, ad, f)
+        mm.cmd_features(study, ad, f)
+        fit = mm.cmd_fit(study, ad, f, "K")
+        mm.write_frozen(study, sp, fit, {}, "F5" if f == "F7" else None)
+    not_submitted(study, [f for f in mm.FAMILIES if f not in ("F5", "F7", "H1")])
+    mm.build_freeze(study)
+    return commit_all(study.repo, "freeze")
+
+
+def test_m6_pooled_child_frozen_file_is_checked(study: mm.Study) -> None:
+    sha = _develop_pooled(study, FakeAdapter(per_month=3))
+    man = mm.exam_guards(study, "F5", "fake", sha)
+    assert man["families"]["F5"]["pooled_with"] == "F7"
+    p7 = study.path("F7", "frozen")
+    doc = json.loads(p7.read_text())
+    doc["fits"]["corners_for"]["cand"][-1] = 5.0  # tamper F7's beta
+    p7.write_text(json.dumps(doc))
+    with pytest.raises(mm.GuardRefusalError, match="frozen_F7"):
+        mm.exam_guards(study, "F5", "fake", sha)
+
+
+def test_m6_pooled_child_inputs_are_checked(study: mm.Study) -> None:
+    sha = _develop_pooled(study, FakeAdapter(per_month=3))
+    p = study.path("F7", "features", "K", "npz")
+    with np.load(p) as z:
+        x = z["x"] * 2
+    mm.save_array(p, x=x)
+    with pytest.raises(mm.GuardRefusalError, match="input"):
+        mm.exam_guards(study, "F5", "fake", sha)
+
+
+def test_m7_no_second_freeze_after_a_real_exam(study: mm.Study) -> None:
+    ad = FakeAdapter(per_month=3)
+    a = freeze(study, ad)
+    mm.cmd_exam(study, ad, "F1", "fake", a)
+    mm.cmd_exam(study, ad, "F1", "real", a)
+    with pytest.raises(mm.GuardRefusalError, match="one global freeze"):
+        mm.build_freeze(study)
+    # a second manifest committed by hand is refused at the exam too
+    p = study.frozen_dir / "freeze_manifest.json"
+    doc = json.loads(p.read_text())
+    doc["utc"] = "later"
+    p.write_text(json.dumps(doc))
+    b = commit_all(study.repo, "freeze B")
+    with pytest.raises(mm.GuardRefusalError, match="another freeze"):
+        mm.exam_guards(study, "F1", "fake", b)
+
+
+def test_m8_both_final_statuses_refuse_the_freeze(study: mm.Study) -> None:
+    mm.write_json(study.path("F1", "frozen"), {"family": "F1", "fits": {}})
+    mm.write_json(study.path("F1", "not_submitted"), {"family": "F1", "reason": "S4"})
+    not_submitted(study, [f for f in mm.FAMILIES if f not in ("F1", "H1")])
+    with pytest.raises(mm.GuardRefusalError, match="one final status"):
+        mm.build_freeze(study)
+
+
+def _dev_chain(study: mm.Study, ad: FakeAdapter, fam: str, draws: int = 2) -> None:
+    mm.cmd_baseline(study, ad, fam)
+    mm.cmd_features(study, ad, fam)
+    mm.cmd_fit(study, ad, fam, ad.specs[fam].levels[-1])
+    mm.cmd_count(study, ad, fam)
+    mm.cmd_boot(study, ad, fam, ad.specs[fam].levels[-1], 1, "", "")
+    mm.cmd_placebo(study, ad, fam, draws, 1)
+
+
+def test_m8_the_latest_final_status_wins(study: mm.Study) -> None:
+    ad = FakeAdapter(per_month=3)
+    _dev_chain(study, ad, "F1")
+    mm.write_frozen(
+        study, SPEC_F1, json.loads(study.path("F1", "fit", "K").read_text()), {}
+    )
+    mm.cmd_report(study, ad, "F1", True, None)  # S1 (2 draws), S6 fail
+    assert study.path("F1", "not_submitted").exists()
+    assert not study.path("F1", "frozen").exists()
+
+
+def test_m16_s0_uses_counts_r_f(study: mm.Study) -> None:
+    ad = FakeAdapter(per_month=3)
+    spec = dataclasses.replace(SPEC_F1, levels=("U", "K"))
+    ad.specs = {"F1": spec}
+    mm.cmd_baseline(study, ad, "F1")
+    mm.cmd_features(study, ad, "F1")
+    for lv in ("U", "K"):
+        mm.cmd_fit(study, ad, "F1", lv)
+    mm.cmd_boot(study, ad, "F1", "U", 1, "", "")
+    mm.cmd_boot(study, ad, "F1", "K", 2, "K level", "a")
+    mm.cmd_placebo(study, ad, "F1", 2, 2)
+    doc = mm.cmd_report(study, ad, "F1", False, None)
+    assert doc["gates"]["S0"]["pass"] is False and "r_f" in doc["gates"]["S0"]["note"]
+    cnt = mm.cmd_count(study, ad, "F1")
+    doc = mm.cmd_report(study, ad, "F1", False, None)
+    u = doc["delta_U"]
+    want = f"U {u['point'] / cnt['r_f']['dev']:.2e}/row"
+    assert doc["gates"]["S0"]["note"].startswith(want)
+
+
+def test_report_refuses_a_boot_or_placebo_of_an_earlier_run(study: mm.Study) -> None:
+    ad = FakeAdapter(per_month=3)
+    _dev_chain(study, ad, "F1")
+    mm.cmd_boot(study, ad, "F1", "K", 2, "fix", "a")  # placebo still run 1
+    with pytest.raises(mm.GuardRefusalError, match="latest run"):
+        mm.cmd_report(study, ad, "F1", False, None)
+
+
+def test_m19_freeze_carries_the_sealed_y_exam_hash(study: mm.Study) -> None:
+    ad = FakeAdapter(per_month=3)
+    sha = freeze(study, ad)
+    man = json.loads((study.frozen_dir / "freeze_manifest.json").read_text())
+    seals = mm.guard.load_manifest(study.seal_manifest)
+    assert (
+        man["families"]["F1"]["y_exam_sha256"]
+        == seals["football/y_exam_F1.npz"]["sha256"]
+    )
+    doc = json.loads(study.seal_manifest.read_text())
+    doc["files"][0]["sha256"] = "0" * 64
+    study.seal_manifest.write_text(json.dumps(doc))
+    with pytest.raises(mm.GuardRefusalError, match="sha256"):
+        mm.exam_guards(study, "F1", "fake", sha)
+
+
+def test_m19_real_exam_refuses_after_an_access_log_open(study: mm.Study) -> None:
+    ad = FakeAdapter(per_month=3)
+    sha = freeze(study, ad)
+    mm.cmd_exam(study, ad, "F1", "fake", sha)
+    study.access_log.write_text(
+        "2026-12-14T00:00:00+00:00\topen\tfootball/y_exam_F1.npz\tx\n"
+    )
+    with pytest.raises(mm.GuardRefusalError, match="access log"):
+        mm.exam_guards(study, "F1", "real", sha)
+
+
+def test_m21_s6_needs_evidence_not_a_flag(
+    study: mm.Study, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ad = FakeAdapter(per_month=3)
+    _dev_chain(study, ad, "F1")
+    doc = mm.cmd_report(study, ad, "F1", False, None, s6_ok=True)
+    assert (
+        doc["gates"]["S6"]["pass"] is False
+        and "not evidence" in doc["gates"]["S6"]["note"]
+    )
+    with pytest.raises(mm.GuardRefusalError):
+        mm.cmd_s6(study, "F1", "scripts/x.py")
+    monkeypatch.setattr(mm, "_run_pytest", lambda test, repo: 0)
+    rec = mm.cmd_s6(study, "F1", "tests/sofa/test_measure_meta_x.py::test_s6")
+    assert rec["ok"] is True
+    doc = mm.cmd_report(study, ad, "F1", False, None)
+    assert doc["gates"]["S6"]["pass"] is True
+    assert doc["gates"]["S6"]["source"].startswith("test tests/sofa/")
+
+
+def test_m22_final_holm_waits_for_every_exam_and_recomputes_status(
+    study: mm.Study,
+) -> None:
+    ad = FakeAdapter(per_month=3)
+    develop_f1(study, ad)
+    for f in ("F2", "F3"):
+        mm.write_json(study.path(f, "frozen"), {"family": f, "inputs_md5": {}})
+    not_submitted(study, [f for f in mm.FAMILIES if f not in ("F1", "F2", "F3", "H1")])
+    mm.build_freeze(study)
+    gates = {f"P{i}": True for i in range(1, 8)}
+    for f, p in (("F1", 0.0001), ("F2", 0.00205)):  # F2: > 0.05/25, < 0.05/24
+        mm.write_json(
+            study.path(f, "exam", "real"),
+            {
+                "delta": {"p": p, "upper95": -1e-4},
+                "gates": {**gates, "P1": p <= mm.BONFERRONI},
+                "status": "NOT_PASSED" if p > mm.BONFERRONI else "PASS",
+                "pooled": [],
+            },
+        )
+    with pytest.raises(mm.GuardRefusalError, match="final Holm"):
+        mm.cmd_holm(study, final=True, today="2027-01-10")  # F3 pending
+    out = mm.cmd_holm(study, final=True, today=mm.HOLM_DEADLINE)
+    assert out["pending"] == ["F3"]
+    assert out["statuses"] == {"F1": "PASS_EXAM_SEEN", "F2": "PASS"}  # Holm adds F2
+
+
+def test_cr_hb1_u_only_family_runs_placebo_count_report_on_u(study: mm.Study) -> None:
+    ad = FakeAdapter(per_month=3)
+    spec = dataclasses.replace(SPEC_F1, family="H1", levels=("U",))
+    ad.specs = {"H1": spec}
+    ad.sport = "hockey"
+    _dev_chain(study, ad, "H1")
+    assert study.path("H1", "placebo", "U").exists()
+    doc = mm.cmd_report(study, ad, "H1", False, None)
+    assert doc["level"] == "U" and doc["gates"]["S0"]["pass"] is None
+    with pytest.raises(mm.GuardRefusalError, match="level K"):
+        mm.cmd_count(study, ad, "H1", "K")
+
+
+class LineAdapter(FakeAdapter):
+    """F1 with a fitted line calibration (R2): line_probs must use the frozen
+    coefficients, never refit."""
+
+    def __init__(self) -> None:
+        super().__init__(per_month=3)
+        self.seen: list[Any] = []
+
+    def line_calibration(
+        self, family: str, frame: mm.Frame, c_r: Any, c_c: Any, y: Any
+    ) -> dict[str, float]:
+        assert not (frame.split == "exam").any()
+        return {"a": 0.25, "n": float(np.isfinite(c_r).sum())}
+
+    def line_probs(
+        self,
+        family: str,
+        frame: mm.Frame,
+        c_r: Any,
+        c_c: Any,
+        y: Any,
+        calibration: Any = None,
+    ) -> Any:
+        self.seen.append(calibration)
+        sel = frame.market == "corners_for"
+        p_r = np.clip(1 / (1 + np.exp(-(c_r[sel] - 4.5))), 0.01, 0.99)
+        p_c = np.clip(1 / (1 + np.exp(-(c_c[sel] - 4.5))), 0.01, 0.99)
+        return frame.event_id[sel], p_r, p_c, (y[sel] > 4.5).astype(float)
+
+
+def test_r2_line_calibration_is_frozen_and_handed_to_the_exam(study: mm.Study) -> None:
+    ad = LineAdapter()
+    _dev_chain(study, ad, "F1")
+    fit = json.loads(study.path("F1", "fit", "K").read_text())
+    # what report --final does once the gates pass: freeze the calibration
+    cal = mm.line_calibration(study, ad, "F1", "K")
+    mm.write_frozen(study, SPEC_F1, fit, {}, None, "K", cal)
+    frozen = json.loads(study.path("F1", "frozen").read_text())
+    assert frozen["line_calibration"]["a"] == 0.25
+    not_submitted(study, [f for f in mm.FAMILIES if f not in ("F1", "H1")])
+    mm.build_freeze(study)
+    sha = commit_all(study.repo, "freeze")
+    mm.cmd_exam(study, ad, "F1", "fake", sha)
+    assert ad.seen == [frozen["line_calibration"]]
+
+
+def test_r2_exam_refuses_a_frozen_file_without_the_line_calibration(
+    study: mm.Study,
+) -> None:
+    ad = LineAdapter()
+    sha = freeze(study, ad)  # develop_f1 -> write_frozen without a calibration
+    with pytest.raises(mm.GuardRefusalError, match="line calibration"):
+        mm.cmd_exam(study, ad, "F1", "fake", sha)
+    assert not study.exam_log.exists()
