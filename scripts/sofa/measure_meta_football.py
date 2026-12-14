@@ -32,7 +32,8 @@ matches starting at or before t_b - 3 h):
 
 F2 (card halves derived like SHEET), F3 (player tape Q3) and F8 / F9 (style
 rates Q4) need their jobs first; they are declared but have no rows until
-those files exist (``missing_inputs``).
+those files exist. F8 / F9 (``StyleBook``): as-of team rates from Q4's
+/statistics figures (``q4_stats.pkl``).
 
     PYTHONPATH=src:. .venv/bin/python scripts/sofa/measure_meta_football.py prepare
 """
@@ -1076,6 +1077,348 @@ def load_q4() -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------
+# F8 / F9 style rates from the Q4 /statistics figures, as of t_b - 3 h
+STYLE_M = 5.0  # F8 rate shrink toward the comp-season mean, matches (s.18a)
+LEAGUE_MIN_SIDES = 60  # 30 matches x 2 sides in the comp-season, else global
+F9_WINDOW = 10  # F9: last 10 matches of the team, at least 5 (s.18a)
+F9_MIN = 5
+STYLE_TRIES = 20  # placebo donor draws before a row has none
+GOALS = "goals"
+# companion pair -> (market figure, companion figure); "{s}" = home / away
+STYLE_PAIRS: dict[str, tuple[str, str]] = {
+    "cross_all": ("ALL|cornerKicks|{s}_value", "ALL|accurateCross|{s}_total"),
+    "cross_1h": ("1ST|cornerKicks|{s}_value", "1ST|accurateCross|{s}_total"),
+    "cross_2h": ("2ND|cornerKicks|{s}_value", "2ND|accurateCross|{s}_total"),
+    "sot_touch": ("ALL|shotsOnGoal|{s}_value", "ALL|touchesInOppBox|{s}_value"),
+    "sot_xg": ("ALL|shotsOnGoal|{s}_value", "ALL|expectedGoals|{s}_value"),
+    "goals_xg": (GOALS, "ALL|expectedGoals|{s}_value"),
+}
+# F8 market -> the pairs of its two feature columns (None = constant 0,
+# pinned by the core's R17 rule); fouls_for is the control and reads the
+# corners pair at its own row's n
+F8_COLUMNS: dict[str, tuple[str, str | None]] = {
+    "corners_for": ("cross_all", None),
+    "corners_1h_for": ("cross_1h", None),
+    "corners_2h_for": ("cross_2h", None),
+    "shots_on_target_for": ("sot_touch", "sot_xg"),
+    "goals_for": ("goals_xg", None),
+    "fouls_for": ("cross_all", None),
+}
+F9_QUANT = ("poss", "conc", "cross", "def")
+
+
+def _fig(figs: Mapping[str, float], key: str, s: str) -> float | None:
+    v = figs.get(key.format(s=s))
+    return float(v) if v is not None and math.isfinite(float(v)) else None
+
+
+def side_values(
+    rec: Mapping[str, Any], side: int
+) -> tuple[dict[str, tuple[float, float]], dict[str, float]]:
+    """One side of one Q4 match: (market, companion) of every pair with both
+    figures, and the F9 quantities (own possession, possession its opponent
+    had = conceded, own crosses attempted, own clearances + aerial duels
+    won)."""
+    s, o = ("home", "away") if side == 0 else ("away", "home")
+    figs: Mapping[str, float] = rec.get("figures") or {}
+    pairs: dict[str, tuple[float, float]] = {}
+    for p, (mk, ck) in STYLE_PAIRS.items():
+        if mk == GOALS:
+            g = rec.get("goals")
+            mv = (
+                float(g[side])
+                if g is not None and g[side] is not None and math.isfinite(g[side])
+                else None
+            )
+        else:
+            mv = _fig(figs, mk, s)
+        cv = _fig(figs, ck, s)
+        if mv is not None and cv is not None:
+            pairs[p] = (mv, cv)
+    q: dict[str, float] = {}
+    poss = _fig(figs, "ALL|ballPossession|{s}_value", s)
+    conc = _fig(figs, "ALL|ballPossession|{s}_value", o)
+    cross = _fig(figs, "ALL|accurateCross|{s}_total", s)
+    clr = _fig(figs, "ALL|totalClearance|{s}_value", s)
+    aer = _fig(figs, "ALL|aerialDuelsPercentage|{s}_value", s)
+    if poss is not None:
+        q["poss"] = poss
+    if conc is not None:
+        q["conc"] = conc
+    if cross is not None:
+        q["cross"] = cross
+    if clr is not None and aer is not None:
+        q["def"] = clr + aer
+    return pairs, q
+
+
+class _Cum:
+    """Prefix sums over records added in start order: a, b, sum of a^2."""
+
+    __slots__ = ("ts", "a", "b", "aa")
+
+    def __init__(self) -> None:
+        self.ts: list[int] = []
+        self.a: list[float] = [0.0]
+        self.b: list[float] = [0.0]
+        self.aa: list[float] = [0.0]
+
+    def add(self, ts: int, a: float, b: float = 0.0) -> None:
+        self.ts.append(ts)
+        self.a.append(self.a[-1] + a)
+        self.b.append(self.b[-1] + b)
+        self.aa.append(self.aa[-1] + a * a)
+
+    def upto(self, cut: int) -> int:
+        """Records starting <= cut."""
+        return bisect.bisect_right(self.ts, cut)
+
+    def window(self, cut: int, n: int) -> tuple[int, int]:
+        """(lo, hi): the last <= n records starting in [cut - 365 d, cut]."""
+        hi = self.upto(cut)
+        return max(hi - n, bisect.bisect_left(self.ts, cut - YEAR_S)), hi
+
+
+CompSeason = tuple[int, int]
+
+
+class StyleBook:
+    """As-of team and comp-season sums of the Q4 figures (F8, F9). Every
+    query takes the cut-off and reads only matches starting <= cut."""
+
+    def __init__(self, rows: Iterable[Mapping[str, Any]]) -> None:
+        self.team_pair: dict[tuple[int, str], _Cum] = {}
+        self.cs_pair: dict[tuple[CompSeason, str], _Cum] = {}
+        self.all_pair: dict[str, _Cum] = {}
+        self.team_q: dict[tuple[int, str], _Cum] = {}
+        self.cs_q: dict[tuple[CompSeason, str], _Cum] = {}
+        self.all_q: dict[str, _Cum] = {}
+        self.pool: dict[CompSeason, list[tuple[int, int, int]]] = defaultdict(list)
+        self.pool_ts: dict[CompSeason, list[int]] = defaultdict(list)
+        self.event: dict[int, tuple[CompSeason, int, int, bool]] = {}
+        self.reserve: set[tuple[int, int]] = set()
+        for rec in sorted(rows, key=lambda r: (int(r["ts"]), int(r["event_id"]))):
+            ts, eid = int(rec["ts"]), int(rec["event_id"])
+            cs = (int(rec["comp"]), int(rec["season"]))
+            home, away = int(rec["home_id"]), int(rec["away_id"])
+            self.event[eid] = (cs, home, away, bool(rec.get("women")))
+            for side, team in ((0, home), (1, away)):
+                if rec.get("home_reserve" if side == 0 else "away_reserve"):
+                    self.reserve.add((eid, team))
+                pairs, q = side_values(rec, side)
+                for p, (mv, cv) in pairs.items():
+                    self.team_pair.setdefault((team, p), _Cum()).add(ts, mv, cv)
+                    self.cs_pair.setdefault((cs, p), _Cum()).add(ts, mv, cv)
+                    self.all_pair.setdefault(p, _Cum()).add(ts, mv, cv)
+                for k, v in q.items():
+                    self.team_q.setdefault((team, k), _Cum()).add(ts, v)
+                    self.cs_q.setdefault((cs, k), _Cum()).add(ts, v)
+                    self.all_q.setdefault(k, _Cum()).add(ts, v)
+                self.pool[cs].append((ts, eid, team))
+                self.pool_ts[cs].append(ts)
+
+    # ---- F8
+    def league(self, cs: CompSeason, p: str, cut: int) -> tuple[float, float] | None:
+        """(companion mean per side-match, conversion sum market / sum
+        companion) of the comp-season as of cut; < 60 sides -> global."""
+        for cum, need in (
+            (self.cs_pair.get((cs, p)), LEAGUE_MIN_SIDES),
+            (self.all_pair.get(p), 1),
+        ):
+            if cum is None:
+                continue
+            j = cum.upto(cut)
+            if j >= need and cum.b[j] > 0:
+                return cum.b[j] / j, cum.a[j] / cum.b[j]
+        return None
+
+    def rate(
+        self, team: int, cs: CompSeason, p: str, cut: int, n: int
+    ) -> tuple[float, float] | None:
+        """(shrunk companion rate, own market mean) over the team's last n
+        matches with the pair (<= 365 d, at least SAMPLE_MIN)."""
+        cum = self.team_pair.get((team, p))
+        lg = self.league(cs, p, cut)
+        if cum is None or lg is None:
+            return None
+        lo, hi = cum.window(cut, n)
+        k = hi - lo
+        if k < SAMPLE_MIN:
+            return None
+        sc = cum.b[hi] - cum.b[lo]
+        sm = cum.a[hi] - cum.a[lo]
+        return (sc + STYLE_M * lg[0]) / (k + STYLE_M), sm / k
+
+    def f8_column(
+        self, team: int, cs: CompSeason, p: str, cut: int, n: int
+    ) -> tuple[float, float, float] | None:
+        """(x, conversion, own market mean): x = log(rate x conversion /
+        own mean); None when the mean or the implied centre is 0."""
+        r = self.rate(team, cs, p, cut, n)
+        lg = self.league(cs, p, cut)
+        if r is None or lg is None:
+            return None
+        implied, smean = r[0] * lg[1], r[1]
+        if implied <= 0 or smean <= 0:
+            return None
+        return math.log(implied / smean), lg[1], smean
+
+    # ---- F9
+    def team_mean(self, team: int, q: str, cut: int) -> float | None:
+        cum = self.team_q.get((team, q))
+        if cum is None:
+            return None
+        lo, hi = cum.window(cut, F9_WINDOW)
+        if hi - lo < F9_MIN:
+            return None
+        return (cum.a[hi] - cum.a[lo]) / (hi - lo)
+
+    def zstats(self, cs: CompSeason, q: str, cut: int) -> tuple[float, float] | None:
+        for cum, need in (
+            (self.cs_q.get((cs, q)), LEAGUE_MIN_SIDES),
+            (self.all_q.get(q), 2),
+        ):
+            if cum is None:
+                continue
+            j = cum.upto(cut)
+            if j >= need:
+                mu = cum.a[j] / j
+                var = cum.aa[j] / j - mu * mu
+                if var > 1e-12:
+                    return mu, math.sqrt(var)
+        return None
+
+    def z(
+        self, team: int, q: str, cs: CompSeason, cut: int, at: int | None = None
+    ) -> float | None:
+        """z of the team's mean over its last 10 (>= 5) matches as of `at`
+        (default cut), against the comp-season's side-match values as of cut."""
+        m = self.team_mean(team, q, cut if at is None else at)
+        st = self.zstats(cs, q, cut)
+        if m is None or st is None:
+            return None
+        return (m - st[0]) / st[1]
+
+    # ---- placebo donors
+    def donor(
+        self, cs: CompSeason, cut: int, exclude: Sequence[int], rng: np.random.Generator
+    ) -> tuple[int, int, int] | None:
+        """A random side-match (ts, event, team) of the comp-season starting
+        <= cut (strictly before the row's match), team not in `exclude`."""
+        j = bisect.bisect_right(self.pool_ts.get(cs, []), cut)
+        if j == 0:
+            return None
+        pool = self.pool[cs]
+        for _ in range(STYLE_TRIES):
+            d = pool[int(rng.integers(0, j))]
+            if d[2] not in exclude:
+                return d
+        return None
+
+
+def style_rows(
+    book: StyleBook, family: str, rows: Sequence[tuple[BaselineRow, float, int]]
+) -> dict[RowKey, dict[str, Any]]:
+    """Feature (and the placebo's fixed parts) of every F8 / F9 side row."""
+    out: dict[RowKey, dict[str, Any]] = {}
+    for r, _, team in rows:
+        ev = book.event.get(r.event_id)
+        if r.side < 0 or ev is None:
+            continue
+        cs, home, away, _w = ev
+        opp = away if team == home else home
+        cut = cutoff(r.ts)
+        if family == "F8":
+            if r.market not in F8_COLUMNS:
+                continue
+            cols: list[tuple[str, float, float] | None] = []
+            xs: list[float] = []
+            ok = True
+            for p in F8_COLUMNS[r.market]:
+                if p is None:
+                    cols.append(None)
+                    xs.append(0.0)
+                    continue
+                c = book.f8_column(team, cs, p, cut, int(r.n_sample))
+                if c is None:
+                    ok = False
+                    break
+                cols.append((p, c[1], c[2]))
+                xs.append(c[0])
+            if ok:
+                out[r.key] = {
+                    "x": tuple(xs),
+                    "cols": cols,
+                    "team": team,
+                    "opp": opp,
+                    "cs": cs,
+                    "cut": cut,
+                    "n": int(r.n_sample),
+                }
+        else:
+            zp, zc = book.z(team, "poss", cs, cut), book.z(team, "cross", cs, cut)
+            oc, od = book.z(opp, "conc", cs, cut), book.z(opp, "def", cs, cut)
+            if None in (zp, zc, oc, od):
+                continue
+            assert zp is not None and zc is not None
+            assert oc is not None and od is not None
+            out[r.key] = {
+                "x": (zp * oc, zc * od),
+                "own": (zp, zc),
+                "team": team,
+                "opp": opp,
+                "cs": cs,
+                "cut": cut,
+            }
+    return out
+
+
+def style_placebo(
+    book: StyleBook,
+    family: str,
+    info: Mapping[RowKey, Mapping[str, Any]],
+    seed: int,
+) -> dict[RowKey, PlaceboDraw]:
+    """F8: the shrunk companion rates of a random OTHER team of the
+    comp-season at an earlier match (as of that match's cut-off, the row's
+    n), with the row's conversion and own mean; F9: the opponent profile
+    (conceded possession, clearances + aerials) of such a team, z-scored
+    against the row's comp-season as of the row's cut-off."""
+    rng = np.random.default_rng([seed, sum(map(ord, family)), 89])
+    out: dict[RowKey, PlaceboDraw] = {}
+    for key in sorted(info):
+        f = info[key]
+        excl = (int(f["team"]), int(f["opp"]))
+        for _ in range(STYLE_TRIES):
+            d = book.donor(f["cs"], int(f["cut"]), excl, rng)
+            if d is None:
+                break
+            dcut = cutoff(d[0])
+            xs: list[float] = []
+            if family == "F8":
+                for col in f["cols"]:
+                    if col is None:
+                        xs.append(0.0)
+                        continue
+                    p, conv, smean = col
+                    rr = book.rate(d[2], f["cs"], p, dcut, int(f["n"]))
+                    if rr is None or rr[0] * conv <= 0:
+                        break
+                    xs.append(math.log(rr[0] * conv / smean))
+                if len(xs) != len(f["cols"]):
+                    continue
+            else:
+                oc = book.z(d[2], "conc", f["cs"], int(f["cut"]), at=dcut)
+                od = book.z(d[2], "def", f["cs"], int(f["cut"]), at=dcut)
+                if oc is None or od is None:
+                    continue
+                xs = [f["own"][0] * oc, f["own"][1] * od]
+            out[key] = PlaceboDraw(d[1], d[0], tuple(xs))
+            break
+    return out
+
+
+# --------------------------------------------------------------------------
 # the adapter
 def _spec(
     family: str,
@@ -1106,9 +1449,8 @@ def _spec(
 XI_FAMILIES = ("F1", "F4", "F5", "F6", "F7")
 PENDING = {  # family -> the job its rows wait for
     "F3": "Q3 player tape (calibrate_from_cache --players)",
-    "F8": "Q4 /statistics style rates",
-    "F9": "Q4 /statistics style rates",
 }
+STYLE_FAMILIES = ("F8", "F9")
 
 
 def make_specs() -> dict[str, FamilySpec]:
@@ -1309,6 +1651,18 @@ class FootballAdapter:
                 self._pairs = pickle.load(f)
         return self._pairs
 
+    @property
+    def style_book(self) -> StyleBook:
+        if "style_book" not in self._cache:
+            self._cache["style_book"] = StyleBook(load_q4()["rows"])
+        return self._cache["style_book"]  # type: ignore[no-any-return]
+
+    def _style(self, family: str) -> dict[RowKey, dict[str, Any]]:
+        ck = f"style_{family}"
+        if ck not in self._cache:
+            self._cache[ck] = style_rows(self.style_book, family, self._rows(family))
+        return self._cache[ck]  # type: ignore[no-any-return]
+
     def _tape(self) -> tuple[dict[str, Any], tuple[str, ...], np.ndarray]:
         if "tape" not in self._cache:
             self._cache["tape"] = load_tape()
@@ -1324,8 +1678,8 @@ class FootballAdapter:
         """(row, y, team) of the family: XI families on the Q1 lineup matches
         (side not reserve) from the development start; F10 the side rows with
         k >= 1 (its population)."""
-        if family == "F2" and not Q4_PKL.exists():
-            raise RuntimeError("F2: no rows yet - waits for Q4 (card halves)")
+        if family in ("F2", *STYLE_FAMILIES) and not Q4_PKL.exists():
+            raise RuntimeError(f"{family}: no rows yet - waits for Q4 (q4_stats.pkl)")
         if family in PENDING:
             raise RuntimeError(f"{family}: no rows yet - waits for {PENDING[family]}")
         ck = f"rows_{family}"
@@ -1335,7 +1689,9 @@ class FootballAdapter:
         spec = self.specs[family]
         events: np.ndarray | None = None
         reserve: set[tuple[int, int]] = set()
-        if family != "F10":
+        if family in STYLE_FAMILIES:
+            reserve = set(self.style_book.reserve)
+        elif family != "F10":
             ev = self._q1_events()
             events = np.asarray(ev["event_id"], dtype=np.int64)
             for e, h, a, hr, ar in zip(
@@ -1466,6 +1822,10 @@ class FootballAdapter:
             k = r.key
             comp[k] = "TOP" if r.competition in TOP_COMPS else "REST"
             meta = q1meta.get(r.event_id)
+            if meta is None and family in STYLE_FAMILIES:
+                sev = self.style_book.event.get(r.event_id)
+                if sev is not None:
+                    women[k] = "women" if sev[3] else "men"
             if meta is not None:
                 women[k] = "women" if meta[0] else "men"
                 cup[k] = "cup" if meta[1] else "league"
@@ -1491,6 +1851,8 @@ class FootballAdapter:
     ) -> Mapping[RowKey, Sequence[float]]:
         out: dict[RowKey, Sequence[float]] = {}
         spec = self.specs[family]
+        if family in STYLE_FAMILIES:
+            return {k: tuple(v["x"]) for k, v in self._style(family).items()}
         if family == "F10":
             gv = math.inf if grid_value is None else float(grid_value)
             for r, _, _ in self._rows(family):
@@ -1519,6 +1881,8 @@ class FootballAdapter:
         drawn without replacement (same draw at every grid value)."""
         if family == "F10":
             return self._pair_placebo(seed, grid_value)
+        if family in STYLE_FAMILIES:
+            return style_placebo(self.style_book, family, self._style(family), seed)
         feats = self.feature_rows(family, level, grid_value)
         out: dict[RowKey, PlaceboDraw] = {}
         rng = np.random.default_rng([seed, sum(map(ord, family)), 11])

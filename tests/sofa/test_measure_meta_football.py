@@ -419,3 +419,237 @@ def test_half_rows_split_the_side_centre() -> None:
     assert by[("cards_points_1h_for", 1)][1] == 0.0
     none = fb.half_rows(rows, 0.4, None)
     assert all(math.isnan(y) for _, y, _ in none)
+
+
+# ---- F8 / F9 style rates (Q4 figures)
+_FLAT = (
+    "cr",
+    "ck",
+    "cr1",
+    "ck1",
+    "cr2",
+    "ck2",
+    "tb",
+    "sot",
+    "xg",
+    "g",
+    "po",
+    "clr",
+    "aer",
+)
+
+
+def _style_flat(n: int = 220, seed: int = 3) -> list[dict[str, Any]]:
+    """Flat side figures of n matches of 8 teams in one comp-season, one
+    match every 12 h (outcome keys are top-level for as_of_invariant)."""
+    rng = np.random.default_rng(seed)
+    out = []
+    for i in range(n):
+        h, a = (int(t) for t in rng.choice(8, size=2, replace=False) + 1)
+        rec: dict[str, Any] = {
+            "event_id": 9000 + i,
+            "ts": T0 + i * 12 * 3600,
+            "home_id": h,
+            "away_id": a,
+        }
+        for s in ("h", "a"):
+            rec[f"cr_{s}"] = float(rng.poisson(15 + h if s == "h" else 15 + a))
+            rec[f"cr1_{s}"] = float(rng.poisson(7))
+            rec[f"cr2_{s}"] = rec[f"cr_{s}"] - rec[f"cr1_{s}"]
+            rec[f"ck_{s}"] = float(rng.poisson(5))
+            rec[f"ck1_{s}"] = float(rng.poisson(2))
+            rec[f"ck2_{s}"] = float(rng.poisson(3))
+            rec[f"tb_{s}"] = float(rng.poisson(20))
+            rec[f"sot_{s}"] = float(rng.poisson(4))
+            rec[f"xg_{s}"] = float(rng.gamma(2.0, 0.6))
+            rec[f"g_{s}"] = float(rng.poisson(1.3))
+            rec[f"clr_{s}"] = float(rng.poisson(20))
+            rec[f"aer_{s}"] = float(rng.poisson(12))
+        rec["po_h"] = float(rng.integers(30, 71))
+        rec["po_a"] = 100.0 - rec["po_h"]
+        out.append(rec)
+    return out
+
+
+def _q4_of(flat: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    keys = {
+        "cr": "ALL|accurateCross|{s}_total",
+        "cr1": "1ST|accurateCross|{s}_total",
+        "cr2": "2ND|accurateCross|{s}_total",
+        "ck": "ALL|cornerKicks|{s}_value",
+        "ck1": "1ST|cornerKicks|{s}_value",
+        "ck2": "2ND|cornerKicks|{s}_value",
+        "tb": "ALL|touchesInOppBox|{s}_value",
+        "sot": "ALL|shotsOnGoal|{s}_value",
+        "xg": "ALL|expectedGoals|{s}_value",
+        "po": "ALL|ballPossession|{s}_value",
+        "clr": "ALL|totalClearance|{s}_value",
+        "aer": "ALL|aerialDuelsPercentage|{s}_value",
+    }
+    out = []
+    for r in flat:
+        figs = {
+            v.format(s=side): float(r[f"{k}_{s}"])
+            for k, v in keys.items()
+            for s, side in (("h", "home"), ("a", "away"))
+        }
+        out.append(
+            {
+                "event_id": r["event_id"],
+                "ts": r["ts"],
+                "comp": 17,
+                "season": 1,
+                "home_id": r["home_id"],
+                "away_id": r["away_id"],
+                "women": False,
+                "home_reserve": False,
+                "away_reserve": False,
+                "goals": (r["g_h"], r["g_a"]),
+                "figures": figs,
+            }
+        )
+    return out
+
+
+def _style_row(flat: list[dict[str, Any]], i: int, market: str, n: int = 8) -> Any:
+    r = flat[i]
+    return (
+        mm.BaselineRow(
+            r["event_id"],
+            r["ts"],
+            fb.t_build(r["ts"]),
+            17,
+            market,
+            0,
+            0,
+            4.0,
+            0.1,
+            n,
+            r["home_id"],
+        ),
+        float("nan"),
+        r["home_id"],
+    )
+
+
+def test_style_f8_hand_check() -> None:
+    """F8 corners column = log(shrunk cross rate x comp-season corners per
+    cross / own corners mean), last n team matches starting <= t_b - 3 h."""
+    flat = _style_flat()
+    i, n = 200, 8
+    book = fb.StyleBook(_q4_of(flat))
+    row = _style_row(flat, i, "corners_for", n)
+    info = fb.style_rows(book, "F8", [row])[row[0].key]
+    team, cut = flat[i]["home_id"], fb.cutoff(flat[i]["ts"])
+    prior = [r for r in flat if r["ts"] <= cut]
+    sides = [(r["ck_h"], r["cr_h"]) for r in prior] + [
+        (r["ck_a"], r["cr_a"]) for r in prior
+    ]
+    conv = sum(c for c, _ in sides) / sum(x for _, x in sides)
+    lg = sum(x for _, x in sides) / len(sides)
+    own = [
+        (r["ck_h"], r["cr_h"]) if r["home_id"] == team else (r["ck_a"], r["cr_a"])
+        for r in prior
+        if team in (r["home_id"], r["away_id"])
+    ][-n:]
+    rate = (sum(x for _, x in own) + 5 * lg) / (len(own) + 5)
+    smean = sum(c for c, _ in own) / len(own)
+    assert info["x"][0] == pytest.approx(math.log(rate * conv / smean), rel=1e-12)
+    assert info["x"][1] == 0.0
+    sot = _style_row(flat, i, "shots_on_target_for", n)
+    two = fb.style_rows(book, "F8", [sot])[sot[0].key]["x"]
+    assert len(two) == 2 and two[0] != two[1]
+
+
+def test_style_f9_hand_check() -> None:
+    """F9 x1 = z(own possession, last 10) x z(possession the opponent
+    conceded, last 10), z against the comp-season side-matches as of cut."""
+    flat = _style_flat()
+    i = 210
+    book = fb.StyleBook(_q4_of(flat))
+    row = _style_row(flat, i, "corners_for")
+    x = fb.style_rows(book, "F9", [row])[row[0].key]["x"]
+    team, opp, cut = flat[i]["home_id"], flat[i]["away_id"], fb.cutoff(flat[i]["ts"])
+    prior = [r for r in flat if r["ts"] <= cut]
+    vals = [r["po_h"] for r in prior] + [r["po_a"] for r in prior]
+    mu, sd = float(np.mean(vals)), float(np.std(vals))
+
+    def last10(t: int, own: bool) -> float:
+        v = [
+            (r["po_h"] if (r["home_id"] == t) == own else r["po_a"])
+            for r in prior
+            if t in (r["home_id"], r["away_id"])
+        ][-10:]
+        return float(np.mean(v))
+
+    z_own = (last10(team, True) - mu) / sd
+    z_conc = (last10(opp, False) - mu) / sd
+    assert x[0] == pytest.approx(z_own * z_conc, rel=1e-9)
+
+
+@pytest.mark.parametrize("family", ["F8", "F9"])
+def test_style_features_as_of_invariant(family: str) -> None:
+    """Every Q4 figure of the match itself, same-day matches and later ones
+    may change without moving the F8 / F9 feature (s.13)."""
+    flat = _style_flat()
+    r = 205
+    keys = tuple(f"{k}_{s}" for k in _FLAT for s in ("h", "a"))
+
+    def fn(records: list[dict[str, Any]]) -> list[Any]:
+        book = fb.StyleBook(_q4_of(records))
+        row = _style_row(
+            records, r, "shots_on_target_for" if family == "F8" else "corners_for"
+        )
+        x = fb.style_rows(book, family, [row]).get(row[0].key)
+        return [None] * r + [None if x is None else tuple(x["x"])]
+
+    assert fn(flat)[r] is not None
+    assert mm.as_of_invariant(
+        fn, flat, r, keys, seeds=(0, 1), t_b=fb.t_build(flat[r]["ts"])
+    )
+
+
+@pytest.mark.parametrize("family", ["F8", "F9"])
+def test_style_placebo_donors(family: str) -> None:
+    """Donor = another team (never the side or its opponent) of the
+    comp-season at a match starting <= t_b - 3 h; same seed = same draw."""
+    flat = _style_flat()
+    book = fb.StyleBook(_q4_of(flat))
+    rows = [_style_row(flat, i, "corners_for") for i in range(150, 220)]
+    info = fb.style_rows(book, family, rows)
+    assert len(info) > 50
+    d0 = fb.style_placebo(book, family, info, 0)
+    assert d0 == fb.style_placebo(book, family, info, 0)
+    assert d0 != fb.style_placebo(book, family, info, 1)
+    ev = {r["event_id"]: r for r in flat}
+    for k, d in d0.items():
+        f = info[k]
+        assert d.donor_ts <= f["cut"] < ev[k[0]]["ts"]
+        dr = ev[d.donor_event_id]
+        assert dr["ts"] == d.donor_ts
+        assert {dr["home_id"], dr["away_id"]} - {f["team"], f["opp"]}
+        assert len(d.x) == 2 and all(math.isfinite(v) for v in d.x)
+    assert len(d0) >= 0.9 * len(info)
+
+
+@pytest.mark.parametrize("family", ["F8", "F9"])
+def test_style_placebo_as_of_invariant(family: str) -> None:
+    """The placebo value of a row reads nothing starting after its t_b - 3 h
+    (the donor's rates are as of the donor match, before the row)."""
+    flat = _style_flat()
+    r = 205
+
+    def fn(records: list[dict[str, Any]]) -> list[Any]:
+        book = fb.StyleBook(_q4_of(records))
+        rows = [_style_row(records, i, "corners_for") for i in range(150, r + 1)]
+        d = fb.style_placebo(book, family, fb.style_rows(book, family, rows), 4)
+        key = rows[-1][0].key
+        return [None] * r + [
+            None if key not in d else (d[key].donor_event_id, d[key].x)
+        ]
+
+    keys = tuple(f"{k}_{s}" for k in _FLAT for s in ("h", "a"))
+    assert fn(flat)[r] is not None
+    assert mm.as_of_invariant(
+        fn, flat, r, keys, seeds=(0,), t_b=fb.t_build(flat[r]["ts"])
+    )
