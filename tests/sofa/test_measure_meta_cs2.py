@@ -173,3 +173,36 @@ def test_adapter_rows_features_outcomes_line_up(tmp_path: Path) -> None:
     c2 = ad.baseline_rows("C2")
     assert {r.market for r in c2} == {"maps_total", "maps_handicap", "exact_maps"}
     assert all(math.isclose(r.centre, cs2_engine.SERIES_KAPPA) for r in c2)
+
+
+def test_c2_spec_is_a_only_spread_with_s9_c_mat() -> None:
+    assert mc.C2.r_a_only and mm.spread_like(mc.C2, "custom")
+    assert mm.p2_need(mc.C2, "custom") == pytest.approx(0.10)  # r - 1, s.10
+    assert mc.C2.c_mat == 0.02  # s.9 Delta p of maps_total
+
+
+def test_c2_variance_is_p_one_minus_p_of_over_2_5(tmp_path: Path) -> None:
+    ad = _adapter(tmp_path, _history(10))
+    frame = mm.frame_from_rows("C2", ad.baseline_rows("C2"))
+    v = ad.variance("C2", frame, np.ones(len(frame), bool))
+    dist = cs2_engine.series_distribution_mixed(0.55, 3, cs2_engine.SERIES_KAPPA)
+    q = dist[(2, 1)] + dist[(1, 2)]
+    assert v == pytest.approx(q * (1 - q), abs=1e-9)
+
+
+def test_c2_fake_draw_matches_the_series_distribution() -> None:
+    n = 40_000
+    aux = np.full(n, mc.encode_aux(3, 2.5, 0.62))
+    y = mc.Cs2Adapter().fake_draw("C2", "maps_total", np.full(n, 6.0), aux,
+                                  np.random.default_rng(0))
+    dist = cs2_engine.series_distribution_mixed(0.62, 3, 6.0)
+    for (a, b), q in dist.items():
+        assert float(np.mean(y == a * 10 + b)) == pytest.approx(q, abs=0.01)
+    assert set(np.unique(y)) <= {20.0, 21.0, 2.0, 12.0}
+
+
+def test_c2_loss_is_finite_at_extreme_kappa() -> None:
+    aux = np.array([mc.encode_aux(3, 2.5, 0.6)] * 3)
+    loss = mc.c2_loss("maps_total", np.array([-800.0, 0.0, 800.0]), aux,
+                      np.array([21.0, 21.0, 20.0]))
+    assert np.all(np.isfinite(loss))

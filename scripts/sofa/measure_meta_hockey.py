@@ -595,28 +595,56 @@ def line_rows(
     return ri, pr, pc, yl
 
 
-def calibrated_line_probs(
-    study: mm.Study,
+def fit_line_calibration(
     spec: FamilySpec,
     frame: mm.Frame,
     c_r: np.ndarray,
     c_c: np.ndarray,
     y: np.ndarray,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """P3 / P4 hook (D26): fixed lines of the primary market at the base
-    centre +- z SD; each arm's probabilities recalibrated (logit a + b) on the
-    development walk-forward predictions of that arm (arms_<F>_K.npz, y_dev)
-    - never on exam rows - and applied to the given rows."""
+) -> dict[str, list[float]]:
+    """R2 / R10 line calibration (D26), fitted by the core's ``report --final``
+    on DEVELOPMENT arms only (``frame`` = the family's dev rows of its arms
+    file, ``y`` = y_dev): fixed lines of the primary market at the base centre
+    +- z SD, each arm's line probabilities recalibrated logit a + b on the
+    ``dev`` split rows (burn-in out). Frozen into frozen_<F>.json; the exam
+    never refits it."""
+    if (frame.split == "exam").any():
+        raise mm.ExamLeakError("line_calibration: exam rows handed to the fit")
     kind = spec.markets[spec.primary_market]
-    full = mm.load_frame(study.path(spec.family, "baseline", ext="npz"))
-    with np.load(study.path(spec.family, "arms", "K", "npz"), allow_pickle=False) as z:
-        row, ar, ac = z["row"], z["c_r"], z["c_c"]
-    yd = mm.load_y(study.path(spec.family, "y_dev", ext="npz"), len(full))[row]
-    dfr = full.take(row)
-    dsel = np.flatnonzero((dfr.market == spec.primary_market) & (dfr.split == "dev"))
-    _, pr, pc, yl = line_rows(kind, dfr.centre, dfr.dispersion, ar, ac, yd, dsel)
+    dsel = np.flatnonzero(
+        (frame.market == spec.primary_market) & (frame.split == "dev")
+    )
+    _, pr, pc, yl = line_rows(kind, frame.centre, frame.dispersion, c_r, c_c, y, dsel)
+    if not yl:
+        raise ValueError(f"line_calibration {spec.family}: no development line rows")
     ab_r = fit_recal(np.array(pr), np.array(yl))
     ab_c = fit_recal(np.array(pc), np.array(yl))
+    return {
+        "r": [ab_r[0], ab_r[1]],
+        "c": [ab_c[0], ab_c[1]],
+        "n_lines": [float(len(yl))],
+    }
+
+
+def calibrated_line_probs(
+    spec: FamilySpec,
+    frame: mm.Frame,
+    c_r: np.ndarray,
+    c_c: np.ndarray,
+    y: np.ndarray,
+    calibration: Mapping[str, Sequence[float]] | None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """P3 / P4 hook (D26): fixed lines of the primary market at the base
+    centre +- z SD, each arm's probabilities mapped through the FROZEN
+    development calibration (``fit_line_calibration``). Nothing is fitted
+    here (R2: the exam never refits); without a calibration it refuses."""
+    if calibration is None:
+        raise ValueError(
+            f"line_probs {spec.family}: no frozen line calibration (R2 - never refit)"
+        )
+    ab_r = (float(calibration["r"][0]), float(calibration["r"][1]))
+    ab_c = (float(calibration["c"][0]), float(calibration["c"][1]))
+    kind = spec.markets[spec.primary_market]
     sel = np.flatnonzero(frame.market == spec.primary_market)
     ri, pr2, pc2, yl2 = line_rows(
         kind, frame.centre, frame.dispersion, c_r, c_c, y, sel
@@ -723,7 +751,7 @@ def prepare(db: Path, out: Path) -> dict[str, Any]:
     sport = SPORTS["hockey"]
     events = load_events(str(db), sport)
     print(f"events {len(events)} {time.time() - t0:.0f}s", file=sys.stderr, flush=True)
-    out.mkdir(parents=True, exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
     history = parse_history(events, sport, None)
     walk = walk_expectations(
         history,
@@ -1129,6 +1157,16 @@ class HockeyAdapter:
                     values[(g["eid"], owner)] = tuple(feats[k])
         return donor_draws(rows, values, seed, family)
 
+    def line_calibration(
+        self,
+        family: str,
+        frame: mm.Frame,
+        c_r: np.ndarray,
+        c_c: np.ndarray,
+        y: np.ndarray,
+    ) -> dict[str, list[float]]:
+        return fit_line_calibration(self.specs[family], frame, c_r, c_c, y)
+
     def line_probs(
         self,
         family: str,
@@ -1136,8 +1174,11 @@ class HockeyAdapter:
         c_r: np.ndarray,
         c_c: np.ndarray,
         y: np.ndarray,
+        calibration: Mapping[str, Sequence[float]] | None = None,
     ) -> tuple[Any, Any, Any, Any]:
-        return calibrated_line_probs(self.study, self.specs[family], frame, c_r, c_c, y)
+        return calibrated_line_probs(
+            self.specs[family], frame, c_r, c_c, y, calibration
+        )
 
 
 def make_adapter() -> HockeyAdapter:

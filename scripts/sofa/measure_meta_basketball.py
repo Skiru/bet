@@ -1231,6 +1231,16 @@ class BasketballAdapter:
                     out[k] = PlaceboDraw(dn[1], dn[0], x)
         return out
 
+    def line_calibration(
+        self,
+        family: str,
+        frame: mm.Frame,
+        c_r: np.ndarray,
+        c_c: np.ndarray,
+        y: np.ndarray,
+    ) -> dict[str, list[float]]:
+        return hk.fit_line_calibration(self.specs[family], frame, c_r, c_c, y)
+
     def line_probs(
         self,
         family: str,
@@ -1238,9 +1248,10 @@ class BasketballAdapter:
         c_r: np.ndarray,
         c_c: np.ndarray,
         y: np.ndarray,
+        calibration: Mapping[str, Sequence[float]] | None = None,
     ) -> tuple[Any, Any, Any, Any]:
         return hk.calibrated_line_probs(
-            self.study, self.specs[family], frame, c_r, c_c, y
+            self.specs[family], frame, c_r, c_c, y, calibration
         )
 
 

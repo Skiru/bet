@@ -309,6 +309,27 @@ def parabolic_argmax(grid: Sequence[float], ll: Sequence[float]) -> float:
     return float(grid[i])
 
 
+def valid_result(home_sets: Sequence[int], away_sets: Sequence[int]) -> bool:
+    """A result the rally model can read: best of five to 25 (decider 15),
+    every set won by 2 at or past its target, no 0-point (forfeit) set.
+    Forfeits not flagged ``isAwarded`` (25-0 x3), feed errors (a 1325-point
+    set) and other formats (21-point / four-set youth events) are not."""
+    n = len(home_sets)
+    if n != len(away_sets):
+        return False
+    wins = sum(1 for a, b in zip(home_sets, away_sets, strict=True) if a > b)
+    if max(wins, n - wins) != 3 or n > 5:
+        return False
+    for k, (a, b) in enumerate(zip(home_sets, away_sets, strict=True)):
+        target = vpm.DECIDER_TARGET if k == 4 else vpm.SET_TARGET
+        hi, lo = max(a, b), min(a, b)
+        if lo == 0:
+            return False
+        if not ((hi == target and lo <= target - 2) or (hi > target and hi - lo == 2)):
+            return False
+    return True
+
+
 def league_sideout(
     earlier_ll: Sequence[Sequence[float]], target: float, k_so: float
 ) -> float:
@@ -325,7 +346,8 @@ def gender_targets(matches: Sequence[Match]) -> dict[bool, float]:
     out: dict[bool, float] = {}
     for women in (False, True):
         lls = [m.ll for m in matches
-               if m.ll and m.women == women and DEV_FROM <= m.ts < DEV_TO]
+               if m.ll and m.women == women and DEV_FROM <= m.ts < DEV_TO
+               and not m.awarded and valid_result(m.home_sets, m.away_sets)]
         out[women] = (parabolic_argmax(SO_GRID, np.sum(lls, axis=0).tolist())
                       if lls else PARAMS.sideout(women))
     return out
@@ -338,7 +360,7 @@ class LeagueBook:
         by: dict[tuple[int, bool], list[tuple[int, int, tuple[float, ...]]]] = (
             defaultdict(list))
         for m in matches:
-            if m.ll and not m.awarded:
+            if m.ll and not m.awarded and valid_result(m.home_sets, m.away_sets):
                 by[(m.competition, m.women)].append((m.ts, m.event_id, m.ll))
         self.by = {k: sorted(v) for k, v in by.items()}
         self.ts = {k: [t for t, _, _ in v] for k, v in self.by.items()}
@@ -493,7 +515,8 @@ class VolleyballAdapter:
     @cached_property
     def rows_matches(self) -> list[Match]:
         return [m for m in self.matches
-                if ROWS_FROM <= m.ts < mm.END_TS and not m.awarded]
+                if ROWS_FROM <= m.ts < mm.END_TS and not m.awarded
+                and valid_result(m.home_sets, m.away_sets)]
 
     @cached_property
     def by_id(self) -> dict[int, Match]:

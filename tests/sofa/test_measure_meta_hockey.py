@@ -334,3 +334,59 @@ def test_adapter_rows_features_and_placebo() -> None:
     # H1 control market carries the own goalie, the primary the opponent's
     h1 = ad.feature_rows("H1", "U", None)
     assert any(k[1] == hk.MARKET_OWN for k in h1)
+
+
+def _line_frame(
+    n: int, split: str, rng: np.random.Generator
+) -> tuple[mm.Frame, np.ndarray]:
+    centre = rng.uniform(2.0, 4.0, n)
+    frame = mm.Frame(
+        event_id=np.arange(n, dtype=np.int64),
+        ts=np.zeros(n, dtype=np.int64),
+        t_b=np.zeros(n, dtype=np.int64),
+        competition=np.full(n, hk.NHL, dtype=np.int64),
+        market=np.array([hk.MARKET] * n),
+        subject=np.zeros(n, dtype=np.int64),
+        side=np.ones(n, dtype=np.int64),
+        centre=centre,
+        dispersion=np.zeros(n),
+        n_sample=np.full(n, 30, dtype=np.int64),
+        cluster=np.ones(n, dtype=np.int64),
+        aux=np.zeros(n),
+        split=np.array([split] * n),
+    )
+    return frame, rng.poisson(centre).astype(float)
+
+
+def test_line_calibration_frozen_from_dev_and_never_refit() -> None:
+    """R2 / R10: the dev-arm recalibration is fitted by line_calibration on
+    development rows only; line_probs applies the frozen coefficients, refuses
+    without them, and never reads the exam outcomes into a fit."""
+    rng = np.random.default_rng(3)
+    spec = hk.HockeyAdapter(prep=_prep()).specs["H2"]
+    dev, ydev = _line_frame(400, "dev", rng)
+    cal = hk.fit_line_calibration(spec, dev, dev.centre, dev.centre * 1.1, ydev)
+    assert set(cal) >= {"r", "c"} and len(cal["r"]) == 2
+    with pytest.raises(mm.ExamLeakError):
+        hk.fit_line_calibration(
+            spec, _line_frame(5, "exam", rng)[0], np.ones(5), np.ones(5), np.ones(5)
+        )
+    ex, yex = _line_frame(50, "exam", rng)
+    with pytest.raises(ValueError):
+        hk.calibrated_line_probs(spec, ex, ex.centre, ex.centre, yex, None)
+    e1, pr1, pc1, y1 = hk.calibrated_line_probs(
+        spec, ex, ex.centre, ex.centre, yex, cal
+    )
+    # other exam outcomes: same probabilities (nothing fitted on exam y)
+    e2, pr2, pc2, _ = hk.calibrated_line_probs(
+        spec, ex, ex.centre, ex.centre, yex[::-1].copy(), cal
+    )
+    assert np.array_equal(e1, e2) and np.allclose(pr1, pr2) and np.allclose(pc1, pc2)
+    ident = {"r": [0.0, 1.0], "c": [0.0, 1.0]}
+    _, pr3, _, _ = hk.calibrated_line_probs(spec, ex, ex.centre, ex.centre, yex, ident)
+    raw = [
+        hk.poisson_over(float(c), ln)
+        for c in ex.centre
+        for ln in hk.fixed_lines(float(c), math.sqrt(float(c)))
+    ]
+    assert np.allclose(pr3, raw)

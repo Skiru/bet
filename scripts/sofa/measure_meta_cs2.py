@@ -82,6 +82,7 @@ LOAD_WINDOW_H = 24
 TIER1 = ("IEM", "PGL", "BLAST", "ESL PRO LEAGUE", "MAJOR")  # s.8.5, frozen
 PLAYOFF_WORDS = ("PLAYOFF", "PLAY-OFF", "FINAL")
 C2_FORMATS = (3, 5)
+KAPPA_LOG_MIN, KAPPA_LOG_MAX = math.log(1e-2), math.log(1e5)
 
 
 def t_b_of(ts: int) -> int:
@@ -406,7 +407,9 @@ def event_prob(
 
 def c2_loss(market: str, eta: F64, aux: F64, y: F64) -> F64:
     bo, line, p = decode_aux(aux)
-    kappa = np.exp(eta)
+    # a numerical guard for Newton's trial steps (a placebo refit reached
+    # kappa = 0, lgamma(0) undefined); every fitted kappa lies far inside
+    kappa = np.exp(np.clip(eta, KAPPA_LOG_MIN, KAPPA_LOG_MAX))
     out = np.zeros(len(eta))
     for b in C2_FORMATS:
         sel = bo == b
@@ -439,10 +442,15 @@ C2 = mm.FamilySpec(
     primary_market="maps_total",
     features=("tier1", "playoff", "bo5", "maps_24h"),
     direction=(+1, 0, 0, 0),  # tier 2/3 -> lower kappa = tier 1 -> higher
-    c_mat=0.10,  # P2 of a spread family: |kappa'/kappa_R - 1| >= r - 1 (s.10)
+    # s.9: c_mat of C2 = Delta p 0.02 on maps_total (bo3) with v = p(1-p);
+    # P2 is the spread rule |kappa'/kappa_R - 1| >= r - 1 (s.10, r_a_only)
+    c_mat=0.02,
     bucket="abs_eta",
     tau=0.05,
     shared_component=False,
+    # s.6 "rozrzut (V2, C2) log s_R = a + log s": a only - the base kappa is
+    # the constant SERIES_KAPPA, so (1, log kappa) would be collinear (CR-TCV-1)
+    r_a_only=True,
 )
 
 
@@ -668,6 +676,43 @@ class Cs2Adapter:
         self, family: str, market: str, eta: F64, aux: F64, y: F64
     ) -> F64:
         return c2_loss(market, eta, aux, y)
+
+    def variance(self, family: str, frame: mm.Frame, mask: npt.NDArray[np.bool_]
+                 ) -> float:
+        """s.9 v of C2: p(1-p) of maps_total OVER 2.5 (bo3) at the mean p
+        under the base kappa."""
+        sel = mask & (frame.market == "maps_total")
+        bo, line, p = decode_aux(frame.aux[sel])
+        keep = (bo == 3) & (np.abs(line - 2.5) < 1e-9)
+        if not keep.any():
+            return float("nan")
+        ones = np.full(int(keep.sum()), 99.0)
+        q = event_prob("maps_total", p[keep], frame.centre[sel][keep], 3,
+                       line[keep], ones)
+        pm = float(np.mean(q))
+        return pm * (1 - pm)
+
+    def fake_draw(
+        self, family: str, market: str, c_r: F64, aux: F64,
+        rng: np.random.Generator,
+    ) -> F64:
+        """Fake-exam y of a C2 row: a final score drawn from the Beta-mixed
+        series under kappa_R (y = home maps x 10 + away maps)."""
+        bo, _, p = decode_aux(aux)
+        y = np.full(len(c_r), np.nan)
+        for b in C2_FORMATS:
+            sel = np.flatnonzero(bo == b)
+            if not len(sel):
+                continue
+            dist = score_probs(p[sel], c_r[sel], b)
+            cells = sorted(dist)
+            probs = np.stack([dist[c] for c in cells], axis=1)
+            probs = probs / probs.sum(axis=1, keepdims=True)
+            cum = np.cumsum(probs, axis=1)
+            u = rng.random(len(sel))[:, None]
+            pick = np.minimum((u > cum).sum(axis=1), len(cells) - 1)
+            y[sel] = [cells[i][0] * 10 + cells[i][1] for i in pick]
+        return y
 
     def line_probs(
         self, family: str, frame: mm.Frame, c_r: F64, c_c: F64, y: F64

@@ -153,3 +153,26 @@ def test_placebo_donors_strictly_earlier(tmp_path: Path, family: str,
         assert draws
         for (e, _, _, _), d in draws.items():
             assert d.donor_ts < ts[e] and d.donor_event_id != e
+
+
+@pytest.mark.parametrize(("home", "away", "ok"), [
+    ((25, 25, 25), (20, 23, 18), True),
+    ((25, 22, 26, 13, 15), (21, 25, 24, 25, 12), True),
+    ((25, 25, 25), (0, 0, 0), False),  # forfeit not flagged isAwarded
+    ((25, 25, 1325), (17, 17, 20), False),  # feed error
+    ((21, 21, 21), (19, 14, 19), False),  # 21-point format
+    ((15, 15, 15, 15), (7, 8, 7, 10), False),  # four-set youth format
+    ((25, 25, 25), (24, 20, 20), False),  # a set won by one point
+])
+def test_valid_result(home: tuple[int, ...], away: tuple[int, ...], ok: bool) -> None:
+    assert mv.valid_result(home, away) is ok
+
+
+def test_invalid_results_leave_rows_league_book_and_targets() -> None:
+    good = [_match(i, T0 + i * 86400, peak=0.62) for i in range(6)]
+    bad = replace(_match(90, T0 + 2 * 86400 + 60, peak=0.76),
+                  home_sets=(25, 25, 25), away_sets=(0, 0, 0))
+    book = mv.LeagueBook([*good, bad])
+    n, s = book.as_of((1, True), T0 + 5 * 86400, exclude=99)
+    assert n == 6
+    assert mv.parabolic_argmax(mv.SO_GRID, s.tolist()) == pytest.approx(0.62, abs=1e-6)
