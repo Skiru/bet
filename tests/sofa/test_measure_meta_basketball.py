@@ -330,7 +330,8 @@ def test_b2_row_reads_the_subjects_mapped_group() -> None:
     for k, v in x.items():
         team = next(r["team"] for r in players["rows"] if r["eid"] == k[0])
         pos = prep["nba"][k[0]][k[3]]["players"].get(k[2], {}).get("pos")
-        assert tuple(v) == tuple(b2[(k[0], team)]["U"][bb.pos_group(pos)])
+        if k[2] not in ad._cache["rot"][(k[0], team)]["u_set"]:
+            assert tuple(v) == tuple(b2[(k[0], team)]["U"][bb.pos_group(pos)])
     assert any(
         bb.pos_group(prep["nba"][k[0]][k[3]]["players"].get(k[2], {}).get("pos")) == "F"
         for k in x
@@ -391,3 +392,128 @@ def test_tempo_skips_an_incomplete_box_as_input_only() -> None:
     # doubled seconds (LNB Elite-like) are out too
     _x, rule3 = feats(3000.0, (80.0, 80.0, 4200.0, 4210.0))
     assert rule3["seconds_out"] == 1 and rule3["excluded"] == 1
+
+
+def test_asof_pos_group_reads_only_earlier_boxes() -> None:
+    hist = [
+        (T0, 1, "G"),
+        (T0 + DAY, 2, "FC"),
+        (T0 + 2 * DAY, 3, ""),
+        (T0 + 3 * DAY, 4, "C"),
+    ]
+    assert bb.asof_pos_group(hist, T0 + 2 * DAY, 9) == "F"  # empty box position skipped
+    assert (
+        bb.asof_pos_group(hist, T0 + 3 * DAY, 4) == "F"
+    )  # the game itself is never read
+    assert bb.asof_pos_group(hist, T0 + 3 * DAY, 9) == "C"
+    assert bb.asof_pos_group(hist, T0 - 1, 9) == ""
+    assert bb.asof_pos_group([], T0, 9) == ""
+
+
+def _k_subject_games() -> list[dict[str, Any]]:
+    """Player 1 (G, high usage) missing in game 12 (typed `missing`), back
+    in game 13: he is in game 13's K_persist set."""
+    poss = {1: "G", 2: "G", 3: "F", 4: "F", 5: "C", 6: "C"}
+    games = []
+    for i in range(14):
+        players = {
+            p: {
+                "sec": 600.0 + 30 * p,
+                "pa": 5.0,
+                "usage": 2.0 + 3 * (p == 1),
+                "pos": poss[p],
+            }
+            for p in poss
+            if not (i == 12 and p in (1, 4))
+        }
+        games.append(
+            {
+                "eid": 900 + i,
+                "ts": T0 + i * DAY,
+                "players": players,
+                "missing": frozenset({1, 4}) if i == 12 else frozenset(),
+                "has_missing": True,
+            }
+        )
+    return games
+
+
+def test_b2_subject_never_in_his_own_k_set() -> None:
+    """Class (a) fix 2026-12-14 (review_iter2 X2): a subject missing last
+    game and playing today is in the team's K_persist set, but his own
+    minutes / usage never enter his own K feature."""
+    games = _k_subject_games()
+    st = bb.rotation_states(games)
+    f2 = bb.b2_features(games, st)
+    s, f = st[13], f2[13]
+    assert s["k_set"] == frozenset({1, 4})
+    team_k = f["K"]["G"]
+    mine = bb.b2_subject_x(s, f, "K", 1, "G")
+    other = bb.b2_subject_x(s, f, "K", 2, "G")
+    assert mine is not None and other is not None
+    ref = f["ref"]["G"]
+    # without the subject only player 4 (group F) is absent
+    assert mine[0] == pytest.approx(0.0 - ref[0])
+    assert mine[1] == pytest.approx(s["shares"]["usage"][4] - ref[1])
+    # a teammate keeps the team-level value (both absent players count)
+    assert other == pytest.approx(team_k)
+    assert mine[1] < other[1] and mine[0] < other[0]
+    # U: the subject plays today, so the U set never holds him - unchanged
+    assert bb.b2_subject_x(s, f, "U", 1, "G") == pytest.approx(f["U"]["G"])
+
+
+class _TodayBoxMutant(bb.BasketballAdapter):
+    """The pre-fix K: the subject's group read from the target game's box."""
+
+    def _b2_group(self, eid: int, side: int, pid: int, ts: int, lvl: str) -> str:
+        return super()._b2_group(eid, side, pid, ts, "U")
+
+
+def _alter_box(prep: dict[str, Any], eid: int) -> None:
+    for side in prep["nba"][eid]:
+        pl = side["players"]
+        for pid in sorted(pl)[:2]:
+            if pid % 100 != 1:
+                del pl[pid]
+        for v in pl.values():
+            v["pos"] = {"G": "C", "F": "G", "C": "F"}[v["pos"][0]]
+            v["sec"] *= 2.0
+            v["usage"] += 7.0
+        side["missing"] = frozenset()
+        side["has_missing"] = False
+
+
+def test_b2_k_feature_unchanged_when_the_target_box_is_altered() -> None:
+    """S6 for B2 at K, mutation-checked: altering the target game's box
+    (positions, minutes, usage, who played, its missing list) leaves every K
+    feature of that game's rows unchanged, while U changes and the pre-fix
+    K (position from today's box) changes too."""
+    prep, players = _prep()
+    base = bb.BasketballAdapter(prep=prep, players=players).feature_rows(
+        "B2", "K", None
+    )
+    base_u = bb.BasketballAdapter(prep=prep, players=players).feature_rows(
+        "B2", "U", None
+    )
+    mut0 = _TodayBoxMutant(prep=prep, players=players).feature_rows("B2", "K", None)
+    targets = sorted({k[0] for k in base})[20:60:4]
+    assert targets
+    u_moved = mut_moved = 0
+    for eid in targets:
+        p2, _ = _prep()
+        _alter_box(p2, eid)
+        k2 = bb.BasketballAdapter(prep=p2, players=players).feature_rows(
+            "B2", "K", None
+        )
+        u2 = bb.BasketballAdapter(prep=p2, players=players).feature_rows(
+            "B2", "U", None
+        )
+        m2 = _TodayBoxMutant(prep=p2, players=players).feature_rows("B2", "K", None)
+        rows = [k for k in base if k[0] == eid]
+        assert rows
+        for k in rows:
+            assert k2.get(k) == base[k], (eid, k)
+            u_moved += base_u.get(k) != u2.get(k)
+            mut_moved += mut0.get(k) != m2.get(k)
+    assert u_moved > 0  # the alteration is real
+    assert mut_moved > 0  # the test catches a K that reads today's box

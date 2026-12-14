@@ -33,7 +33,9 @@ aggregates read games starting <= t_b - 3 h):
 * B2 (U, K): x1 = minutes share of absent same-position teammates, x2 = their
   usage share (FGA + 0.44 FTA + TOV), minus the last-15 means; NBA props.
   Position group = the box position's first letter (GF -> G, FC -> F, CF -> C,
-  FG -> F; ``pos_group``).
+  FG -> F; ``pos_group``). The subject never counts in his own absent set
+  (``b2_subject_x``); at K his group comes from his last earlier box
+  (``asof_pos_group``), at U from today's box.
 * B3 (U = K): the H2 rest vector on NBA + leagues with a b2b share >= 5% in
   development.
 * B4 (U = K): tempo (Oliver possessions per 48, last 15 box games, min 5):
@@ -50,6 +52,7 @@ aggregates read games starting <= t_b - 3 h):
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import math
 import pickle
@@ -287,9 +290,49 @@ def b2_features(games: list[Rec], states: list[Rec]) -> list[Rec]:
                     gr: (rk[gr][0] - float(m[gr][0]), rk[gr][1] - float(m[gr][1]))
                     for gr in groups
                 }
+                res["ref"] = {gr: (float(m[gr][0]), float(m[gr][1])) for gr in groups}
             hist.append((g["ts"], ru))
         out.append(res)
     return out
+
+
+def b2_subject_x(
+    st: Mapping[str, Any], f2: Mapping[str, Any], level: str, pid: int, grp: str
+) -> tuple[float, float] | None:
+    """B2 (x1, x2) of ONE subject: the team's absent set at `level` (U:
+    u_set, K: k_set) WITHOUT the subject himself, x1 = minutes share of its
+    members of group `grp`, x2 = their usage share, minus the team's
+    reference means (``b2_features`` "ref"). Class (a) fix 2026-12-14
+    (review_iter2 X2): a subject missing in the previous game and playing
+    today was in his own K_persist set, so his own usage / minutes entered
+    his feature. When the subject is not in the set the value is exactly the
+    team-level ``b2_features`` value."""
+    if not st.get("ok") or f2.get(level) is None:
+        return None
+    s: frozenset[int] = st["u_set" if level == "U" else "k_set"]
+    if pid not in s:
+        x = f2[level][grp]
+        return (float(x[0]), float(x[1]))
+    s = s - {pid}
+    sh, pos, ref = st["shares"], st["pos"], f2["ref"][grp]
+    x1 = sum(sh["sec"][p] for p in s if pos[p] == grp)
+    x2 = sum(sh["usage"][p] for p in s)
+    return (x1 - ref[0], x2 - ref[1])
+
+
+def asof_pos_group(hist: Sequence[tuple[int, int, str]], cut: int, eid: int) -> str:
+    """B2 at K: the subject's position group from his LAST earlier box (a
+    game starting <= `cut` = t_b - 3 h, not game `eid`) whose position maps
+    to G / F / C; none -> "" (no group). `hist` = his (ts, eid, box
+    position) sorted by (ts, eid). Today's box is never read (review_iter2
+    MINOR: K read the position from the target game's box)."""
+    i = bisect.bisect_right([h[0] for h in hist], cut)
+    for ts, e, pos in reversed(hist[:i]):
+        if e != eid and ts <= cut:
+            grp = pos_group(pos)
+            if grp:
+                return grp
+    return ""
 
 
 # --------------------------------------------------------------------------
@@ -1238,8 +1281,7 @@ class BasketballAdapter:
                     if fo and fd and fo[lvl] is not None and fd[lvl] is not None:
                         out[(g["eid"], PTS, 0, side)] = (fo[lvl][0], fd[lvl][1])
             return out
-        b2 = self._cache["b2"]
-        nba = self.prep["nba"]
+        b2, rot = self._cache["b2"], self._cache["rot"]
         games = {g["eid"]: g for g in self._games("B2")}
         for r in self._player_rows():
             gp = games.get(r["eid"])
@@ -1247,12 +1289,36 @@ class BasketballAdapter:
             if gp is None or f2 is None or f2[lvl] is None:
                 continue
             side = self._sides(gp)[r["team"]]
-            pinfo = (
-                nba.get(r["eid"], [{}, {}])[side].get("players", {}).get(r["pid"], {})
-            )
-            grp = pos_group(pinfo.get("pos"))
-            out[(r["eid"], r["market"], r["pid"], side)] = f2[lvl].get(grp, f2[lvl][""])
+            grp = self._b2_group(r["eid"], side, r["pid"], gp["ts"], lvl)
+            x = b2_subject_x(rot[(r["eid"], r["team"])], f2, lvl, r["pid"], grp)
+            if x is not None:
+                out[(r["eid"], r["market"], r["pid"], side)] = x
         return out
+
+    def _pos_hist(self) -> dict[int, list[tuple[int, int, str]]]:
+        """Per NBA player: (ts, eid, box position) of every box game, sorted."""
+        if "pos_hist" not in self._cache:
+            meta = self.prep["meta"]
+            h: dict[int, list[tuple[int, int, str]]] = defaultdict(list)
+            for eid, sides in self.prep["nba"].items():
+                m = meta.get(eid)
+                if m is None:
+                    continue
+                for sd in sides:
+                    for pid, v in sd.get("players", {}).items():
+                        h[pid].append((m["ts"], eid, str(v.get("pos") or "")))
+            for v in h.values():
+                v.sort()
+            self._cache["pos_hist"] = dict(h)
+        return dict(self._cache["pos_hist"])
+
+    def _b2_group(self, eid: int, side: int, pid: int, ts: int, lvl: str) -> str:
+        """The B2 subject's position group: U - today's box (the U oracle);
+        K - his last earlier box (``asof_pos_group``), never today's."""
+        if lvl == "U":
+            nba = self.prep["nba"].get(eid, [{}, {}])[side]
+            return pos_group(nba.get("players", {}).get(pid, {}).get("pos"))
+        return asof_pos_group(self._pos_hist().get(pid, []), hk.cutoff(ts), eid)
 
     def _prev_row_game(
         self, games: Sequence[Rec]
@@ -1304,9 +1370,17 @@ class BasketballAdapter:
                     lvl = "U" if level == "U" else "K"
                     if alt is None or alt[lvl] is None:
                         continue
-                    nba = self.prep["nba"].get(k[0], [{}, {}])[k[3]]
-                    gp = pos_group(nba.get("players", {}).get(k[2], {}).get("pos"))
-                    donor = alt[lvl].get(gp, alt[lvl][""])
+                    # the subject's group as his own feature reads it (K: as-of)
+                    gp = self._b2_group(k[0], k[3], k[2], ts, lvl)
+                    if lvl == "U":
+                        donor = alt[lvl].get(gp, alt[lvl][""])
+                    else:
+                        dx = b2_subject_x(
+                            self._cache["rot"][(d[1], grp[0])], alt, lvl, k[2], gp
+                        )
+                        if dx is None:
+                            continue
+                        donor = dx
                 out[k] = PlaceboDraw(d[1], d[0], tuple(donor))
             return out
         for g in self._games(family):
