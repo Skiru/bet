@@ -30,10 +30,11 @@ matches starting at or before t_b - 3 h):
   of the 10-13 grid (offset mode); placebo: k residuals of the side against
   other opponents, drawn without replacement.
 
-F2 (card halves derived like SHEET), F3 (player tape Q3) and F8 / F9 (style
-rates Q4) need their jobs first; they are declared but have no rows until
-those files exist. F8 / F9 (``StyleBook``): as-of team rates from Q4's
-/statistics figures (``q4_stats.pkl``).
+F2 (card halves derived like SHEET), F3 (player tape Q3,
+``measure_meta_football_players``) and F8 / F9 (style rates Q4) need their
+jobs first; they are declared but have no rows until those files exist.
+F8 / F9 (``StyleBook``): as-of team rates from Q4's /statistics figures
+(``q4_stats.pkl``).
 
     PYTHONPATH=src:. .venv/bin/python scripts/sofa/measure_meta_football.py prepare
 """
@@ -1447,9 +1448,10 @@ def _spec(
 
 
 XI_FAMILIES = ("F1", "F4", "F5", "F6", "F7")
-PENDING = {  # family -> the job its rows wait for
-    "F3": "Q3 player tape (calibrate_from_cache --players)",
-}
+PENDING: dict[str, str] = {}  # family -> the job its rows wait for
+# F3 (player props): rows from the Q3 player tape, measure_meta_football_players
+Q3_DIR = OUT / "q3"
+F3_PKL = OUT / "f3.pkl"
 STYLE_FAMILIES = ("F8", "F9")
 
 
@@ -1630,11 +1632,30 @@ class FootballAdapter:
         self.sources = (
             (str(TAPE), str(TAPE_Y), str(Q1), str(XI_PKL), str(PAIR_PKL))
             + ((str(Q4_PKL),) if Q4_PKL.exists() else ())
+            + tuple(
+                str(p)
+                for p in (Q3_DIR / "tape.pkl", Q3_DIR / "y.pkl", F3_PKL)
+                if p.exists()
+            )
             if xi is None
             else ()
         )
         self.specs = make_specs()
         self._cache: dict[str, Any] = {}
+        self._f3_part: Any = None
+
+    def f3(self) -> Any:
+        """The F3 half (measure_meta_football_players.F3Part)."""
+        if self._f3_part is None:
+            from scripts.sofa import measure_meta_football_players as fp
+
+            self._f3_part = fp.F3Part(self)
+        return self._f3_part
+
+    def _family_rows(self, family: str) -> list[tuple[BaselineRow, float, int]]:
+        if family == "F3":
+            return self.f3().rows()  # type: ignore[no-any-return]
+        return self._rows(family)
 
     # ---- data
     @property
@@ -1781,12 +1802,14 @@ class FootballAdapter:
 
     # ---- protocol
     def baseline_rows(self, family: str) -> Iterable[BaselineRow]:
-        return [r for r, _, _ in self._rows(family)]
+        return [r for r, _, _ in self._family_rows(family)]
 
     def outcomes(self, family: str) -> Mapping[RowKey, float]:
-        return {r.key: y for r, y, _ in self._rows(family) if math.isfinite(y)}
+        return {r.key: y for r, y, _ in self._family_rows(family) if math.isfinite(y)}
 
     def clusters(self, family: str) -> Mapping[int, tuple[tuple[int, ...], ...]]:
+        if family == "F3":
+            return self.f3().clusters()  # type: ignore[no-any-return]
         cols, _, _ = self._tape()
         out: dict[int, tuple[tuple[int, ...], ...]] = {}
         for r, _, _ in self._rows(family):
@@ -1818,7 +1841,7 @@ class FootballAdapter:
         cup: dict[RowKey, str] = {}
         ver: dict[RowKey, str] = {}
         ksrc: dict[RowKey, str] = {}
-        for r, _, team in self._rows(family):
+        for r, _, team in self._family_rows(family):
             k = r.key
             comp[k] = "TOP" if r.competition in TOP_COMPS else "REST"
             meta = q1meta.get(r.event_id)
@@ -1839,6 +1862,8 @@ class FootballAdapter:
             out.update({"women": women, "cup": cup, "statistical_version": ver})
         if ksrc:
             out["k_absence_source"] = ksrc
+        if family == "F3":
+            return self.f3().strata(out)  # type: ignore[no-any-return]
         return out
 
     def _xi_key(self, family: str, market: str) -> str:
@@ -1851,6 +1876,8 @@ class FootballAdapter:
     ) -> Mapping[RowKey, Sequence[float]]:
         out: dict[RowKey, Sequence[float]] = {}
         spec = self.specs[family]
+        if family == "F3":
+            return self.f3().feature_rows(level)  # type: ignore[no-any-return]
         if family in STYLE_FAMILIES:
             return {k: tuple(v["x"]) for k, v in self._style(family).items()}
         if family == "F10":
@@ -1881,6 +1908,8 @@ class FootballAdapter:
         drawn without replacement (same draw at every grid value)."""
         if family == "F10":
             return self._pair_placebo(seed, grid_value)
+        if family == "F3":
+            return self.f3().placebo_draw(level, seed)  # type: ignore[no-any-return]
         if family in STYLE_FAMILIES:
             return style_placebo(self.style_book, family, self._style(family), seed)
         feats = self.feature_rows(family, level, grid_value)
