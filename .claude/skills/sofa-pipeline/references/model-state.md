@@ -1642,6 +1642,16 @@ check, not a ledger result). Nothing installed.
   legs. Hockey period_total_p1 OVER +0.08: -0.0018 [-0.0039, -0.0000] - candidate key for the next
   sport refit. Small player families tackle / assist / foul ECE 0.06-0.08 (n 79-328).
 
+### Metadata / player-impact study 2026-12-14 (measurement only; nothing installed, no switch)
+
+25 pre-registered families (all sports; `docs/sofa/evidence/meta_prereg_2026-12-14.md`, report
+`docs/sofa/history/BADANIE_METADANYCH_2026-12-14.md`). Four reached the exam (freeze `539d3ac0`): F8, F10, T2, V1 -
+all NOT_PASSED (F8: P1 p .047, P2, P5; F10: P1, P3, P5, P6; T2: P3, P4, P5, P7 though P1 passed; V1: P1, P5). The
+other 21 were NOT_SUBMITTED on S-gates. Lineup metadata carries real signal at level U (B2 -1.43, F4 -0.0070 log
+loss) that disappears at K (B2 -0.057, F4 -0.0002): the DB has no pre-match lineup / missingPlayers history. Open:
+store Sofascore pre-match lineups / missingPlayers daily (measurement table only), re-measure K after ~2-3 months.
+Do not re-propose a lineup-metadata or style / rest / pace feature without that history.
+
 ## (e) Open questions, not modelled yet, before the next refit
 
 - **Track A items 2-3 pre-registered 2026-12-09** (T-TRACK-A-CENTRE-SHRINK-FORWARD,

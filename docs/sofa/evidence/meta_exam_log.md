@@ -1,0 +1,8 @@
+| meta_2026-12-14 | F8 | open | real | spec=8855152f | freeze=539d3ac05f748aa44a9c95278128ff67bca24fe8 | code=539d3ac05f748aa44a9c95278128ff67bca24fe8 | frozen_md5=cf06031c1e8723716d5526eae3d4af46 | 2026-12-14T22:58:46+00:00 |
+| meta_2026-12-14 | F8 | result | NOT_PASSED | delta=-1.2058e-03 | upper95=-1.4910e-05 | p=0.047 | freeze=539d3ac05f748aa44a9c95278128ff67bca24fe8 | 2026-12-14T23:01:08+00:00 |
+| meta_2026-12-14 | F10 | open | real | spec=8855152f | freeze=539d3ac05f748aa44a9c95278128ff67bca24fe8 | code=539d3ac05f748aa44a9c95278128ff67bca24fe8 | frozen_md5=ad6c50d06deb0afe5001927fa0b81602 | 2026-12-14T23:01:09+00:00 |
+| meta_2026-12-14 | F10 | result | NOT_PASSED | delta=7.0959e-04 | upper95=2.3325e-03 | p=0.7515 | freeze=539d3ac05f748aa44a9c95278128ff67bca24fe8 | 2026-12-14T23:03:20+00:00 |
+| meta_2026-12-14 | T2 | open | real | spec=8855152f | freeze=539d3ac05f748aa44a9c95278128ff67bca24fe8 | code=539d3ac05f748aa44a9c95278128ff67bca24fe8 | frozen_md5=327e51ef13dc3bfc64900dc2cffa5e3b | 2026-12-14T23:03:21+00:00 |
+| meta_2026-12-14 | T2 | result | NOT_PASSED | delta=-2.8068e-02 | upper95=-1.7415e-02 | p=0.0005 | freeze=539d3ac05f748aa44a9c95278128ff67bca24fe8 | 2026-12-14T23:03:57+00:00 |
+| meta_2026-12-14 | V1 | open | real | spec=8855152f | freeze=539d3ac05f748aa44a9c95278128ff67bca24fe8 | code=539d3ac05f748aa44a9c95278128ff67bca24fe8 | frozen_md5=8c8c1f98e661fd2e1971746eb9be42ef | 2026-12-14T23:03:58+00:00 |
+| meta_2026-12-14 | V1 | result | NOT_PASSED | delta=-1.3891e-02 | upper95=-3.4661e-03 | p=0.014 | freeze=539d3ac05f748aa44a9c95278128ff67bca24fe8 | 2026-12-14T23:06:31+00:00 |
