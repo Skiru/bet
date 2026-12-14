@@ -2490,6 +2490,30 @@ def _primary_beta(spec: FamilySpec, fits: Mapping[str, MarketFit]) -> list[float
     return [float(b) for b in f.cand[len(f.cand) - len(spec.features) :]]
 
 
+def _direction_beta(spec: FamilySpec, fits: Mapping[str, MarketFit]) -> list[float]:
+    """S2 / S3 (review_iter2): per feature column, the beta of the primary
+    market unless R17 pinned that column there (``thin``); then the beta of
+    the first other registered, non-control market in ``spec.markets`` order
+    that fits the column freely (not pinned, not inherited). A column pinned
+    in every market stays 0.0 (no evidence: S3 fails on it as before). The
+    exam and ``_eta`` keep the primary market's beta."""
+    out = _primary_beta(spec, fits)
+    k = len(spec.features)
+    order = [spec.primary_market] + [
+        m
+        for m in spec.markets
+        if m != spec.primary_market and m not in spec.control_markets
+    ]
+    for j in range(k):
+        for m in order:
+            f = fits.get(m)
+            if f is None or f.beta_from is not None or j in f.thin:
+                continue
+            out[j] = float(f.cand[len(f.cand) - k + j])
+            break
+    return out
+
+
 def _eta(spec: FamilySpec, fits: Mapping[str, MarketFit], x: F64) -> F64:
     f = fits[spec.primary_market]
     if spec.mode != "beta":
@@ -3406,7 +3430,9 @@ def cmd_placebo(
     g = fit["g_star"]
     if spec.has_lag:
         xl = _xs(study, spec, "lag")[g][keep]
-        out["beta_lag"] = _primary_beta(spec, final_fit(spec, frame, xl, y, custom_for))
+        out["beta_lag"] = _direction_beta(
+            spec, final_fit(spec, frame, xl, y, custom_for)
+        )
     if spec.control_markets:
         fits = fits_from_json(fit["fits"])
         cis = []
@@ -3646,7 +3672,11 @@ def cmd_report(
     gu = g_u(float(share), spec.c_mat, float(v)) if v else G_U_CAP
     c_star = cnt.get("c_star")
     n_req = n_required(float(v), float(c_star)) if v and c_star else None
-    beta = fit["dev_beta"] or [0.0] * len(spec.features)
+    beta = (
+        _direction_beta(spec, fits_from_json(fit["fits"]))
+        if spec.mode == "beta" and fit.get("fits")
+        else fit["dev_beta"]
+    ) or [0.0] * len(spec.features)
     r_f = cnt.get("r_f", {}).get("dev")  # s.7: counts.json, one value for U and K
     s6, s6_src = s6_evidence(study, adapter, family)
     if s6_ok and not s6:

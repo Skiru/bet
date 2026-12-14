@@ -1238,3 +1238,43 @@ def test_m5_import_closure_follows_function_level_imports(tmp_path: Path) -> Non
         "src/bet/sofa/deep.py",
         "src/bet/sofa/leaf.py",
     ]
+
+
+def test_review_iter2_s3_reads_each_column_where_it_is_fitted() -> None:
+    # F8: column 2 exists only in shots_on_target_for; the primary market
+    # (corners_for) pins it (R17), so S3 must read its beta there
+    spec = mm.FamilySpec(
+        family="F8",
+        markets={"corners_for": "count", "sot_for": "count", "fouls_for": "count"},
+        primary_market="corners_for",
+        features=("a", "b"),
+        direction=(1, 1),
+        c_mat=0.03,
+        control_markets=("fouls_for",),
+    )
+
+    def fit(
+        beta: list[float], thin: list[int], beta_from: str | None = None
+    ) -> mm.MarketFit:
+        return mm.MarketFit(
+            kind="count",
+            r=[0.0, 0.0],
+            cand=[0.0, 0.0, *beta],
+            r_se=[1.0, 1.0],
+            cand_se=[1.0] * 4,
+            sd=[1.0, 1.0],
+            beta_from=beta_from,
+            thin=thin,
+        )
+
+    fits = {
+        "corners_for": fit([0.013, 0.0], [1]),
+        "sot_for": fit([0.022, 0.0004], []),
+        "fouls_for": fit([-0.002, 0.5], []),  # control: never the source
+    }
+    assert mm._primary_beta(spec, fits) == [0.013, 0.0]
+    assert mm._direction_beta(spec, fits) == [0.013, 0.0004]
+    fits["sot_for"] = fit([0.022, 0.0], [1])  # pinned everywhere: no evidence
+    assert mm._direction_beta(spec, fits) == [0.013, 0.0]
+    fits["sot_for"] = fit([0.022, 0.3], [], beta_from="corners_for")  # inherited
+    assert mm._direction_beta(spec, fits) == [0.013, 0.0]
