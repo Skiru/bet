@@ -1,0 +1,111 @@
+{
+ "families": {
+  "B1": {
+   "reason": "gates ['S0', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "B2": {
+   "reason": "gates ['S1', 'S4']",
+   "status": "NOT_SUBMITTED"
+  },
+  "B3": {
+   "reason": "gates ['S1', 'S2', 'S3', 'S4', 'S5', 'S6']",
+   "status": "NOT_SUBMITTED"
+  },
+  "B4": {
+   "reason": "gates ['S1', 'S3', 'S4', 'S5', 'S6']",
+   "status": "NOT_SUBMITTED"
+  },
+  "C1": {
+   "reason": "gates ['S0', 'S3', 'S4', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "C2": {
+   "reason": "gates ['S1', 'S3', 'S4', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "F1": {
+   "reason": "gates ['S0', 'S4', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "F10": {
+   "md5": "ad6c50d06deb0afe5001927fa0b81602",
+   "status": "FROZEN",
+   "y_exam_sha256": "5f319409c2e58ce63d39597aee6849c6507535d943d9a2d414decd2142456d5a"
+  },
+  "F2": {
+   "reason": "gates ['S0', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "F3": {
+   "reason": "gates ['S0', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "F4": {
+   "reason": "gates ['S1', 'S2', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "F5": {
+   "reason": "gates ['S0']",
+   "status": "NOT_SUBMITTED"
+  },
+  "F6": {
+   "reason": "gates ['S0', 'S4', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "F7": {
+   "reason": "gates ['S0', 'S4', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "F8": {
+   "md5": "cf06031c1e8723716d5526eae3d4af46",
+   "status": "FROZEN",
+   "y_exam_sha256": "30a25245bedaa91d0ff165494651179ab9cebaa12df5655473ef973459ac2bf0"
+  },
+  "F9": {
+   "reason": "gates ['S1', 'S3', 'S4', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "H1": {
+   "reason": "gates ['S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "H2": {
+   "reason": "gates ['S2', 'S3', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "H3": {
+   "reason": "gates ['S0', 'S1', 'S4', 'S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "T1": {
+   "reason": "gates ['S4']",
+   "status": "NOT_SUBMITTED"
+  },
+  "T2": {
+   "md5": "327e51ef13dc3bfc64900dc2cffa5e3b",
+   "status": "FROZEN",
+   "y_exam_sha256": "a3a069daa065eb27f37251763532ff9f1288064a04f0359f3983bd3987c321ed"
+  },
+  "T3": {
+   "reason": "gates ['S1', 'S4']",
+   "status": "NOT_SUBMITTED"
+  },
+  "T4": {
+   "reason": "gates ['S5']",
+   "status": "NOT_SUBMITTED"
+  },
+  "V1": {
+   "md5": "8c8c1f98e661fd2e1971746eb9be42ef",
+   "status": "FROZEN",
+   "y_exam_sha256": "c9d5bd9646f56bb31f56f0c339e0b74c88a114c470cea905ef498c5680537d14"
+  },
+  "V2": {
+   "reason": "gates ['S1', 'S3', 'S4', 'S5']",
+   "status": "NOT_SUBMITTED"
+  }
+ },
+ "spec_sha": "8855152f",
+ "study": "meta_2026-12-14",
+ "utc": "2026-12-14T22:48:06+00:00"
+}

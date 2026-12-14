@@ -1,0 +1,222 @@
+{
+ "code_sha": "d72963ab91d3b6e0b49b2779d8702a0f03799ec1",
+ "dev_beta": [],
+ "exam_row_filter_md5": null,
+ "family": "F10",
+ "fits": {
+  "cards_points_for": {
+   "beta_from": null,
+   "cand": [
+    0.03573578977053442,
+    -0.06856583283469787
+   ],
+   "cand_link_mean": 0.7893086272732662,
+   "cand_raw": [
+    0.051059681887637584,
+    -0.08703949782235007
+   ],
+   "cand_se": [
+    0.0060807845725352,
+    0.025953304272747345
+   ],
+   "kind": "count",
+   "mean": [],
+   "n_fit": 14557,
+   "r": [
+    0.03573578977053442,
+    -0.06856583283469787
+   ],
+   "r_link_mean": 0.7893086272732662,
+   "r_raw": [
+    0.051059681887637584,
+    -0.08703949782235007
+   ],
+   "r_se": [
+    0.0060807845725352,
+    0.025953304272747345
+   ],
+   "sd": [
+    1.0
+   ],
+   "thin": []
+  },
+  "corners_for": {
+   "beta_from": null,
+   "cand": [
+    0.24797159625535875,
+    -0.16092531636814464
+   ],
+   "cand_link_mean": 1.5404017972908373,
+   "cand_raw": [
+    0.28396299561835736,
+    -0.18358843781530063
+   ],
+   "cand_se": [
+    0.004514534525041903,
+    0.018763665474485686
+   ],
+   "kind": "count",
+   "mean": [],
+   "n_fit": 15081,
+   "r": [
+    0.24797159625535875,
+    -0.16092531636814464
+   ],
+   "r_link_mean": 1.5404017972908373,
+   "r_raw": [
+    0.28396299561835736,
+    -0.18358843781530063
+   ],
+   "r_se": [
+    0.004514534525041903,
+    0.018763665474485686
+   ],
+   "sd": [
+    1.0
+   ],
+   "thin": []
+  },
+  "goals_for": {
+   "beta_from": null,
+   "cand": [
+    0.05780352428507878,
+    -0.06025373655182178
+   ],
+   "cand_link_mean": 0.37907170726491923,
+   "cand_raw": [
+    0.05865586986821515,
+    -0.06149386413972645
+   ],
+   "cand_se": [
+    0.003026712261182062,
+    0.007173171208848384
+   ],
+   "kind": "count",
+   "mean": [],
+   "n_fit": 88872,
+   "r": [
+    0.05780352428507878,
+    -0.06025373655182178
+   ],
+   "r_link_mean": 0.37907170726491923,
+   "r_raw": [
+    0.05865586986821515,
+    -0.06149386413972645
+   ],
+   "r_se": [
+    0.003026712261182062,
+    0.007173171208848384
+   ],
+   "sd": [
+    1.0
+   ],
+   "thin": []
+  },
+  "shots_for": {
+   "beta_from": null,
+   "cand": [
+    0.39818796087777064,
+    -0.15540733425075742
+   ],
+   "cand_link_mean": 2.4891885690380757,
+   "cand_raw": [
+    0.42414946767717265,
+    -0.16559712177289
+   ],
+   "cand_se": [
+    0.0031924665015378973,
+    0.012803149389915123
+   ],
+   "kind": "count",
+   "mean": [],
+   "n_fit": 13482,
+   "r": [
+    0.39818796087777064,
+    -0.15540733425075742
+   ],
+   "r_link_mean": 2.4891885690380757,
+   "r_raw": [
+    0.42414946767717265,
+    -0.16559712177289
+   ],
+   "r_se": [
+    0.0031924665015378973,
+    0.012803149389915123
+   ],
+   "sd": [
+    1.0
+   ],
+   "thin": []
+  }
+ },
+ "g_star": 30,
+ "gates": {
+  "S0": {
+   "note": "U = K",
+   "pass": null
+  },
+  "S1": {
+   "note": "p 0.004975124378109453 (200 draws)",
+   "pass": true
+  },
+  "S2": {
+   "note": "n/d",
+   "pass": null
+  },
+  "S3": {
+   "note": "no free beta (offset / replace)",
+   "pass": true
+  },
+  "S4": {
+   "note": "Delta -6.395e-04 halves -6.916e-04 / -5.874e-04",
+   "pass": true
+  },
+  "S5": {
+   "note": "N exposed 13543 vs 6083",
+   "pass": true
+  },
+  "S6": {
+   "note": "K reads nothing after t_b (test tests/sofa/test_measure_meta_football.py::test_pair_feature_as_of_invariant rc 0)",
+   "pass": true,
+   "source": "test tests/sofa/test_measure_meta_football.py::test_pair_feature_as_of_invariant rc 0"
+  }
+ },
+ "inputs_md5": {
+  "football/baseline_F10.npz": "0147b5672d3e2acd8cc8c83b27218f34",
+  "football/features_F10_K_g0.npz": "0a56c81877a8f5b8728fcb3669f950cb",
+  "football/features_F10_K_g1.npz": "b0d8db7355bb3581ba98178e4b9897a5",
+  "football/features_F10_K_g10.npz": "533db353d63578feff2b0db8a4b2e4e6",
+  "football/features_F10_K_g11.npz": "c07d1e4663946f6502e1674bdbb31ebc",
+  "football/features_F10_K_g12.npz": "48e81721df8ddb253bac62d02a539c16",
+  "football/features_F10_K_g13.npz": "4a8078d3b9085692f4916a9c8f74e5d5",
+  "football/features_F10_K_g14.npz": "add1c4cbc31fa9d3bcf7bc5ac0a940b8",
+  "football/features_F10_K_g15.npz": "36af7ac44722324293d08f94b6d0cf0a",
+  "football/features_F10_K_g16.npz": "5c14e3178eb0a82a318cc5de7b3e6930",
+  "football/features_F10_K_g2.npz": "e64b14c112a5b0c5d05da406a96b1cca",
+  "football/features_F10_K_g3.npz": "c6d9dca8a8225149218eae7a7fb8795e",
+  "football/features_F10_K_g4.npz": "7f95dae61a018f1ebea914493d0c46f4",
+  "football/features_F10_K_g5.npz": "92c123594e764e66045fc3bde7def572",
+  "football/features_F10_K_g6.npz": "afba67052ff08e5e99061ff79ab76560",
+  "football/features_F10_K_g7.npz": "f6980284ea4825d47d117b4113f3d236",
+  "football/features_F10_K_g8.npz": "9b18c4ce6215cfcf3feab34b66c366b5",
+  "football/features_F10_K_g9.npz": "f63a8e4d642afcb4cc97c02467350710"
+ },
+ "level": "K",
+ "line_calibration": {
+  "c": [
+   0.09707951990444444,
+   1.0726217172231411
+  ],
+  "n_lines": [
+   357029.0
+  ],
+  "r": [
+   0.08460208618280238,
+   1.0730930859563415
+  ]
+ },
+ "pooled_into": null,
+ "spec_sha": "8855152f",
+ "threshold": 0.023848079044338222,
+ "utc": "2026-12-14T22:46:53+00:00"
+}

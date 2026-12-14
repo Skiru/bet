@@ -1,0 +1,163 @@
+{
+ "code_sha": "d72963ab91d3b6e0b49b2779d8702a0f03799ec1",
+ "dev_beta": [],
+ "exam_row_filter_md5": "276902d68ad0d174c18ae31864fffc85",
+ "family": "V1",
+ "fits": {
+  "points_total": {
+   "beta_from": null,
+   "cand": [
+    0.05998342246879874,
+    0.08416750741872679
+   ],
+   "cand_link_mean": 0.0017594107197547006,
+   "cand_raw": [
+    0.06070768112916702,
+    0.0847004510748242
+   ],
+   "cand_se": [
+    0.01088226329643802,
+    0.007957349171816964
+   ],
+   "kind": "binary",
+   "mean": [],
+   "n_fit": 82011,
+   "r": [
+    0.10136910733998371,
+    0.09535721530306741
+   ],
+   "r_link_mean": -0.03866368950791177,
+   "r_raw": [
+    0.10258518017438113,
+    0.0959394558281292
+   ],
+   "r_se": [
+    0.011003860733679545,
+    0.00781401849746539
+   ],
+   "sd": [
+    1.0
+   ],
+   "thin": []
+  },
+  "set_extra_points": {
+   "beta_from": null,
+   "cand": [
+    -0.1450395012015262,
+    -0.06732753133505837
+   ],
+   "cand_link_mean": -2.177046425998418,
+   "cand_raw": [
+    -0.15975456195951257,
+    -0.07449160215207136
+   ],
+   "cand_se": [
+    0.010262323132384192,
+    0.03261997243827649
+   ],
+   "kind": "binary",
+   "mean": [],
+   "n_fit": 101458,
+   "r": [
+    -0.08192434112597514,
+    -0.05309399381560404
+   ],
+   "r_link_mean": -2.2090584922535643,
+   "r_raw": [
+    -0.09434591746731044,
+    -0.05920817940711602
+   ],
+   "r_se": [
+    0.010397895303540102,
+    0.03393490292584694
+   ],
+   "sd": [
+    1.0
+   ],
+   "thin": []
+  },
+  "set_points_total": {
+   "beta_from": null,
+   "cand": [
+    0.039534028990966634,
+    0.018173395940679838
+   ],
+   "cand_link_mean": -0.1958093783636252,
+   "cand_raw": [
+    0.03965829433525616,
+    0.01820083003955764
+   ],
+   "cand_se": [
+    0.005794505827642952,
+    0.003885324578977501
+   ],
+   "kind": "binary",
+   "mean": [],
+   "n_fit": 304374,
+   "r": [
+    0.09314429343175433,
+    0.03307848286759512
+   ],
+   "r_link_mean": -0.24697646473184492,
+   "r_raw": [
+    0.09349706673381653,
+    0.03313226482260377
+   ],
+   "r_se": [
+    0.0063576189995009835,
+    0.004032231901149158
+   ],
+   "sd": [
+    1.0
+   ],
+   "thin": []
+  }
+ },
+ "g_star": 10.0,
+ "gates": {
+  "S0": {
+   "note": "U = K",
+   "pass": null
+  },
+  "S1": {
+   "note": "p 0.004975124378109453 (200 draws)",
+   "pass": true
+  },
+  "S2": {
+   "note": "n/d",
+   "pass": null
+  },
+  "S3": {
+   "note": "no free beta (offset / replace)",
+   "pass": true
+  },
+  "S4": {
+   "note": "Delta -2.046e-02 halves -1.994e-02 / -2.099e-02",
+   "pass": true
+  },
+  "S5": {
+   "note": "N exposed 7886 vs 2745",
+   "pass": true
+  },
+  "S6": {
+   "note": "K reads nothing after t_b (test tests/sofa/test_measure_meta_volleyball.py::test_league_sideout_as_of_invariant rc 0)",
+   "pass": true,
+   "source": "test tests/sofa/test_measure_meta_volleyball.py::test_league_sideout_as_of_invariant rc 0"
+  }
+ },
+ "inputs_md5": {
+  "volleyball/baseline_V1.npz": "7954a71b387688247b4ec3ae6d11b8e1",
+  "volleyball/exam_index_V1.json": "8352e128628a95caebb79cb3c537f10b",
+  "volleyball/features_V1_K_g0.npz": "5c6548ffee797cea32c6b637e4c05998",
+  "volleyball/features_V1_K_g1.npz": "f26b8f54fc238bf634a5ed71e51f0941",
+  "volleyball/features_V1_K_g2.npz": "52e62f0e4274d173d3acd038bfb44067",
+  "volleyball/features_V1_K_g3.npz": "ad0ec54b023640afdb7b33a4cbb6ae83",
+  "volleyball/features_V1_K_g4.npz": "11b999430f45af0b0bbc48729033cf8f"
+ },
+ "level": "K",
+ "line_calibration": null,
+ "pooled_into": null,
+ "spec_sha": "8855152f",
+ "threshold": 0.1196764975011535,
+ "utc": "2026-12-14T22:46:57+00:00"
+}
