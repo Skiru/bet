@@ -176,3 +176,17 @@ def test_invalid_results_leave_rows_league_book_and_targets() -> None:
     n, s = book.as_of((1, True), T0 + 5 * 86400, exclude=99)
     assert n == 6
     assert mv.parabolic_argmax(mv.SO_GRID, s.tolist()) == pytest.approx(0.62, abs=1e-6)
+
+
+def test_valid_result_never_drops_an_exam_row() -> None:
+    """R16: an exam match's own result is not read to decide its row."""
+    for fam in ("V1", "V2"):
+        assert mm.split_of(fam, mv.DEV_TO - 1) != "exam"
+        assert mm.split_of(fam, mv.DEV_TO) == "exam"
+    forfeit = ((25, 25, 25), (0, 0, 0))
+    dev_bad = _match(1, mv.DEV_TO - 10 * 86400, sets=forfeit)
+    exam_bad = _match(2, mv.DEV_TO + 10 * 86400, sets=forfeit)
+    ad = mv.VolleyballAdapter()
+    ad.__dict__["matches"] = [dev_bad, exam_bad]
+    ids = {m.event_id for m in ad.rows_matches}
+    assert ids == {2}

@@ -514,9 +514,11 @@ class VolleyballAdapter:
 
     @cached_property
     def rows_matches(self) -> list[Match]:
+        # R16: valid_result decides a ROW only on development matches; an exam
+        # match's own result is never read before unsealing (R14 exam hook).
         return [m for m in self.matches
                 if ROWS_FROM <= m.ts < mm.END_TS and not m.awarded
-                and valid_result(m.home_sets, m.away_sets)]
+                and (m.ts >= DEV_TO or valid_result(m.home_sets, m.away_sets))]
 
     @cached_property
     def by_id(self) -> dict[int, Match]:
