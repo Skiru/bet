@@ -190,3 +190,117 @@ def test_valid_result_never_drops_an_exam_row() -> None:
     ad.__dict__["matches"] = [dev_bad, exam_bad]
     ids = {m.event_id for m in ad.rows_matches}
     assert ids == {2}
+
+
+def test_exam_row_filter_drops_only_invalid_exam_matches_inside_exam() -> None:
+    """R14 / R16: valid_result reaches the exam rows only through the
+    adapter's exam_row_filter hook, and the core calls that hook only in
+    ``exam``; every other adapter path keeps an invalid exam match."""
+    forfeit = ((25, 25, 25), (0, 0, 0))
+    good = _match(1, mv.DEV_TO + 5 * 86400)
+    bad = _match(2, mv.DEV_TO + 6 * 86400, sets=forfeit)
+    ad = mv.VolleyballAdapter()
+    ad.__dict__["matches"] = [good, bad]
+    for fam in ("V1", "V2"):
+        rows = ad.baseline_rows(fam)
+        assert {r.event_id for r in rows} == {1, 2}  # nothing dropped before exam
+        y = ad.outcomes(fam)
+        assert {k[0] for k in y} == {1, 2}
+        frame = mm.frame_from_rows(fam, rows)
+        assert set(frame.split.tolist()) == {"exam"}
+        keep = ad.exam_row_filter(fam, frame, np.zeros(len(frame)))
+        assert keep.dtype == bool and keep.shape == (len(frame),)
+        assert bool(np.all(keep[frame.event_id == 1]))
+        assert not bool(np.any(keep[frame.event_id == 2]))
+        mask = mm.exam_filter_mask(ad, fam, frame, np.zeros(len(frame)))
+        assert mask is not None and np.array_equal(mask, keep)
+    assert mm.exam_filter_md5(ad) is not None
+    # the core's only caller of the hook is cmd_exam
+    import inspect
+    src = inspect.getsource(mm)
+    callers = [ln for ln in src.splitlines()
+               if "exam_filter_mask(" in ln and not ln.lstrip().startswith("def ")]
+    assert len(callers) == 1
+    assert "exam_filter_mask(" in inspect.getsource(mm.cmd_exam)
+    # the adapter never calls its own hook
+    vsrc = inspect.getsource(mv)
+    assert vsrc.count("exam_row_filter(") == 1  # its definition
+
+
+def test_cand_x_memo_returns_the_uncached_read(tmp_path: Path) -> None:
+    """The (match, rounded side-out) memo of _cand_x is compute only."""
+    four = ((25, 23, 25, 27), (20, 25, 18, 25))
+    ms = [_match(1, T0), _match(2, T0 + 86400, sets=four)]
+    ad = _adapter(tmp_path, ms)
+    for m in ms:
+        for so in (0.551, 0.6012, 0.6489):
+            f = mv.match_dist(m.mu, m.var, round(so / mv.SO_Q) * mv.SO_Q)
+            rows = ad.lines[m.event_id]
+            lc = mm.link("binary", np.asarray(ad.line_ps(f, rows), dtype=float))
+            lb = mm.link("binary", np.asarray(ad.line_ps(ad.base[m.event_id], rows),
+                                              dtype=float))
+            want = (lc - lb).tolist()
+            for _ in range(2):  # miss, then hit
+                got = ad._cand_x(m, so)
+                assert len(got) == len(want)
+                for a, b in zip(got, want, strict=True):
+                    assert a == b or (math.isnan(a) and math.isnan(b))
+    assert len(ad._x_memo) == 6
+
+
+def test_gender_target_book_is_as_of_the_cut_in_development() -> None:
+    """R24 (class a): a development row's shrink target reads only matches
+    starting <= its cut; an exam row reads the frozen development target."""
+    early = [_match(i, mv.DEV_FROM + i * H, peak=0.60) for i in range(60)]
+    late = [_match(500 + i, mv.DEV_FROM + 40 * 86400 + i * H, peak=0.70)
+            for i in range(200)]
+    book = mv.GenderTargetBook(early + late)
+    cut_early = mv.DEV_FROM + 30 * 86400
+    t_early = book.target(True, cut_early + 4 * H, cut_early)
+    assert t_early == pytest.approx(0.60, abs=1e-6)
+    # changing every later match leaves the early target unchanged
+    late2 = [replace(m, ll=_ll(0.52)) for m in late]
+    assert mv.GenderTargetBook(early + late2).target(
+        True, cut_early + 4 * H, cut_early) == pytest.approx(0.60, abs=1e-6)
+    cut_late = mv.DEV_FROM + 60 * 86400
+    t_late = book.target(True, cut_late + 4 * H, cut_late)
+    assert 0.60 < t_late < 0.70
+    assert book.target(True, mv.DEV_TO + 86400, mv.DEV_TO) == pytest.approx(
+        mv.gender_targets(early + late)[True], abs=1e-12)
+
+
+def test_gender_target_book_season_start_reads_earlier_history() -> None:
+    pre = [_match(i, mv.LL_FROM + i * 86400, peak=0.58) for i in range(20)]
+    few_dev = [_match(100 + i, mv.DEV_FROM + i * H, peak=0.66) for i in range(5)]
+    book = mv.GenderTargetBook(pre + few_dev)
+    cut = mv.DEV_FROM + 10 * H
+    t = book.target(True, cut + 4 * H, cut)  # < TARGET_MIN_DEV dev matches
+    assert 0.58 < t < 0.66
+    assert book.target(False, cut + 4 * H, cut) == mv.PARAMS.sideout(False)
+    with_late = book.target(True, cut + 4 * H, mv.LL_FROM + 5 * 86400)
+    assert with_late == pytest.approx(0.58, abs=1e-6)
+
+
+def test_v1_feature_target_as_of_invariant() -> None:
+    """The V1 feature (league side-out shrunk to the as-of gender target)
+    reads nothing starting after t_b - 3 h."""
+    rng = np.random.default_rng(5)
+    ms = [_match(i, mv.DEV_FROM + 3 * 86400 + i * 7 * H, comp=1 + i % 2)
+          for i in range(70)]
+    recs: list[dict[str, Any]] = [
+        {"m": m, "ts": m.ts, "t_b": m.t_b, "peak": float(rng.uniform(0.55, 0.7))}
+        for m in ms
+    ]
+
+    def feat(rs: list[dict[str, Any]]) -> list[float]:
+        mx = [replace(r["m"], ll=_ll(float(r["peak"]))) for r in rs]
+        book, tg = mv.LeagueBook(mx), mv.GenderTargetBook(mx)
+        out = []
+        for m in mx:
+            cut = m.t_b - mv.CUT_H * H
+            out.append(book.sideout((m.competition, True), cut, m.event_id,
+                                    tg.target(True, m.ts, cut), 25.0))
+        return out
+
+    for r in (10, 40, 55, 69):
+        assert mm.as_of_invariant(feat, recs, r, ["peak"], back_h=mv.CUT_H)

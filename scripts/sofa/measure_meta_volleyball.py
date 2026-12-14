@@ -353,6 +353,45 @@ def gender_targets(matches: Sequence[Match]) -> dict[bool, float]:
     return out
 
 
+TARGET_MIN_DEV = 50  # dev matches of the gender before the as-of target reads dev only
+
+
+class GenderTargetBook:
+    """R24 (class a): the V1 shrink target AS OF the row's cut. A development
+    row reads the gender's side-out fitted on the development matches
+    starting <= its cut (t_b - 3 h); with fewer than TARGET_MIN_DEV of them
+    (season start), on the gender's matches from LL_FROM starting <= the cut.
+    An exam row reads the frozen development target (``gender_targets``,
+    s.8.6: fitted on the development rows)."""
+
+    def __init__(self, matches: Sequence[Match]) -> None:
+        self.frozen = gender_targets(matches)
+        self.ts: dict[tuple[bool, bool], list[int]] = {}
+        self.cum: dict[tuple[bool, bool], F64] = {}
+        for women in (False, True):
+            ok = sorted(
+                (m.ts, m.ll) for m in matches
+                if m.ll and m.women == women and LL_FROM <= m.ts < DEV_TO
+                and not m.awarded and valid_result(m.home_sets, m.away_sets))
+            for dev_only in (True, False):
+                rows = [(t, ll) for t, ll in ok if not dev_only or t >= DEV_FROM]
+                self.ts[(women, dev_only)] = [t for t, _ in rows]
+                self.cum[(women, dev_only)] = np.vstack(
+                    [np.zeros(len(SO_GRID)),
+                     np.cumsum(np.asarray([ll for _, ll in rows], dtype=float)
+                               .reshape(-1, len(SO_GRID)), axis=0)])
+
+    def target(self, women: bool, ts: int, cut: int) -> float:
+        if ts >= DEV_TO:
+            return self.frozen[women]
+        for dev_only in (True, False):
+            n = bisect.bisect_right(self.ts[(women, dev_only)], cut)
+            if n >= (TARGET_MIN_DEV if dev_only else 1):
+                s = self.cum[(women, dev_only)][n]
+                return parabolic_argmax(SO_GRID, s.tolist())
+        return PARAMS.sideout(women)
+
+
 class LeagueBook:
     """league (competition, women) -> earlier matches' ll, by start."""
 
@@ -545,8 +584,8 @@ class VolleyballAdapter:
         return out
 
     @cached_property
-    def targets(self) -> dict[bool, float]:
-        return gender_targets(self.matches)
+    def targets(self) -> GenderTargetBook:
+        return GenderTargetBook(self.matches)
 
     @cached_property
     def leagues(self) -> LeagueBook:
@@ -575,14 +614,36 @@ class VolleyballAdapter:
                 out.append(float(f.extra[k]) / pl if pl > 0 else math.nan)
         return out
 
+    @cached_property
+    def _x_memo(self) -> dict[tuple[int, int], tuple[float, ...]]:
+        return {}
+
+    @cached_property
+    def _base_link(self) -> dict[int, F64]:
+        return {}
+
     def _cand_x(self, m: Match, so: float) -> list[float]:
-        f = match_dist(m.mu, m.var, round(so / SO_Q) * SO_Q)
+        """x of the match's V1 rows at side-out ``so`` (rounded to SO_Q).
+        A pure function of (match, rounded side-out): memoised, so the
+        placebo's 200 draws x 5 grid values reuse earlier reads (compute
+        only, the numbers are unchanged)."""
+        q = int(round(so / SO_Q))
+        key = (m.event_id, q)
+        hit = self._x_memo.get(key)
+        if hit is not None:
+            return list(hit)
         rows = self.lines[m.event_id]
+        lb = self._base_link.get(m.event_id)
+        if lb is None:
+            pb = self.line_ps(self.base[m.event_id], rows)
+            lb = mm.link("binary", np.asarray(pb, dtype=float))
+            self._base_link[m.event_id] = lb
+        f = match_dist(m.mu, m.var, q * SO_Q)
         pc = self.line_ps(f, rows)
-        pb = self.line_ps(self.base[m.event_id], rows)
         lc = mm.link("binary", np.asarray(pc, dtype=float))
-        lb = mm.link("binary", np.asarray(pb, dtype=float))
-        return [float(v) for v in lc - lb]
+        out = tuple(float(v) for v in lc - lb)
+        self._x_memo[key] = out
+        return list(out)
 
     # ----- protocol
     def baseline_rows(self, family: str) -> list[mm.BaselineRow]:
@@ -623,9 +684,10 @@ class VolleyballAdapter:
                     out[k] = x
                 continue
             assert grid_value is not None
-            so = self.leagues.sideout((m.competition, m.women),
-                                      m.t_b - CUT_H * 3600, m.event_id,
-                                      self.targets[m.women], grid_value)
+            cut = m.t_b - CUT_H * 3600
+            so = self.leagues.sideout((m.competition, m.women), cut, m.event_id,
+                                      self.targets.target(m.women, m.ts, cut),
+                                      grid_value)
             for k, v in zip(self._row_keys(family, m), self._cand_x(m, so),
                             strict=True):
                 if math.isfinite(v):
@@ -655,6 +717,26 @@ class VolleyballAdapter:
                     target = vpm.DECIDER_TARGET if k == 4 else vpm.SET_TARGET
                     out[key] = float(max(hs[k], as_[k]) > target)
         return out
+
+    def exam_row_filter(
+        self, family: str, frame: mm.Frame, y: F64
+    ) -> npt.NDArray[np.bool_]:
+        """R14 / R16: the development data-quality filter ``valid_result``
+        for the EXAM rows - called by the core only inside ``exam`` (frozen
+        code, at unsealing); True = keep. A row is dropped when its match's
+        result is one the rally model cannot read (unflagged forfeit, feed
+        error, another format). ``y`` is not used: the decision is the
+        match's set scores, the same rule as the development rows."""
+        by = self.by_id
+        ok: dict[int, bool] = {}
+        keep = np.empty(len(frame), dtype=bool)
+        for i, e in enumerate(frame.event_id.tolist()):
+            eid = int(e)
+            if eid not in ok:
+                m = by[eid]
+                ok[eid] = valid_result(m.home_sets, m.away_sets)
+            keep[i] = ok[eid]
+        return keep
 
     def clusters(self, family: str) -> dict[int, tuple[tuple[int, ...], ...]]:
         return {m.event_id: ((m.home,), (m.away,)) for m in self.matches}
@@ -718,7 +800,8 @@ class VolleyballAdapter:
             lg = cands[int(rng.integers(0, len(cands)))]
             j = bisect.bisect_right(self.leagues.ts[lg], cut)
             dts, deid, _ = self.leagues.by[lg][j - 1]
-            so = self.leagues.sideout(lg, cut, m.event_id, self.targets[m.women],
+            so = self.leagues.sideout(lg, cut, m.event_id,
+                                      self.targets.target(m.women, m.ts, cut),
                                       grid_value)
             for k, v in zip(self._row_keys(family, m), self._cand_x(m, so),
                             strict=True):

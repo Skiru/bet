@@ -206,3 +206,39 @@ def test_c2_loss_is_finite_at_extreme_kappa() -> None:
     loss = mc.c2_loss("maps_total", np.array([-800.0, 0.0, 800.0]), aux,
                       np.array([21.0, 21.0, 20.0]))
     assert np.all(np.isfinite(loss))
+
+
+def test_c2_effect_is_the_over_2_5_probability_shift(tmp_path: Path) -> None:
+    """CR-TCV-3: c* of C2 in Delta-p units of maps_total OVER, like v."""
+    ad = _adapter(tmp_path, _history(10))
+    frame = mm.frame_from_rows("C2", ad.baseline_rows("C2"))
+    c_r = np.full(len(frame), 6.0)
+    c_c = np.full(len(frame), 12.0)
+    eff = ad.effect("C2", frame, c_r, c_c)
+    q_r = cs2_engine.series_distribution_mixed(0.55, 3, 6.0)
+    q_c = cs2_engine.series_distribution_mixed(0.55, 3, 12.0)
+    over_r = q_r[(2, 1)] + q_r[(1, 2)]
+    over_c = q_c[(2, 1)] + q_c[(1, 2)]
+    assert eff == pytest.approx(abs(over_c - over_r), abs=1e-9)
+    assert ad.effect("C2", frame, c_r, c_r) == pytest.approx(0.0, abs=1e-12)
+    none = np.zeros(len(frame), bool)
+    assert ad.effect("C2", frame.take(none), c_r[none], c_c[none]) == 0.0
+
+
+def test_score_probs_rising_factorials_equal_the_lgamma_form() -> None:
+    """The rising-factorial Beta-binomial cells are the lgamma form (compute only)."""
+    rng = np.random.default_rng(3)
+    p = rng.uniform(0.02, 0.98, 400)
+    kappa = np.exp(rng.uniform(math.log(0.01), math.log(1e5), 400))
+    for bo in (3, 5):
+        got = mc.score_probs(p, kappa, bo)
+        need = bo // 2 + 1
+        al, be = p * kappa, (1 - p) * kappa
+        for (a, b), q in got.items():
+            orders = math.comb(need - 1 + min(a, b), min(a, b))
+            want = [orders * math.exp(
+                math.lgamma(x + a) + math.lgamma(z + b) - math.lgamma(x + z + a + b)
+                + math.lgamma(x + z) - math.lgamma(x) - math.lgamma(z))
+                for x, z in zip(al, be, strict=True)]
+            np.testing.assert_allclose(q, want, rtol=1e-9, atol=1e-15)
+        np.testing.assert_allclose(sum(got.values()), 1.0, rtol=1e-12)

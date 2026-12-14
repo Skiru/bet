@@ -344,11 +344,13 @@ def c2_x(
 
 # --------------------------------------------------------------------------
 # C2 log score under the Beta-mixed series
-_LGAMMA = np.frompyfunc(math.lgamma, 1, 1)
-
-
-def _lg(x: F64) -> F64:
-    return np.asarray(_LGAMMA(x), dtype=float)
+def _rising(x: F64, n: int) -> F64:
+    """Rising factorial x (x + 1) ... (x + n - 1) = Gamma(x + n) / Gamma(x),
+    elementwise (1 for n = 0)."""
+    out = np.ones_like(x, dtype=float)
+    for j in range(n):
+        out = out * (x + j)
+    return out
 
 
 def encode_aux(best_of: int, line: float, p: float) -> float:
@@ -367,7 +369,8 @@ def score_probs(
     """series_distribution_mixed, vectorised over rows (one format)."""
     al, be = p * kappa, (1 - p) * kappa
     need = best_of // 2 + 1
-    base = _lg(al + be) - _lg(al) - _lg(be)
+    # Beta-binomial cell: B(al + a, be + b) / B(al, be) as rising factorials
+    # (exact for the integer a, b <= 3 of a series; no lgamma - compute only)
     out: dict[tuple[int, int], F64] = {}
     for losses in range(need):
         orders = math.comb(need - 1 + losses, losses)
@@ -375,8 +378,8 @@ def score_probs(
             ((need, losses), (need, losses)),
             ((losses, need), (losses, need)),
         ):
-            out[sc] = orders * np.exp(
-                _lg(al + a) + _lg(be + b) - _lg(al + be + a + b) + base
+            out[sc] = orders * (
+                _rising(al, a) * _rising(be, b) / _rising(al + be, a + b)
             )
     return out
 
@@ -691,6 +694,25 @@ class Cs2Adapter:
                        line[keep], ones)
         pm = float(np.mean(q))
         return pm * (1 - pm)
+
+    def effect(self, family: str, frame: mm.Frame, c_r: F64, c_c: F64) -> float:
+        """s.9 c* of C2 in the units of ``variance`` (CR-TCV-3): the mean
+        |P_over(kappa') - P_over(kappa_R)| over the maps_total rows given
+        (the core passes the exam primary rows of the frozen bucket)."""
+        sel = (frame.market == "maps_total") & np.isfinite(c_r) & np.isfinite(c_c)
+        if not sel.any():
+            return 0.0
+        bo, line, p = decode_aux(frame.aux[sel])
+        diff = np.zeros(int(sel.sum()))
+        for b in C2_FORMATS:
+            m = bo == b
+            if not m.any():
+                continue
+            ones = np.full(int(m.sum()), 99.0)  # a 'score' whose total beats any line
+            pr = event_prob("maps_total", p[m], c_r[sel][m], b, line[m], ones)
+            pc = event_prob("maps_total", p[m], c_c[sel][m], b, line[m], ones)
+            diff[m] = np.abs(pc - pr)
+        return float(np.mean(diff))
 
     def fake_draw(
         self, family: str, market: str, c_r: F64, aux: F64,
