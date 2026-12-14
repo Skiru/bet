@@ -25,8 +25,9 @@ only games starting at or before t_b - 3 h):
   the starter of the opponent's previous box game. Mechanism-free control:
   the own goalie's x on the own goals (market ``hk_reg_for_own``).
 * H2 (U = K): own / opponent hours since the previous finished game, b2b
-  (< 36 h), third game in 4 days, the rest difference - each a deviation from
-  the team-season mean as-of. Lag: the team's vector at its previous game.
+  (< 36 h), third game in 4 days - each a deviation from the team-season mean
+  as-of (the rest difference = own - opp hours exactly, so not a column;
+  amendment 2026-12-14). Lag: the team's vector at its previous game.
 * H3 (U and K): the TOI share (NHL) / points share (Europe) of absent
   regulars (>= 5 of the last 10 box games), minus the mean share of the last
   15 box games. U: absent from today's box; K: absent from the team's
@@ -258,17 +259,19 @@ def rest_features(records: list[Rec]) -> list[tuple[float, ...] | None]:
     """H2 / B3 feature of every side-game record (sorted by start).
 
     Record keys: eid, ts, team, opp, season, sched (team -> schedule).
-    x = (own hours, own b2b, own 3in4, opp hours, opp b2b, opp 3in4, rest
-    difference), each minus the mean of the same raw value over the team's
-    earlier games of the same season starting <= t_b - 3 h (the team-season
-    mean as-of). Reads only the schedule - never an outcome."""
+    x = (own hours, own b2b, own 3in4, opp hours, opp b2b, opp 3in4), each
+    minus the mean of the same raw value over the team's earlier games of the
+    same season starting <= t_b - 3 h (the team-season mean as-of). Reads
+    only the schedule - never an outcome. The registered "rest difference"
+    is not a column: it is exactly own hours - opp hours (raw and as a
+    deviation, the same team-season mean), so the design would be singular
+    (class (a) fix, amendment 2026-12-14 H2 / B3); the fit's own / opp hours
+    carry it."""
     raw: list[tuple[float, ...] | None] = []
     for r in records:
         own = rest_raw(r["sched"].get(r["team"], ()), r["ts"], r["eid"])
         opp = rest_raw(r["sched"].get(r["opp"], ()), r["ts"], r["eid"])
-        raw.append(
-            None if own is None or opp is None else (*own, *opp, own[0] - opp[0])
-        )
+        raw.append(None if own is None or opp is None else (*own, *opp))
     hist: dict[tuple[int, Any], list[tuple[int, tuple[float, ...]]]] = defaultdict(list)
     out: list[tuple[float, ...] | None] = []
     for r, v in zip(records, raw, strict=True):
@@ -884,9 +887,8 @@ class HockeyAdapter:
                     "opp_hours",
                     "opp_b2b",
                     "opp_3in4",
-                    "rest_diff",
                 ),
-                (0, -1, 0, 0, 1, 0, 0),
+                (0, -1, 0, 0, 1, 0),
                 0.03,
                 bucket="natural",
                 has_lag=True,

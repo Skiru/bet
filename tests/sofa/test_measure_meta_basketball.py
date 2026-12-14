@@ -239,6 +239,7 @@ def _prep() -> dict[str, Any]:
         "meta": meta,
         "friendly": set(),
         "pace": pace,
+        "pace_box": dict.fromkeys(pace, (80.0, 80.0, 2880.0, 2880.0)),
         "nba": nba,
         "fetched": {},
     }, players
@@ -275,3 +276,118 @@ def test_b4_placebo_uses_other_teams_earlier() -> None:
         assert d
         for k, dr in d.items():
             assert dr.donor_ts < games[k[0]]["ts"]
+
+
+def test_pos_group_is_the_first_letter() -> None:
+    """Class (a) fix 2026-12-14 (B2): compound box positions map to the
+    group of their first letter; anything else has no group."""
+    cases = {"G": "G", "F": "F", "C": "C", "GF": "G", "FC": "F", "CF": "C"}
+    cases.update({"FG": "F", "": "", "X": "", "gf": "G"})
+    for pos, grp in cases.items():
+        assert bb.pos_group(pos) == grp, pos
+    assert bb.pos_group(None) == ""
+
+
+def test_b2_absent_compound_position_enters_its_group() -> None:
+    """An absent GF teammate counts in group G's x1 (before the fix he read
+    group "GF", which no row reads, so x1 stayed 0)."""
+    poss = {1: "GF", 2: "FC", 3: "CF", 4: "FG", 5: "G", 6: "C"}
+    games = []
+    for i in range(14):
+        players = {
+            p: {"sec": 600.0 + 10 * p, "pa": 5.0, "usage": 4.0, "pos": poss[p]}
+            for p in poss
+            if not (i >= 12 and p == 1)
+        }
+        games.append(
+            {
+                "eid": 900 + i,
+                "ts": T0 + i * DAY,
+                "players": players,
+                "missing": frozenset({1}) if i >= 12 else frozenset(),
+                "has_missing": True,
+            }
+        )
+    st = bb.rotation_states(games)
+    assert set(st[12]["pos"].values()) <= {"G", "F", "C"}
+    assert st[12]["pos"][1] == "G" and st[12]["pos"][2] == "F"
+    assert st[12]["pos"][3] == "C" and st[12]["pos"][4] == "F"
+    f = bb.b2_features(games, st)[12]["U"]
+    assert f["G"][0] > 0.1 and f["F"][0] == 0.0 and f["C"][0] == 0.0
+    assert f[""][0] == 0.0 and f["G"][1] == f["F"][1] > 0
+
+
+def test_b2_row_reads_the_subjects_mapped_group() -> None:
+    prep, players = _prep()
+    for sides in prep["nba"].values():
+        for side in sides:
+            for v in side["players"].values():
+                v["pos"] = {"G": "GF", "F": "FC", "C": "CF"}[v["pos"]]
+    ad = bb.BasketballAdapter(prep=prep, players=players)
+    x = ad.feature_rows("B2", "U", None)
+    b2 = ad._cache["b2"]
+    assert x
+    for k, v in x.items():
+        team = next(r["team"] for r in players["rows"] if r["eid"] == k[0])
+        pos = prep["nba"][k[0]][k[3]]["players"].get(k[2], {}).get("pos")
+        assert tuple(v) == tuple(b2[(k[0], team)]["U"][bb.pos_group(pos)])
+    assert any(
+        bb.pos_group(prep["nba"][k[0]][k[3]]["players"].get(k[2], {}).get("pos")) == "F"
+        for k in x
+    )
+
+
+def test_box_complete_rule() -> None:
+    """Class (a) fix 2026-12-14 (B4): FGA > 0 on both sides, game seconds
+    within [R - 180, R + 1320] (NBA exactly [2,700; 4,200])."""
+    assert bb.box_complete((80, 75, 2700, 4200), 2880.0)
+    assert not bb.box_complete((0, 75, 2880, 2880), 2880.0)
+    assert not bb.box_complete((80, 0, 2880, 2880), 2880.0)
+    assert not bb.box_complete((80, 75, 2699, 2880), 2880.0)
+    assert not bb.box_complete((80, 75, 2880, 4201), 2880.0)
+    assert bb.box_complete((70, 70, 2220, 3720), 2400.0)
+    assert not bb.box_complete((70, 70, 2219, 2400), 2400.0)
+    assert not bb.box_complete((70, 70, 4200, 4200), 2400.0)  # doubled seconds
+
+
+def test_regulation_seconds_snaps_per_competition() -> None:
+    parts = {
+        1: (80, 80, 2880, 2875),
+        2: (80, 80, 2880, 2880),
+        3: (70, 70, 2340, 2335),
+        4: (70, 70, 2400, 2400),
+        5: (70, 70, 2880, 2880),  # comp 3, late: not read while early exists
+        6: (70, 70, 2880, 2880),  # comp 4: only late games -> all of them
+    }
+    comp = {1: 10, 2: 10, 3: 20, 4: 20, 5: 20, 6: 30}
+    ts = {1: 1, 2: 2, 3: 3, 4: 4, 5: 99, 6: 99}
+    reg = bb.regulation_seconds(parts, comp, ts, before=50)
+    assert reg == {10: 2880.0, 20: 2400.0, 30: 2880.0}
+
+
+def test_tempo_skips_an_incomplete_box_as_input_only() -> None:
+    prep, players = _prep()
+    bad = sorted(prep["pace"])[40]
+
+    def feats(pace: float, box: tuple[float, ...]) -> tuple[Any, Any]:
+        p2 = dict(prep)
+        p2["pace"] = {**prep["pace"], bad: pace}
+        p2["pace_box"] = {**prep["pace_box"], bad: box}
+        ad = bb.BasketballAdapter(prep=p2, players=players)
+        return ad.feature_rows("B4", "K", None), ad.pace_rule
+
+    incomplete = (0.0, 80.0, 2880.0, 2880.0)  # FGA missing on one side
+    x_abs, rule = feats(3000.0, incomplete)
+    x_norm, _ = feats(prep["pace"][bad], incomplete)
+    assert rule["excluded"] == 1 and rule["fga_zero"] == 1
+    assert bb.NBA in rule["comps_2880"]
+    # the bad game's own rows stay (feature from other games) ...
+    assert (bad, bb.TOTAL, 0, -1) in x_abs
+    # ... and its pace never enters a later game's tempo, whatever it says
+    assert x_abs == x_norm
+    # a complete box with that pace would have moved later features
+    x_kept, rule2 = feats(3000.0, (80.0, 80.0, 2880.0, 2880.0))
+    assert rule2["excluded"] == 0 and x_kept != x_abs
+    # doubled seconds (LNB Elite-like) are out too
+    _x, rule3 = feats(3000.0, (80.0, 80.0, 4200.0, 4210.0))
+    assert rule3["seconds_out"] == 1 and rule3["excluded"] == 1

@@ -75,8 +75,27 @@ def test_rest_features_as_of_and_deviation() -> None:
     for i, r in enumerate(flat):
         r.update(ts=T0 + i * DAY, opp=2, sched=sched)
     vals = [v for v in hk.rest_features(flat)[4:] if v is not None]
-    # hours, b2b and their difference are constant -> deviation 0
-    assert vals and all(abs(v[j]) < 1e-12 for v in vals for j in (0, 1, 3, 4, 6))
+    # hours and b2b are constant -> deviation 0
+    assert vals and all(abs(v[j]) < 1e-12 for v in vals for j in (0, 1, 3, 4))
+
+
+def test_rest_features_have_no_rest_difference_column() -> None:
+    """Class (a) fix 2026-12-14 (H2 / B3): rest_diff was exactly own hours -
+    opp hours (a singular design, SE ~1.8e4) - the vector is the six own /
+    opp columns, the specs name six features, and the design has full rank."""
+    from scripts.sofa import measure_meta_basketball as bb
+
+    recs = _sched_recs()
+    vals = np.array([v for v in hk.rest_features(recs) if v is not None])
+    assert vals.shape[1] == 6
+    ad_h, ad_b = hk.HockeyAdapter(prep={}), bb.BasketballAdapter(prep={}, players={})
+    for spec in (ad_h.specs["H2"], ad_b.specs["B3"]):
+        assert "rest_diff" not in spec.features and len(spec.features) == 6
+        assert len(spec.direction) == 6 and spec.direction[1] == -1
+    # no column is the hours difference (the dropped, collinear one)
+    diff = vals[:, 0] - vals[:, 3]
+    assert np.abs(diff).max() > 0
+    assert all(not np.allclose(vals[:, j], diff) for j in range(6))
 
 
 def _players(seed: float) -> dict[int, dict[str, float]]:

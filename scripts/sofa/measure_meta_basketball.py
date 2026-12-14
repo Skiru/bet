@@ -32,11 +32,16 @@ aggregates read games starting <= t_b - 3 h):
   game and typed ``missing`` there (today's list never read).
 * B2 (U, K): x1 = minutes share of absent same-position teammates, x2 = their
   usage share (FGA + 0.44 FTA + TOV), minus the last-15 means; NBA props.
+  Position group = the box position's first letter (GF -> G, FC -> F, CF -> C,
+  FG -> F; ``pos_group``).
 * B3 (U = K): the H2 rest vector on NBA + leagues with a b2b share >= 5% in
   development.
 * B4 (U = K): tempo (Oliver possessions per 48, last 15 box games, min 5):
   x1 = (t_A - L)(t_B - L), x2 = |t_A - t_B| on total / h1_total /
-  quarter_total (the halves and quarters inherit the total's beta).
+  quarter_total (the halves and quarters inherit the total's beta). Only a
+  complete box feeds the tempo history (``box_complete``: FGA > 0 both
+  sides, game seconds within [R - 180, R + 1320], R 2,880 / 2,400 per
+  competition); ``prepare-pace`` (light) writes its inputs to pace_box.pkl.
 
     PYTHONPATH=src:. .venv/bin/python scripts/sofa/measure_meta_basketball.py \\
         prepare | prepare-players
@@ -69,6 +74,7 @@ from scripts.sofa.measure_meta import BaselineRow, FamilySpec, PlaceboDraw, RowK
 OUT = mm.STUDY_DIR / "basketball"
 PREP = OUT / "prep.pkl"
 PLAYERS = OUT / "players.pkl"
+PACE_BOX = OUT / "pace_box.pkl"  # eid -> (fga home, fga away, sec home, sec away)
 NBA = 132
 EUROLEAGUE = 138
 PTS = "bb_pts_for"
@@ -91,6 +97,14 @@ LEAGUE_MIN_GAMES = 10
 B2B_LEAGUE_SHARE = 0.05
 B2B_LEAGUE_MIN_TEAM_GAMES = 50
 COPY_DELAY_S = 2 * 86400
+# B4 box-completeness rule (class (a) fix 2026-12-14): a game feeds the
+# tempo history only with FGA > 0 on both sides and each side's game seconds
+# (players' seconds / 5) within [R - 180, R + 1320], R = the competition's
+# regulation length (2,880 s NBA format, 2,400 s FIBA) - for NBA exactly
+# [2,700; 4,200].
+REG_SECONDS = (2400.0, 2880.0)
+BOX_SEC_BELOW = 180.0
+BOX_SEC_ABOVE = 1320.0
 
 Rec = dict[str, Any]
 
@@ -129,6 +143,19 @@ def sds(g: Mapping[str, Any]) -> dict[str, float]:
 
 # --------------------------------------------------------------------------
 # rotation / absences (B1, B2): pure
+POS_GROUPS = ("G", "F", "C")
+
+
+def pos_group(pos: Any) -> str:
+    """B2 position group of a box position: its FIRST letter when that is
+    G / F / C (GF -> G, FG -> F, FC -> F, CF -> C), else "" (no group).
+    Class (a) fix 2026-12-14: the compound positions (~17% of NBA
+    player-games) read group "" before, so their rows had x1 = 0 and absent
+    compound-position teammates entered no group's x1."""
+    s = str(pos or "").strip().upper()
+    return s[0] if s[:1] in POS_GROUPS else ""
+
+
 def rotation_states(
     games: list[Rec], *, window: int = ROT_WINDOW, min_apps: int = ROT_MIN
 ) -> list[Rec]:
@@ -154,7 +181,7 @@ def rotation_states(
             for h in prior:
                 for pid, v in h["players"].items():
                     apps[pid] += 1
-                    pos[pid] = str(v.get("pos") or "")
+                    pos[pid] = pos_group(v.get("pos"))
                     for m in sums:
                         x = float(v.get(m) or 0.0)
                         sums[m][pid] += x
@@ -224,7 +251,7 @@ def b2_features(games: list[Rec], states: list[Rec]) -> list[Rec]:
     rotation player; minus the mean U raw value of the last 15 box games."""
     hist: list[tuple[int, dict[str, tuple[float, float]]]] = []
     out: list[Rec] = []
-    groups = ("G", "F", "C", "")
+    groups = (*POS_GROUPS, "")
     for g, st in zip(games, states, strict=True):
         res: Rec = {
             "eid": g["eid"],
@@ -314,6 +341,51 @@ def game_pace(sides: Sequence[Mapping[str, float]]) -> float | None:
     if minutes < 30:
         return None
     return float(np.mean(poss)) * 48 / minutes
+
+
+def pace_parts(sides: Sequence[Mapping[str, float]]) -> tuple[float, ...] | None:
+    """(FGA home, FGA away, game seconds home, game seconds away) of a box;
+    game seconds = the side's players' seconds / 5."""
+    if len(sides) != 2:
+        return None
+    return (
+        float(sides[0]["fga"]),
+        float(sides[1]["fga"]),
+        float(sides[0]["sec"]) / 5,
+        float(sides[1]["sec"]) / 5,
+    )
+
+
+def regulation_seconds(
+    parts: Mapping[int, Sequence[float]],
+    comp_of: Mapping[int, int],
+    ts_of: Mapping[int, int],
+    before: int,
+) -> dict[int, float]:
+    """competition -> regulation game seconds (a format attribute, never the
+    score): the median side game seconds of its box games starting before
+    `before` (B4's development end), snapped to the nearer of 2,400 / 2,880;
+    a competition without such a game uses all its box games."""
+    early: dict[int, list[float]] = defaultdict(list)
+    every: dict[int, list[float]] = defaultdict(list)
+    for eid, v in parts.items():
+        c = comp_of[eid]
+        every[c].extend(v[2:4])
+        if ts_of[eid] < before:
+            early[c].extend(v[2:4])
+    out: dict[int, float] = {}
+    for c, vals in every.items():
+        med = float(np.median(early.get(c) or vals))
+        out[c] = min(REG_SECONDS, key=lambda r: abs(r - med))
+    return out
+
+
+def box_complete(parts: Sequence[float], reg: float) -> bool:
+    """The B4 box-completeness rule: FGA > 0 on both sides and both sides'
+    game seconds within [reg - 180, reg + 1320]."""
+    fga0, fga1, s0, s1 = parts
+    lo, hi = reg - BOX_SEC_BELOW, reg + BOX_SEC_ABOVE
+    return fga0 > 0 and fga1 > 0 and lo <= s0 <= hi and lo <= s1 <= hi
 
 
 # --------------------------------------------------------------------------
@@ -425,6 +497,7 @@ def prepare(db: Path, out: Path) -> dict[str, Any]:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     con.execute("PRAGMA busy_timeout = 60000")
     pace: dict[int, float] = {}
+    parts: dict[int, tuple[float, ...]] = {}
     nba: dict[int, list[Rec]] = {}
     fetched: dict[int, str | None] = {}
     want = sorted(
@@ -442,6 +515,9 @@ def prepare(db: Path, out: Path) -> dict[str, Any]:
             pc = game_pace(parsed[0])
             if pc is not None:
                 pace[eid] = pc
+                pp = pace_parts(parsed[0])
+                if pp is not None:
+                    parts[eid] = pp
             if meta[eid]["comp"] == NBA:
                 nba[eid] = parsed[1]
                 fetched[eid] = fa
@@ -475,12 +551,48 @@ def prepare(db: Path, out: Path) -> dict[str, Any]:
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("wb") as f:
         pickle.dump(doc, f, protocol=pickle.HIGHEST_PROTOCOL)
+    _write_pace_box(parts, db, out.parent / PACE_BOX.name)
     return {
         "walk": len(walk),
         "pace": len(pace),
         "nba": len(nba),
         "secs": round(time.time() - t0),
     }
+
+
+def _write_pace_box(
+    parts: Mapping[int, tuple[float, ...]], db: Path, out: Path
+) -> None:
+    doc = {"parts": dict(parts), "db": str(db), "code_sha": mm.git_head(mm.REPO)}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("wb") as f:
+        pickle.dump(doc, f, protocol=pickle.HIGHEST_PROTOCOL)
+
+
+def prepare_pace(db: Path, prep: Path, out: Path) -> dict[str, Any]:
+    """Light (no walk): re-read the box of every game with a pace in
+    ``prep.pkl`` and write the box-completeness inputs (``pace_box.pkl``) -
+    the same parts ``prepare`` writes beside a fresh prep."""
+    t0 = time.time()
+    with prep.open("rb") as f:
+        doc = pickle.load(f)
+    if Path(doc["db"]) != db:
+        raise SystemExit(f"prep.pkl was built from {doc['db']}, not {db}")
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con.execute("PRAGMA busy_timeout = 60000")
+    parts: dict[int, tuple[float, ...]] = {}
+    for eid in sorted(doc["pace"]):
+        payload, _fa = hk.read_box(con, eid)
+        parsed = parse_bb_box(payload, False)
+        pp = None if parsed is None else pace_parts(parsed[0])
+        again = None if parsed is None else game_pace(parsed[0])
+        if pp is None or again != doc["pace"][eid]:
+            con.close()
+            raise SystemExit(f"box {eid} no longer gives prep.pkl's pace")
+        parts[eid] = pp
+    con.close()
+    _write_pace_box(parts, db, out)
+    return {"parts": len(parts), "secs": round(time.time() - t0)}
 
 
 def prepare_players(db: Path, out: Path) -> dict[str, Any]:
@@ -643,7 +755,7 @@ class BasketballAdapter:
         self._prep = prep
         self._players = players
         self.study = study or mm.Study()
-        self.sources = (str(PREP), str(PLAYERS)) if prep is None else ()
+        self.sources = (str(PREP), str(PLAYERS), str(PACE_BOX)) if prep is None else ()
         self.specs: dict[str, FamilySpec] = {
             "B1": FamilySpec(
                 "B1",
@@ -676,9 +788,8 @@ class BasketballAdapter:
                     "opp_hours",
                     "opp_b2b",
                     "opp_3in4",
-                    "rest_diff",
                 ),
-                (0, -1, 0, 0, 0, 0, 0),
+                (0, -1, 0, 0, 0, 0),
                 0.0133,
                 bucket="natural",
                 has_lag=True,
@@ -696,6 +807,7 @@ class BasketballAdapter:
             ),
         }
         self._cache: dict[str, Any] = {}
+        self.pace_rule: dict[str, Any] = {}
 
     @property
     def prep(self) -> Mapping[str, Any]:
@@ -703,6 +815,56 @@ class BasketballAdapter:
             with PREP.open("rb") as f:
                 self._prep = pickle.load(f)
         return self._prep
+
+    @property
+    def pace_box(self) -> Mapping[int, Sequence[float]]:
+        """eid -> (FGA home, FGA away, game sec home, game sec away); a test
+        prep carries it as ``prep["pace_box"]``."""
+        if "pace_box" not in self._cache:
+            if "pace_box" in self.prep:
+                self._cache["pace_box"] = dict(self.prep["pace_box"])
+            else:
+                with PACE_BOX.open("rb") as f:
+                    self._cache["pace_box"] = dict(pickle.load(f)["parts"])
+        return dict(self._cache["pace_box"])
+
+    def pace_ok(self) -> frozenset[int]:
+        """Games whose box passes the completeness rule - the only games
+        that feed the B4 tempo history (rows of the others stay, their
+        feature from other games). Counts in ``self.pace_rule``."""
+        if "pace_ok" not in self._cache:
+            meta, pace, parts = self.prep["meta"], self.prep["pace"], self.pace_box
+            missing = [e for e in pace if e not in parts]
+            if missing:
+                raise RuntimeError(
+                    f"{len(missing)} pace games without box parts - run prepare-pace"
+                )
+            reg = regulation_seconds(
+                {e: parts[e] for e in pace},
+                {e: meta[e]["comp"] for e in pace},
+                {e: meta[e]["ts"] for e in pace},
+                mm.PERIODS["B4"].dev_end,
+            )
+            ok = set()
+            n_fga = n_sec = 0
+            for e in pace:
+                v = parts[e]
+                if not (v[0] > 0 and v[1] > 0):
+                    n_fga += 1
+                if not box_complete((1.0, 1.0, v[2], v[3]), reg[meta[e]["comp"]]):
+                    n_sec += 1
+                if box_complete(v, reg[meta[e]["comp"]]):
+                    ok.add(e)
+            self._cache["pace_ok"] = frozenset(ok)
+            self.pace_rule = {
+                "games_with_pace": len(pace),
+                "kept": len(ok),
+                "excluded": len(pace) - len(ok),
+                "fga_zero": n_fga,
+                "seconds_out": n_sec,
+                "comps_2880": sorted(c for c, r in reg.items() if r == 2880.0),
+            }
+        return frozenset(self._cache["pace_ok"])
 
     @property
     def players(self) -> Mapping[str, Any]:
@@ -1005,6 +1167,7 @@ class BasketballAdapter:
     def _tempo(self) -> dict[int, Rec]:
         if "tempo" not in self._cache:
             meta, pace = self.prep["meta"], self.prep["pace"]
+            ok = self.pace_ok()
             games: list[Rec] = []
             for eid, m in meta.items():
                 if (
@@ -1024,7 +1187,7 @@ class BasketballAdapter:
                         "season": m["season"],
                         "home": m["home"],
                         "away": m["away"],
-                        "pace": pace.get(eid),
+                        "pace": pace.get(eid) if eid in ok else None,
                     }
                 )
             games.sort(key=lambda r: (r["ts"], r["eid"]))
@@ -1087,7 +1250,7 @@ class BasketballAdapter:
             pinfo = (
                 nba.get(r["eid"], [{}, {}])[side].get("players", {}).get(r["pid"], {})
             )
-            grp = str(pinfo.get("pos", ""))
+            grp = pos_group(pinfo.get("pos"))
             out[(r["eid"], r["market"], r["pid"], side)] = f2[lvl].get(grp, f2[lvl][""])
         return out
 
@@ -1142,7 +1305,7 @@ class BasketballAdapter:
                     if alt is None or alt[lvl] is None:
                         continue
                     nba = self.prep["nba"].get(k[0], [{}, {}])[k[3]]
-                    gp = str(nba.get("players", {}).get(k[2], {}).get("pos", ""))
+                    gp = pos_group(nba.get("players", {}).get(k[2], {}).get("pos"))
                     donor = alt[lvl].get(gp, alt[lvl][""])
                 out[k] = PlaceboDraw(d[1], d[0], tuple(donor))
             return out
@@ -1266,9 +1429,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         sp = sub.add_parser(name)
         sp.add_argument("--db", type=Path, default=hk.COPY_DB)
         sp.add_argument("--out", type=Path, default=default)
+    sp = sub.add_parser("prepare-pace")
+    sp.add_argument("--db", type=Path, default=hk.COPY_DB)
+    sp.add_argument("--prep", type=Path, default=PREP)
+    sp.add_argument("--out", type=Path, default=PACE_BOX)
     a = ap.parse_args(argv)
     if a.cmd == "prepare":
         print(json.dumps(prepare(a.db, a.out)))
+    elif a.cmd == "prepare-pace":
+        print(json.dumps(prepare_pace(a.db, a.prep, a.out)))
     else:
         print(json.dumps(prepare_players(a.db, a.out)))
     return 0
