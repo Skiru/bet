@@ -4195,7 +4195,11 @@ katalogu runs (scratch, test) nigdy tam nie pisze; `SOFA_ICLOUD_KUPONY_DIR`
 wskazuje inny katalog docelowy (pusty = wyłączone; testy ustawiają pusty).
 Brak iCloud Drive = SKIPPED; nieudana kopia = etap PDF PARTIAL (exit 1).
 `day_status.py` linia `icloud`: OK gdy obie kopie są identyczne bajt w bajt,
-WARN gdy brak / różnica. Kopia - nic jej nie czyta. Test:
+WARN gdy brak / różnica. Kupon z czatu (`/kupon`, od 2026-12-18, operator):
+ten podany operatorowi - nigdy wersja robocza - kopiuje krok przekazania
+`sync_slip_icloud.py --date <d> --slip <HHMM>` do `Kupony/<DD.MM.RRRR>/czat/`
+(`<HHMM>.md` i `<HHMM>_ocena.md`, każda kopia sprawdzona md5; exit 0 OK,
+1 SKIPPED, 2 FAILED). Kopia - nic jej nie czyta. Test:
 `tests/sofa/test_icloud_sync.py`. Test: `tests/sofa/test_coupon_html.py` (liczba nóg = artefakt,
 filtry w prawdziwej przeglądarce, jeśli jest Chrome).
 

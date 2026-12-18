@@ -134,3 +134,78 @@ def test_html_render_alone_refreshes_the_copy(
     assert build_coupon_html.main() == 0
     assert seen == [{"schema": "CouponResults.v1"}]
     assert html.stat().st_mtime == 1_000_000
+
+
+# --- the chat slip handed over by /kupon (operator 2026-12-18) -------------
+
+def _slip(runs: Path, hhmm: str = "2026", verdict: bool = True) -> Path:
+    slips = runs / D / "slips"
+    slips.mkdir(parents=True, exist_ok=True)
+    (slips / f"{hhmm}.md").write_text("**Dzień daje 2 z 2 kuponów**\n")
+    if verdict:
+        (slips / f"{hhmm}_ocena.md").write_text("# Ocena\n- BIORĘ\n")
+    (slips / f"{hhmm}.json").write_text("{}")
+    return slips
+
+
+def test_slip_goes_to_the_days_chat_folder(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cloud = tmp_path / "cloud"
+    monkeypatch.setenv(ic.ENV, str(cloud))
+    slips = _slip(tmp_path / "runs")
+    _slip(tmp_path / "runs", "1944")  # a draft round of the same evening
+    res = ic.sync_slip(tmp_path / "runs", D, "2026")
+    dest = cloud / "25.10.2026" / ic.CHAT_FOLDER
+    assert res.status == ic.OK and res.copied == ("2026.md", "2026_ocena.md")
+    assert sorted(p.name for p in dest.iterdir()) == ["2026.md", "2026_ocena.md"]
+    assert (dest / "2026.md").read_bytes() == (slips / "2026.md").read_bytes()
+    assert not (cloud / "25.10.2026" / f"KUPON_{D}.pdf").exists()
+
+
+def test_slip_without_verdict_still_copies_and_says_so(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ic.ENV, str(tmp_path / "cloud"))
+    _slip(tmp_path / "runs", verdict=False)
+    res = ic.sync_slip(tmp_path / "runs", D, "2026")
+    assert res.status == ic.OK and res.copied == ("2026.md",)
+    assert "no 2026_ocena.md" in res.detail
+
+
+def test_slip_missing_or_bad_id_fails_and_scratch_skips(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(ic.ENV)
+    _slip(tmp_path / "runs")
+    assert ic.sync_slip(tmp_path / "runs", D, "2026").status == ic.SKIPPED
+    monkeypatch.setenv(ic.ENV, str(tmp_path / "cloud"))
+    assert ic.sync_slip(tmp_path / "runs", D, "0915").status == ic.FAILED
+    assert ic.sync_slip(tmp_path / "runs", D, "../x").status == ic.FAILED
+
+
+def test_slip_copy_that_differs_is_failed(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(ic.ENV, str(tmp_path / "cloud"))
+    _slip(tmp_path / "runs")
+    real = ic._md5
+    calls: list[Path] = []
+
+    def flaky(path: Path) -> str:
+        calls.append(path)
+        return "x" if "cloud" in str(path) else real(path)
+
+    monkeypatch.setattr(ic, "_md5", flaky)
+    res = ic.sync_slip(tmp_path / "runs", D, "2026")
+    assert res.status == ic.FAILED and "differs" in res.detail and calls
+
+
+def test_sync_slip_script_exit_codes(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    from scripts.sofa import sync_slip_icloud
+    monkeypatch.setenv(ic.ENV, str(tmp_path / "cloud"))
+    _slip(tmp_path / "runs")
+    argv = ["--date", D, "--runs-dir", str(tmp_path / "runs")]
+    assert sync_slip_icloud.main(argv + ["--slip", "2026"]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == ic.OK
+    assert sync_slip_icloud.main(argv + ["--slip", "1111"]) == 2
+    monkeypatch.setenv(ic.ENV, "")
+    assert sync_slip_icloud.main(argv + ["--slip", "2026"]) == 1

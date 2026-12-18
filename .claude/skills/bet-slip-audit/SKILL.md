@@ -252,7 +252,8 @@ words, start in local time (⚠ within 45 min), measured chance beside 1/odds,
 "pewność < 1/kurs", marża, zestawienie, the header's
 chance vs 1/price and its money line ("wygrana zwraca mniej niż gotówka" on a
 single below 1.136), "Cel ~X NIE osiągnięty" where printed, a builder's "<product>
-iloczyn" with the 0.85-0.99 line, the `--md-out` path, the read
+iloczyn" with the 0.85-0.99 line, the `--md-out` path (in /kupon also its iCloud
+copy: `sync_slip_icloud.py --date <d> --slip <HHMM>`, the copy's line or why not), the read
 ("KEEP" = read for this slip within 3 h; "KEEP (10:42)" = a slip read of an
 earlier request at that time; "KEEP (kupon dnia)" = the day's morning read -
 both possibly before lineups, so neither counts as read: the script hands both

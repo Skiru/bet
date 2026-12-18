@@ -85,6 +85,15 @@ step.
   the closest slip as built (marked "Cel ~X NIE osiągnięty"), and offer a
   lower target or `N nogi` - never add a leg the operator did not ask for.
 
+**Hand-over to iCloud** (operator 2026-12-18: the 12-17 slips never reached
+the phone): once the answer is final - the round you relay, never a draft -
+`PYTHONPATH=src:. .venv/bin/python scripts/sofa/sync_slip_icloud.py --date
+<date> --slip <HHMM>` (the relayed slip's `<HHMM>`). It copies
+`slips/<HHMM>.md` and `<HHMM>_ocena.md` to iCloud `Kupony/<DD.MM.YYYY>/czat/`
+and checks each copy by md5. The answer's last line: "iCloud:
+Kupony/<DD.MM.YYYY>/czat/<HHMM>.md" on OK (exit 0), else the status and its
+reason (SKIPPED 1 / FAILED 2) - never silent.
+
 ## Answer (Polish)
 
 Exactly the skill's **Relay**: line 1 the script's first line - how many of
