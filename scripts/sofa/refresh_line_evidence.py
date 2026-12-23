@@ -44,7 +44,10 @@ leg's confidence is read through (bet.sofa.line_evidence). Three steps:
    earlier list. --dry-run skips it.
 
 The rows are kept in data/line_evidence/rows_before_<d> (the evidence file
-names that directory, so the fit can be reproduced).
+names that directory, so the fit can be reproduced). A directory is ~1.5 GB,
+so after a run without a failure prune_rows deletes the old ones: the
+KEEP_ROWS_DIRS newest stay, and every one a file of the repository names
+(operator 2026-12-23). When git cannot answer that, nothing is deleted.
 
 Usage:
     PYTHONPATH=src:. .venv/bin/python scripts/sofa/refresh_line_evidence.py \\
@@ -58,6 +61,7 @@ fit_line_evidence.py failed (no evidence written).
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -87,6 +91,46 @@ def previous_rows(before: str) -> Path | None:
                    if p.is_dir() and p.name.startswith("rows_before_")
                    and p.name < f"rows_before_{before}")
     return older[-1] if older else None
+
+
+KEEP_ROWS_DIRS = 3
+ROWS_DIR_NAME = re.compile(r"rows_before_\d{4}-\d{2}-\d{2}")
+
+
+def referenced_rows_dirs() -> set[str] | None:
+    """The rows directories a tracked or new file of the repository names (a
+    measurement's default, a report); None when git could not tell."""
+    try:
+        got = subprocess.run(
+            ["git", "grep", "--untracked", "-hoE",
+             "rows_before_[0-9]{4}-[0-9]{2}-[0-9]{2}"],
+            cwd=_REPO, capture_output=True, text=True)
+    except OSError:
+        return None
+    if got.returncode not in (0, 1):  # 1 = no match
+        return None
+    return set(got.stdout.split())
+
+
+def prune_rows(referenced: set[str] | None) -> list[str]:
+    """Delete the rows directories neither among the KEEP_ROWS_DIRS newest nor
+    referenced; only real directories named rows_before_<date>."""
+    if referenced is None or not ROWS_ROOT.exists():
+        return []
+    dirs = sorted(p for p in ROWS_ROOT.iterdir()
+                  if ROWS_DIR_NAME.fullmatch(p.name)
+                  and p.is_dir() and not p.is_symlink())
+    gone: list[str] = []
+    for path in dirs[:-KEEP_ROWS_DIRS]:
+        if path.name in referenced:
+            continue
+        try:
+            shutil.rmtree(path)
+        except OSError as exc:  # the evidence is written; space is not its verdict
+            print(f"old rows: {path.name} not deleted ({exc})", flush=True)
+            continue
+        gone.append(path.name)
+    return gone
 
 
 def stash_rows(out: Path, sports: tuple[str, ...] = SPORTS) -> dict[str, Path]:
@@ -230,6 +274,12 @@ def main() -> int:
         print(f"settleability: exit {fit.returncode}", flush=True)
         if fit.returncode != 0:
             failed.append("settleability")
+    if not args.dry_run and not failed:
+        referenced = referenced_rows_dirs()
+        if referenced is None:
+            print("old rows: git grep failed, nothing deleted", flush=True)
+        gone = prune_rows(referenced)
+        print(f"old rows deleted: {', '.join(gone) or 'none'}", flush=True)
     return 1 if failed else 0
 
 

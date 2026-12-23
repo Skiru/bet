@@ -4,6 +4,9 @@ Pomiar zarejestrowany z góry (`docs/sofa/evidence/meta_prereg_2026-12-14.md`, p
 tylko do odczytu: nic nie zmienia tego, co się drukuje (zero zmian w `epochs`, w `config/`, w refitach).
 Stan: 25 rodzin, każda ze statusem końcowym; freeze `539d3ac0`; egzaminy z worktree w tym SHA (R9);
 dziennik egzaminów `docs/sofa/evidence/meta_exam_log.md`; surowe dane `data/measure_meta_2026-12-14/`.
+**Od 2026-12-23 badania nie da się powtórzyć na tych samych danych:** operator zgodził się skasować kopię bazy
+`data/refit_2026-12-09/sofa.db` oraz pliki `.pkl` i `.npz` powyżej 1 MB z katalogu badania. Notatki, manifesty i
+dzienniki zostały. Skrypty `measure_meta_*.py` nadal wskazują tę kopię, więc bez nowej nie ruszą.
 Delta = strata nowa minus stara (ujemna = lepiej), przedziały 95% bootstrap po meczach, rozwój (dev), poziom U (skład
 faktyczny) lub K (skład znany przed meczem).
 
