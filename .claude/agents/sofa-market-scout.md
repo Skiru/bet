@@ -5,7 +5,7 @@ tools: Read, Glob, Grep, Bash, WebFetch
 skills:
   - sofa-pipeline
 omitClaudeMd: true
-model: sonnet
+model: claude-opus-5-6
 effort: medium
 maxTurns: 100
 ---

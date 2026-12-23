@@ -41,12 +41,12 @@ D+1 05:00Z) (`sport_identity.day_window`).
 
 | agent | rola | model | pisze |
 |---|---|---|---|
-| `sofa-runner` | dzień jako podagent: czyta i wykonuje `sofa-day.md`, zwraca raport dnia | sesji | dane tylko przez skrypty |
-| `sofa-analyst-football` / `-tennis` | odczyt nóg ze swojego pliku `read_set`, weta + jeden odczyt na nogę | `sonnet` (operator 2026-12-01: koszt, usunięcia bez zmierzonej wartości) | **tylko swój raport** |
-| `sofa-analyst-sport` | to samo dla sportu mierzonego (hokej / kosz / siatka / CS2; w rundzie re-read kilka małych plików sportów naraz); tylko odczyty (strona, okres) | `sonnet` (operator 2026-10-26: koszt) | tylko swój raport |
-| `sofa-verifier` | adwersaryjna weryfikacja zbudowanego dnia; nogi, których by nie postawił, jako odczyty `author: "verifier"` | sesji | tylko swój raport |
-| `sofa-settler` | rozliczenie D-1, audyty, dziennik, opinia o refitowaniu (domyślnie „nie”) | `sonnet` | nic |
-| `sofa-market-scout` | czy da się postawić i czy warto tej ceny; ślepa plama `unmapped_markets` | `sonnet` | `runs/sofa/<d>/market_coverage.json` / `.md` przez `report_market_coverage.py` (gdy ich brak) |
+| `sofa-runner` | dzień jako podagent: czyta i wykonuje `sofa-day.md`, zwraca raport dnia | `claude-opus-5-6` | dane tylko przez skrypty |
+| `sofa-analyst-football` / `-tennis` | odczyt nóg ze swojego pliku `read_set`, weta + jeden odczyt na nogę | `claude-opus-5-6` | **tylko swój raport** |
+| `sofa-analyst-sport` | to samo dla sportu mierzonego (hokej / kosz / siatka / CS2; w rundzie re-read kilka małych plików sportów naraz); tylko odczyty (strona, okres) | `claude-opus-5-6` | tylko swój raport |
+| `sofa-verifier` | adwersaryjna weryfikacja zbudowanego dnia; nogi, których by nie postawił, jako odczyty `author: "verifier"` | `claude-opus-5-6` | tylko swój raport |
+| `sofa-settler` | rozliczenie D-1, audyty, dziennik, opinia o refitowaniu (domyślnie „nie”) | `claude-opus-5-6` | nic |
+| `sofa-market-scout` | czy da się postawić i czy warto tej ceny; ślepa plama `unmapped_markets` | `claude-opus-5-6` | `runs/sofa/<d>/market_coverage.json` / `.md` przez `report_market_coverage.py` (gdy ich brak) |
 
 - **Żaden agent nie ma `Write` ani `Edit`.** Przebieg, który potrzebuje
   edycji pliku, potrzebuje człowieka. Raport analityk i weryfikator zapisują
@@ -54,12 +54,11 @@ D+1 05:00Z) (`sport_identity.day_window`).
 - **Agenci nie dostają `CLAUDE.md`** (`omitClaudeMd: true` w każdym
   `sofa-*`). Ich wspólnym kontraktem jest wczytany skill `sofa-pipeline`;
   `CLAUDE.md` jest dla sesji głównej.
-- **Routing modeli:** `sofa-settler` i `sofa-market-scout` biegną na
-  `sonnet` (uruchamianie skryptów i raport; refit i tak wymaga zgody
-  operatora), wszyscy analitycy też - sport od 2026-10-26, piłka i tenis od
-  2026-12-01 (operator: koszt ~$200/mies.; ich usunięcia nie poprawiały
-  kuponu, audyt harnessu 2026-12-01). Weryfikator i runner - na modelu sesji
-  (bez linii `model:`).
+- **Model:** każdy `sofa-*` ma przypięte `model: claude-opus-5-6` (operator,
+  2026-12-23), więc nie zależy od modelu sesji. Wcześniej analitycy, settler
+  i market-scout biegli na `sonnet` (analitycy od 2026-10-26 / 2026-12-01
+  dla kosztu, ~$200/mies.; ich usunięcia nie poprawiały kuponu, audyt
+  harnessu 2026-12-01), a weryfikator i runner na modelu sesji.
 - **Effort i limit tur przypięte** (audyt harnessu 2026-12-01): każdy
   `sofa-*` ma `effort: medium` i `maxTurns` (~2x najdłuższego zmierzonego
   przebiegu: analityk piłki 160, tenisa 120, sportów 60, weryfikator 220,

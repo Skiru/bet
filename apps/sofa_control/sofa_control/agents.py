@@ -2,9 +2,9 @@
 
 K0 measured that ``claude -p --agent X`` runs X as the main thread with CLAUDE.md and
 the memory but WITHOUT its preloaded skills (``omitClaudeMd`` / ``skills`` ignored).
-So the panel starts a thin dispatcher session (Opus - the verifier has no ``model``
-and inherits it) whose only job is one Agent tool call with the prompt verbatim; the
-subagent then gets its whole frontmatter. The mechanical steps (merge_reads, rebuild,
+So the panel starts a thin dispatcher session (Opus) whose only job is one Agent tool
+call with the prompt verbatim; the subagent then gets its whole frontmatter, its pinned
+``model`` included. The mechanical steps (merge_reads, rebuild,
 day_status) stay with the panel.
 
 Never the bare mode (it skips the report-check hook); stdin is /dev/null (K0: without it

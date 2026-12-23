@@ -604,9 +604,10 @@ and a miss recorded before a rule's switch never blocks that rule.
   `sides.<side>.retirement` (`dossier.recent_retirement`: a singles match
   lost Retired / Walkover <= 14 days before, none completed since, also
   first on the web checklist), **checked by the code**
-  (`report_check.retirement_findings`). Every analyst runs on Sonnet -
-  sport from 10-26, football and tennis from 12-01 (operator: cost; their
-  removals measured no value, harness audit 12-01).
+  (`report_check.retirement_findings`). Every sofa agent is
+  pinned to `claude-opus-5-6` from 2026-12-23 (operator); before that every
+  analyst ran on Sonnet - sport from 10-26, football and tennis from 12-01
+  (cost; their removals measured no value, harness audit 12-01).
 - **Reads annotate, defects remove** (`epochs.READ_REMOVALS_ANNOTATE`,
   coupons built from 2026-12-02 00:00Z; ledger group "od 12-02"): a WATCH /
   NO_BET removes a leg only on a real `DEFEKT:` (`veto.defect_sourced`), a

@@ -5,6 +5,7 @@ tools: Bash, Read, Glob, Grep, Task, Agent
 skills:
   - sofa-pipeline
 omitClaudeMd: true
+model: claude-opus-5-6
 effort: medium
 maxTurns: 220
 ---

@@ -29,6 +29,7 @@ AGENTS = sorted((CLAUDE_DIR / "agents").glob("sofa-*.md"))
 CLAUDE_MD_MAX_BYTES = 30_000  # 26.2 KB on 2026-12-01 (was 82 KB)
 # body + every preloaded SKILL.md; football analyst 77 KB on 2026-12-01
 AGENT_PRELOAD_MAX_BYTES = 85_000
+AGENT_MODEL = "claude-opus-5-6"  # operator, 2026-12-23
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 
 
@@ -68,6 +69,10 @@ def test_a_sofa_agent_pins_its_effort_and_a_turn_stop(path: Path) -> None:
     assert front.get("effort") in EFFORTS, (
         f"{path.name}: no pinned effort - it inherits the session's, so its "
         "depth depends on how the operator started the session"
+    )
+    assert front.get("model") == AGENT_MODEL, (
+        f"{path.name}: model {front.get('model')!r} - every sofa agent runs on "
+        f"{AGENT_MODEL}; without the line it inherits the session's"
     )
     turns = front.get("maxTurns")
     assert isinstance(turns, int) and 40 <= turns <= 400, (

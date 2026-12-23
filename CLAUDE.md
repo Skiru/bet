@@ -178,7 +178,7 @@ never cached as a verified name.
   or veto removes only on a real `DEFEKT:` (a veto also as
   `SAMPLE_UNINFORMATIVE`) - any other stays printed as `read_flag`, an
   annotation (T-READ-FLAG-FORWARD; judgement removals 10-27..11-30 ROI +9.2%
-  vs -4.7% kept). Analysts run on Sonnet (football / tennis from 12-01). A
+  vs -4.7% kept). Every sofa agent runs on Opus 5.6 (from 12-23). A
   removal names a dated fact newer than the price (`[WEB: ..., publ. ...]`),
   an artifact defect (`DEFEKT:`), or - a WATCH only, checked by the code - a
   football `RYNEK:` driver row or a tennis `KRECZ:`; h2h, form, table, a
