@@ -133,16 +133,21 @@ def player_legs_would_print(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     (P, ODDS) at all - else every assertion below would be vacuous. The
     gates are under test, not the evidence: the two markets' own keys and
     price bands are left out (2026-10-18: the morning refresh capped the
-    right foot's 1.00-1.30 band at 0.615), so they read the pooled offset."""
-    evidence_without(tmp_path / "evidence", monkeypatch, (SHOTS, RIGHT_FOOT))
+    right foot's 1.00-1.30 band at 0.615), so they read the pooled offset.
+    So are goals_total, the builder's second leg, and the pooled band "*"
+    (2026-12-23: the refresh put that leg below the floor and the builder
+    was gone)."""
+    evidence_without(tmp_path / "evidence", monkeypatch,
+                     (SHOTS, RIGHT_FOOT, "goals_total", "*"))
     cal = dataclasses.replace(Calibration.load(), gap_shrink_k=0.0,
                               cap_market_by_thin=True, cap_pool_by_neighbour=True)
     evidence = LineEvidence.load(v2=True, bucket_deff=True)
-    for market in (SHOTS, RIGHT_FOOT):
-        hit = cal.realised(market, P, "football", "OVER", None)
-        got = evidence.read("football", evidence_key(f"{market}|OVER"), P, hit, ODDS)
-        assert got is not None and got.value >= 0.70 and got.value * ODDS >= 0.90, (
-            f"precondition: {market} OVER at p {P} / {ODDS} no longer prints ({got})")
+    for market, p, odds in ((SHOTS, P, ODDS), (RIGHT_FOOT, P, ODDS),
+                            ("goals_total", 0.72, 1.40)):
+        hit = cal.realised(market, p, "football", "OVER", None)
+        got = evidence.read("football", evidence_key(f"{market}|OVER"), p, hit, odds)
+        assert got is not None and got.value >= 0.70 and got.value * odds >= 0.90, (
+            f"precondition: {market} OVER at p {p} / {odds} no longer prints ({got})")
 
 
 def _by_id(legs: list[dict[str, Any]], market: str) -> dict[int, dict[str, Any]]:
