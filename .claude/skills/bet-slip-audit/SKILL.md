@@ -218,8 +218,8 @@ second slip of the day never collides with the first); `<HHMM>` of `--md-out`
    the knapsack re-optimises globally, so a replacement rarely comes from it.)
 2. **Done** when it prints "Każda noga kuponów ma KEEP analityka" (every
    leg kept by this slip's own read within 3 h; a morning or older KEEP is
-   listed to read again) - go to the
-   answer. No slip at all ("do przeczytania: nic - brak kuponu"): answer with
+   listed to read again) - go to
+   step 5, then the answer. No slip at all ("do przeczytania: nic - brak kuponu"): answer with
    the first line and stop. Otherwise, for each `read_set_slip_<sport>.json`
    it lists, spawn that sport's analyst (`sofa-analyst-football` /
    `sofa-analyst-tennis` / `sofa-analyst-sport` with the sport named) in the
@@ -228,6 +228,10 @@ second slip of the day never collides with the first); `<HHMM>` of `--md-out`
    ```
    date <d>; run_id -; sport <s>; read set: runs/sofa/<d>/read_set_slip/read_set_slip_<s>.json; write your report to: runs/sofa/<d>/<d>_analiza_<s>_kupon_<hhmm>_<round>.md; kupon z czatu - waliduj z --slip; gdy powód dotyczy zmiennej, nie progu, daj odczyt dla progu, który czytasz
    ```
+   Before spawning, keep each file (the next build deletes it; step 5 may need
+   it): `mkdir -p runs/sofa/<d>/read_set_slip/kept && cp
+   runs/sofa/<d>/read_set_slip/read_set_slip_<s>.json
+   runs/sofa/<d>/read_set_slip/kept/<HHMM>_<s>.json`.
 3. Merge what each analyst wrote - **the path on its `raport:` line**, never
    the one you named (it writes `_r<n>` on a collision):
    `merge_reads.py --date <d> --slip --author analyst --report <path> [--report ...] --read-set <each read_set_slip_<sport>.json>`.
@@ -242,6 +246,29 @@ second slip of the day never collides with the first); `<HHMM>` of `--md-out`
    this slip's read kept, and takes a leg still to read only when those
    cannot reach the target (operator 2026-10-21), then lists its unread legs. After round 3, name every leg still unread as
    unread; never present one as read.
+5. **Judge the whole slip** (main session, operator 2026-11-19 / 2026-12-16;
+   before any answer, also after the last round). Open every slip leg's
+   section in its report - not the summary line - and write
+   `runs/sofa/<d>/slips/<HHMM>_ocena.md`: per leg Superbet's words, measured
+   chance vs 1/odds, centre vs line, the strongest reason against from the
+   report, the label, and **biorę / nie biorę** with why; then "najsłabsza
+   noga" of each slip (the lowest measured chance) and every leg shared by two
+   slips of the day. Check:
+   - the label against the contract (the sport skill's "Stability") and
+     against the report's own text - a risk named there that the contract
+     calls CHWIEJNA under a STABILNA label is a contradiction;
+   - like legs alike: the same market and near line, or the same reason, with
+     different labels in this request's reports is a contradiction.
+   A contradiction goes back once to that sport's analyst: write the kept
+   legs in question to `read_set_slip/kept/<HHMM>_<s>_ponownie.json`, use step
+   2's prompt with that path, the next `_<round>` and one added line
+   `sprzeczność do rozstrzygnięcia: <noga> - <co się nie zgadza>`; merge
+   (step 3) and build again (step 1). This re-read is outside the 3 rounds; a
+   leg the rebuild brings in is read and judged too. Never edit a label or a
+   read by hand. A leg still "nie biorę" without a removal fact stays the
+   script's leg: say "nie biorę" and why beside it and offer the operator the
+   swap - never drop it silently. This judgement is consistency, not an
+   edge: the label has not separated good legs from bad at one price.
 
 **Relay** (Polish): line 1 = the script's first line (the "say no first"
 answer: how many of the requested slips the day gives, or "Na ~X trzeba N
@@ -251,7 +278,8 @@ nóg ..."); line 2 = the script's money line ("Oczekiwany zwrot po podatku ≈
 words, start in local time (⚠ within 45 min), measured chance beside 1/odds,
 "pewność < 1/kurs", marża, zestawienie, the header's
 chance vs 1/price and its money line ("wygrana zwraca mniej niż gotówka" on a
-single below 1.136), "Cel ~X NIE osiągnięty" where printed, a builder's "<product>
+single below 1.136), step 5's biorę / nie biorę per leg with the reason and
+each slip's "najsłabsza noga", "Cel ~X NIE osiągnięty" where printed, a builder's "<product>
 iloczyn" with the 0.85-0.99 line, the `--md-out` path (in /kupon also its iCloud
 copy: `sync_slip_icloud.py --date <d> --slip <HHMM>`, the copy's line or why not), the read
 ("KEEP" = read for this slip within 3 h; "KEEP (10:42)" = a slip read of an

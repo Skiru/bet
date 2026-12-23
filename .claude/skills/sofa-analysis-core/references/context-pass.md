@@ -171,6 +171,7 @@ prints:
 | `USUNIĘCIE SZEROKIE` | (reports of days from 2026-12-02, `report_check.STRICT_REMOVALS_DATE`) a WATCH / NO_BET with a null `market`, `subject` or `direction` - name the leg (`subject` "" for a leg without a side; a null `line` is allowed) | **tak** |
 | `FAKT STARSZY NIŻ CENA` | (reports of days from 2026-12-02) a removal / veto resting only on `[WEB: …]` facts all published before D-1 - the price knew them | **tak** |
 | `STABILNOŚĆ` / `STABILNOŚĆ BEZ POWODU` | a read without `stability` (STABILNA / CHWIEJNA / BRAK_PODSTAW) / without `stability_reason` | **tak** |
+| `STABILNOŚĆ SPRZECZNA` | (reports of days from 2026-12-16) STABILNA on a tennis `games_total` at 21.5 / 22.5, or on one without its `line` - a tie-break decides it, so CHWIEJNA; the verdict stays | **tak** |
 
 "tak" = `merge_reads.py` refuses the whole report (exit 2, "nothing merged");
 "nie" = the PostToolUse hook sends the report back, the merge would stand.

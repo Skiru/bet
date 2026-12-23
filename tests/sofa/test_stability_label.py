@@ -94,6 +94,53 @@ def test_findings_require_stability_only_when_asked() -> None:
             if f.startswith("STABILNOŚĆ")]
 
 
+# the leg behind the rule: Fu - Storch 2026-12-15, 22.5 read STABILNA, 23 games
+GAMES = {**READ, "market": "games_total", "line": 22.5, "stability": "STABILNA",
+         "stability_reason": "Próbka zgodna z centrum, trend płaski."}
+
+
+@pytest.mark.parametrize(("kw", "hits"), [
+    ({}, 1),
+    ({"direction": "OVER"}, 1),
+    ({"line": 21.5}, 1),
+    ({"line": None}, 1),                              # a family read hides the rung
+    ({"stability": "CHWIEJNA"}, 0),
+    ({"stability": "BRAK_PODSTAW"}, 0),
+    ({"line": 20.5}, 0),
+    ({"line": 23.5}, 0),
+    ({"market": "sets_total", "line": 2.5}, 0),
+    ({"market": "goals_total", "line": 22.5}, 0),
+])
+def test_stable_games_total_near_22_contradicts_the_contract(
+        kw: dict[str, Any], hits: int) -> None:
+    found = report_check.stability_contradictions([{**GAMES, **kw}])
+    assert len(found) == hits
+    assert all(f.startswith("STABILNOŚĆ SPRZECZNA") for f in found)
+    assert all(f.startswith(BLOCKING_FINDINGS) for f in found)  # merge refuses
+
+
+def test_contradiction_binds_reports_from_its_day() -> None:
+    def hit(day: str) -> bool:
+        return any(f.startswith("STABILNOŚĆ SPRZECZNA") for f in report_check.findings(
+            _report([GAMES]), day, stability=True))
+    assert not hit("2026-12-15")  # an older report re-merged keeps its rules
+    assert hit(report_check.STABILITY_TIEBREAK_DATE)
+    assert hit("2026-12-17")
+
+
+def test_kupon_contract_judges_the_whole_slip() -> None:
+    root = Path(__file__).resolve().parents[2] / ".claude"
+    skill = (root / "skills/bet-slip-audit/SKILL.md").read_text(encoding="utf-8")
+    command = (root / "commands/kupon.md").read_text(encoding="utf-8")
+    tennis = (root / "skills/tennis-analysis/SKILL.md").read_text(encoding="utf-8")
+    assert "**Judge the whole slip**" in skill and "_ocena.md" in skill
+    # "Done" leads to the judgement, never straight to the answer
+    assert "step 5, then the answer" in skill
+    for text in (skill, command):
+        assert "biorę" in text and "nie biorę" in text and "najsłabsza noga" in text
+    assert "21.5 / 22.5" in tennis and "STABILNOŚĆ SPRZECZNA" in tennis
+
+
 def test_required_from_the_switch_clock_and_day(
         monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(epochs, "STABILITY_LABEL_FROM_UTC",

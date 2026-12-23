@@ -2976,7 +2976,10 @@ niego 08).
   chwili ma `stability` (`STABILNA` / `CHWIEJNA` / `BRAK_PODSTAW` - czy
   zmienna, którą rozlicza noga, jest dziś przewidywalna) i jedno zdanie
   `stability_reason`; bez nich hook odsyła raport (`STABILNOŚĆ:`), a
-  merge_reads go odrzuca. Gdy czytający się różnią, wygrywa CHWIEJNA
+  merge_reads go odrzuca. Od raportów z 2026-12-16 odrzuca też STABILNA przy
+  tenisowej sumie gemów 21.5 / 22.5 albo bez linii (`STABILNOŚĆ SPRZECZNA`:
+  decyduje tie-break; to spójność etykiety, nie zmierzona przewaga).
+  Gdy czytający się różnią, wygrywa CHWIEJNA
   (`veto.leg_stability`). Widać ją w PDF (`read_label`), w HTML (znacznik,
   filtry „chwiejne” / „stabilne”) i w kolumnie „czytana” /kupon („KEEP ·
   chwiejna: <powód>”); dziennik ma `by_stability`, audyt 7i - tabelę

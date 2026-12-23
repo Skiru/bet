@@ -637,7 +637,12 @@ and a miss recorded before a rule's switch never blocks that rule.
   and a one-sentence `stability_reason` (`contracts.LegRead`);
   `report_check` `STABILNOŚĆ:` sends a report without them back and
   `merge_reads.py` refuses it; an older day's report re-merged keeps its
-  rules. CHWIEJNA wins when readers disagree (`veto.leg_stability`). Shown
+  rules. From reports of 2026-12-16 (`report_check.STABILITY_TIEBREAK_DATE`)
+  STABILNA on a tennis `games_total` at 21.5 / 22.5 or without its line is
+  refused (`STABILNOŚĆ SPRZECZNA`: a tie-break decides it; 12-15 Fu - Storch,
+  the one STABILNA of nine 22.5 reads) - consistency with the contract, not a
+  measured edge.
+  CHWIEJNA wins when readers disagree (`veto.leg_stability`). Shown
   on the PDF (`read_label`), the HTML (tag, filters "chwiejne" /
   "stabilne") and the /kupon md "czytana" column ("KEEP · chwiejna:
   <powód>"); the ledger rows carry `by_stability`, 7i a stability table,

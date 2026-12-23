@@ -241,6 +241,15 @@ def fact_sourced(reason: str) -> bool:
 
 
 SECTION_REPORT = "sekcja"
+# tennis-analysis "Stability": a match games total whose line sits near 22 is
+# decided by a tie-break (7-6 6-4 = 23, 7-5 6-4 = 22), so it is CHWIEJNA by
+# the contract. On 2026-12-15 one of nine recorded 22.5 reads said STABILNA
+# (Fu - Storch, 6-7 4-6 = 23) and `/kupon ... bez chwiejnych` kept the leg on
+# that label. Binds reports of days from STABILITY_TIEBREAK_DATE; the label
+# still moves no confidence and removes nothing from the coupon.
+STABILITY_TIEBREAK_DATE = "2026-12-16"
+TIEBREAK_MARKET = "games_total"
+TIEBREAK_LINES = (21.5, 22.5)
 
 
 def report_kind(name: str) -> dict[str, Any]:
@@ -303,6 +312,30 @@ def stability_findings(reads: Iterable[Mapping[str, Any]]) -> list[str]:
     return out
 
 
+def stability_contradictions(reads: Iterable[Mapping[str, Any]]) -> list[str]:
+    """A STABILNA label the contract itself calls CHWIEJNA: a tennis match
+    games total with its line near 22 (TIEBREAK_LINES). A family read
+    (`line` null) may hide such a rung, so STABILNA there needs its lines."""
+    out: list[str] = []
+    for r in reads:
+        if r.get("market") != TIEBREAK_MARKET or r.get("stability") != "STABILNA":
+            continue
+        line = r.get("line")
+        label = (f"{r.get('sofascore_event_id')} {TIEBREAK_MARKET} {line} "
+                 f"{r.get('direction')}")
+        if line is None:
+            out.append(
+                f"STABILNOŚĆ SPRZECZNA: {label}: STABILNA bez linii może objąć próg "
+                "21.5 / 22.5, o którym decyduje tie-break - daj osobny odczyt z "
+                "`line` dla każdego progu")
+        elif float(line) in TIEBREAK_LINES:
+            out.append(
+                f"STABILNOŚĆ SPRZECZNA: {label}: suma gemów z linią przy 22 zależy od "
+                "tie-breaka (7-6 6-4 = 23), więc to CHWIEJNA (tennis-analysis "
+                "„Stability”) - popraw etykietę i `stability_reason`; werdykt zostaje")
+    return out
+
+
 def findings(
     text: str, day: str | None = None, *, verifier: bool = False,
     sport: str | None = None,
@@ -347,6 +380,8 @@ def findings(
         stability = stability_required(day)
     if stability:
         out += stability_findings(reads)
+        if day is None or day >= STABILITY_TIEBREAK_DATE:
+            out += stability_contradictions(reads)
     tags = WEB_TAG.findall(text)
     undated = [t for t in tags if not DATED.search(t)]
     if undated:

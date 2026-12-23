@@ -195,7 +195,11 @@ tie-breaks (two big servers, a line at x.5 near 12 / 22); aces / double
 faults of a player with a spread sample or a new serve issue; ITF / class
 mixing in the sample. `STABILNA`: the same surface and format, both
 players' recent matches normal, a clear margin on serve / return to the
-line.
+line. A match `games_total` at 21.5 / 22.5 is **always** CHWIEJNA (7-6 6-4 =
+23: one tie-break settles it): `STABILNA` there, or on a family read without
+its `line`, is refused (`STABILNOŚĆ SPRZECZNA`, reports from 2026-12-16).
+Judge like legs alike: the same reason (3 matches in 7 days, the line within
+~1.5 games of the centre) gives the same label in every match of the report.
 
 ## Tennis output requirements
 

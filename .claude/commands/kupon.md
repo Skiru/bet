@@ -70,6 +70,11 @@ analysts' reports at `runs/sofa/<date>/<date>_analiza_<sport>_kupon_<hhmm>_<roun
 --read-set <file>` - every step as the skill states it. Narrate a line per
 step.
 
+**No answer before step 5, "Judge the whole slip"**: every leg's report
+section read by you, `runs/sofa/<date>/slips/<HHMM>_ocena.md` written (biorę /
+nie biorę per leg with why, the najsłabsza noga of each slip, like legs
+compared), and a label that contradicts its report sent back to the analyst.
+
 - The window starts less than 30 min from now: warn in the answer's second
   line (legs that start while the analysts read drop out) and go on. A leg
   marked ⚠ starts within 45 min (a read round takes 20-30 min): name it.
@@ -109,7 +114,8 @@ its money line, "wygrana zwraca mniej niż gotówka" on a single below 1,136,
 with `--builders` a builder's "<product> iloczyn", the builders' measured
 line and "Superbet płacił 0,85-0,99 iloczynu (28.10)"), the reads, what fell
 out and what replaced it (also "bez próbki meczu" / "mikropróbka" /
-"kurs urósł > 2%" from the Odrzucone line), unread legs named as unread, the
+"kurs urósł > 2%" from the Odrzucone line), your biorę / nie biorę per leg
+with why and each slip's najsłabsza noga, unread legs named as unread, the
 `--md-out` path, and - for a slip answered more than ~30 min before its
 first start - "przed postawieniem puść /kupon jeszcze raz: kurs może urosnąć
 później" (31.10: Bernau 1.52 → 1.65 in the last 26 min). The pool and the
