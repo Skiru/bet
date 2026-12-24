@@ -186,6 +186,22 @@ def test_side_of_a_club_reads_its_own_name_before_shared_affixes() -> None:
     assert determine_side("fc", _fixture("FC Basel", "FC Zürich")) is None
 
 
+def test_club_city_that_is_the_rivals_name_keeps_its_own_side() -> None:
+    # 2026-12-24: "dinamo city tirana" was priced on KF Tirana - "dinamo" and
+    # "city" are generic words, so the core was "tirana"
+    from scripts.sofa.run_sheet import determine_side
+
+    for subject, home, away, side in (
+        ("dinamo city tirana", "Dinamo City", "KF Tirana", "side_a"),
+        ("dinamo city tirana", "KF Tirana", "Dinamo City", "side_b"),
+        ("kf tirana", "Dinamo City", "KF Tirana", "side_b"),
+        ("al ahli manama", "Manama", "Al Ahli", "side_b"),
+        # the longer name still wins when it is the subject's
+        ("real madrid castilla", "Real Madrid", "Real Madrid Castilla B", "side_b"),
+    ):
+        assert determine_side(subject, _fixture(home, away)) == side, subject
+
+
 def test_initials_joined_player_name_found_in_box() -> None:
     # 2026-10-23..25: "PJ Washington" / "Washington, P.J" beside Sofascore's
     # "P.J. Washington Jr." left 8 NBA lines UNMATCHED

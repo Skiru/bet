@@ -847,6 +847,24 @@ def _core_name(name: str) -> str:
     return " ".join(core) if core else name
 
 
+def _full_name_side(subject: str, home: str, away: str) -> str | None:
+    """The side whose WHOLE name stands in the subject, when the subject also
+    carries more words of that side alone than of the other side alone.
+
+    Superbet adds the city to a club's name and the city can be the rival's
+    name: "dinamo city tirana" against Dinamo City - KF Tirana (2026-12-24).
+    "dinamo" and "city" are generic words, so the core tokens left "tirana"
+    and every Dinamo City row was priced on KF Tirana.
+    """
+    sub, h, a = set(subject.split()), set(home.split()), set(away.split())
+    home_only, away_only = len(sub & (h - a)), len(sub & (a - h))
+    if h and h <= sub and home_only > away_only:
+        return "side_a"
+    if a and a <= sub and away_only > home_only:
+        return "side_b"
+    return None
+
+
 def determine_side(subject: str, fixture: Fixture) -> str | None:
     """Which side a per-participant market belongs to, or None if unclear.
 
@@ -884,7 +902,10 @@ def determine_side(subject: str, fixture: Fixture) -> str | None:
             _core_name(subject_norm), _core_name(away_norm))
         if (max(core_home, core_away) >= SIDE_MATCH_THRESHOLD
                 and abs(core_home - core_away) >= SIDE_MATCH_MARGIN):
-            return "side_a" if core_home > core_away else "side_b"
+            # The whole name of one side in the subject outranks the core; it
+            # only corrects a side the core chose, never names a new one.
+            return _full_name_side(subject_norm, home_norm, away_norm) or (
+                "side_a" if core_home > core_away else "side_b")
     home_score = fuzz.token_sort_ratio(subject_norm, home_norm)
     away_score = fuzz.token_sort_ratio(subject_norm, away_norm)
 
