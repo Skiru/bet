@@ -305,7 +305,7 @@ def test_the_ledger_opens_an_epoch_on_12_10() -> None:
     from scripts.sofa import audit_ledger
 
     group = audit_ledger.epoch_group
-    assert audit_ledger.EPOCH_GROUPS[-1] == "od 12-10"
+    assert audit_ledger.EPOCH_GROUPS[-3] == "od 12-10"
     assert audit_ledger.JOINT_CENTRES_V2_EPOCH_FROM_DATE == (
         epochs.DERIVED_MARGINAL_CENTRES_V2_FROM_UTC.strftime("%Y-%m-%d")
         if epochs.DERIVED_MARGINAL_CENTRES_V2_FROM_UTC else None)

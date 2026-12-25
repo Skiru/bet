@@ -449,6 +449,10 @@ def test_no_pipeline_stage_reads_the_simulator() -> None:
         # epochs.SCHEDULE_TERM's line-evidence backfill (the simulator's
         # lines at the corrected centres)
         REPO / "scripts/sofa/backfill_schedule_term_p.py",
+        # epochs.FOOTBALL_CORNER_COMBOS: the goals-and-corners statements read
+        # off SHEET's simulated matches, and their measurement
+        REPO / "src/bet/sofa/football_corner_combos.py",
+        REPO / "scripts/sofa/measure_corner_combos.py",
     }
     hits = [
         p

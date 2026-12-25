@@ -63,6 +63,7 @@ from bet.sofa import (  # noqa: E402
     football_sim_curves,
     live_only_curves,
     schedule_term_evidence,
+    statement_curves,
     tennis_point_curves,
     vb_point_pricer,
 )
@@ -446,6 +447,12 @@ def main() -> int:
             *(r for r in sheet_rows(runs_dir, live_days, sim_cal, p_for=sim_p_for)
               if football_sim_curves.ours(str(r["key"])))])
         football_sim_curves.merge_evidence(fitted, sim_fit)
+    # epochs.FOOTBALL_CORNER_COMBOS / TENNIS_AFTER_GAMES: likewise - their own
+    # entries from their backfilled lines and, from the switch's day on, their
+    # settled rows, against their own curves (bet.sofa.statement_curves)
+    statement_lines = statement_curves.add_evidence(
+        fitted, cal, args.before, days,
+        lambda live, own: sheet_rows(runs_dir, live, own))
     # epochs.SCHEDULE_TERM: 1X2 / DNB / DC / score markets / first goal at
     # the corrected p (rows before the switch from the backfill, from it
     # their own p_central), merged over the pooled fit's entries
@@ -501,6 +508,9 @@ def main() -> int:
             # path markets (football_sim_curves.BACKFILL)
             "football_sim_backfill": (
                 None if sim_lines is None else len(sim_lines)),
+            # epochs.FOOTBALL_CORNER_COMBOS / TENNIS_AFTER_GAMES: backfilled
+            # graded lines per family; absent while off
+            **({"statement_backfill": statement_lines} if statement_lines else {}),
             # epochs.SCHEDULE_TERM: corrected p of the in-scope football
             # lines before the switch (schedule_term_evidence.BACKFILL);
             # absent while off

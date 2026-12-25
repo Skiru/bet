@@ -242,6 +242,19 @@ and a miss recorded before a rule's switch never blocks that rule.
   `data/line_evidence/football_sim_lines.jsonl.gz`. Only
   `team_scores_both_halves` UNDER and `half_goals_combo` OVER reach 0.70;
   minute bands are not wired (not reliably settleable). Hold-out: model-state.md.
+- **Ready-made statements from 2026-12-25 12:30Z** (operator's order into the
+  built day, 12-25 mixed; `bet.sofa.statement_curves`):
+  `FOOTBALL_CORNER_COMBOS_FROM_UTC` - Superbet's own goals-and-corners ";"
+  statements, ONE odd at Superbet's price, never a product and never a builder
+  leg (seven shapes, `epochs.FOOTBALL_CORNER_COMBO_MARKETS`,
+  `bet.sofa.football_corner_combos`; both wordings "rz.rożnych" / "rzutów
+  rożnych"; every part must name one side): p = the share of the minute
+  simulator's matches with corners the whole statement holds in; no goals or
+  half-corners centre = no row; graded on the 90-minute goals and corners, a
+  lead from the goal order. `TENNIS_AFTER_GAMES_FROM_UTC` - "1. / 2. set - 1X2
+  po 2 / 4 / 6 gemach" (`bet.sofa.tennis_after_games`): the point model's holds;
+  graded from `/point-by-point`, fetched by SETTLE once per match with such a
+  row. Each family reads only its own curve file and its own evidence entries.
 - **Football schedule term from 2026-11-09 11:30Z** (`SCHEDULE_TERM_FROM_UTC`,
   moved by the operator from 11-10 00:00Z into the built day; 11-09 mixed;
   `schedule_term_v1`; the one pre-registered exam of 2026-11-09, spec

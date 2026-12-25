@@ -86,7 +86,7 @@ def test_ledger_opens_an_epoch_on_12_08() -> None:
     group = audit_ledger.epoch_group
     # 12-08 became mixed when the stat-market audit's THIN lift moved into
     # the built day (audit_ledger.STAT_AUDIT_1208_MIXED_DATE); 12-09 opens
-    assert audit_ledger.EPOCH_GROUPS[-3:-1] == ("12-08 mieszany", "od 12-09")
+    assert audit_ledger.EPOCH_GROUPS[-5:-3] == ("12-08 mieszany", "od 12-09")
     assert audit_ledger.PRICE_GAP_K800_EPOCH_FROM_DATE == (
         epochs.PRICE_GAP_SHRINK_K_800_FROM_UTC.strftime("%Y-%m-%d")
         if epochs.PRICE_GAP_SHRINK_K_800_FROM_UTC else None)

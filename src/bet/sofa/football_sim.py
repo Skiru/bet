@@ -638,6 +638,8 @@ class SimResult:
     last_goal: IntArray  # -1 none, 0 home, 1 away
     # metric -> (2 halves, 2 sides, N) counts; absent metric = no centre
     counts: dict[str, IntArray] = field(default_factory=dict)
+    # (2 sides, N): the side led at some minute of the match
+    led: BoolArray = field(default_factory=lambda: np.zeros((2, 0), dtype=np.bool_))
 
 
 def _poisson_from_uniform(u: FloatArray, lam: FloatArray) -> IntArray:
@@ -689,16 +691,18 @@ def _goal_path(
     red_base: tuple[float, float],
     rng: np.random.Generator,
     n: int,
-) -> tuple[IntArray, IntArray, IntArray, IntArray, FloatArray, FloatArray]:
+) -> tuple[IntArray, IntArray, IntArray, IntArray, FloatArray, FloatArray,
+           BoolArray]:
     """Goals and reds per (half, side, sim), first / last goal side, first
-    goal minute, and the state fractions per (half, side, COUNT_STATE[:4],
-    sim)."""
+    goal minute, the state fractions per (half, side, COUNT_STATE[:4], sim)
+    and whether each side ever led."""
     goals = np.zeros((2, 2, n), dtype=np.int64)
     reds = np.zeros((2, 2, n), dtype=np.int64)
     first = np.full(n, -1, dtype=np.int64)
     last = np.full(n, -1, dtype=np.int64)
     first_min = np.full(n, np.nan)
     frac = np.zeros((2, 2, 4, n))
+    led = np.zeros((2, n), dtype=np.bool_)
     gh = np.zeros(n, dtype=np.int64)
     ga = np.zeros(n, dtype=np.int64)
     rh = np.zeros(n, dtype=np.int64)
@@ -755,6 +759,8 @@ def _goal_path(
                 last = np.where(scored, who_last, last)
             gh += new_h
             ga += new_a
+            led[0] |= gh > ga
+            led[1] |= ga > gh
             rh += red_h
             ra += red_a
             goals[half - 1, 0] += new_h
@@ -762,7 +768,7 @@ def _goal_path(
             reds[half - 1, 0] += red_h
             reds[half - 1, 1] += red_a
         frac[half - 1] /= played
-    return goals, reds, first, last, first_min, frac
+    return goals, reds, first, last, first_min, frac, led
 
 
 def _frailties(params: SimParams, rng: np.random.Generator, n: int) -> FloatArray:
@@ -809,7 +815,7 @@ def simulate(
     if gf > 0:
         base_h = base_h * rng.gamma(1.0 / gf, gf, n)
         base_a = base_a * rng.gamma(1.0 / gf, gf, n)
-    goals, reds, first, last, first_min, frac = _goal_path(
+    goals, reds, first, last, first_min, frac, led = _goal_path(
         params, (base_h, base_a), _red_base(params, centres), rng, n
     )
     res = SimResult(
@@ -819,6 +825,7 @@ def simulate(
         first_goal=first,
         first_goal_minute=first_min,
         last_goal=last,
+        led=led,
     )
     frail = _frailties(params, rng, n)
     for metric, halves in centres.halves.items():

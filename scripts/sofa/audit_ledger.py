@@ -154,7 +154,7 @@ EPOCH_GROUPS = ("do 10-04", "10-05 rano", "stats_only", "od 10-09", "od 10-12",
                 "11-06 mieszany", "od 11-07", "od 11-08",
                 "11-09 mieszany", "od 11-10", "od 11-22", "od 12-02",
                 "12-04 mieszany", "od 12-05", "12-08 mieszany", "od 12-09",
-                "od 12-10")
+                "od 12-10", "12-25 mieszany", "od 12-26")
 REFIT_EPOCH_FROM_DATE = "2026-10-09"
 PLAYER_EPOCH_FROM_DATE = "2026-10-12"
 REFIT_1013_MIXED_DATE = "2026-10-13"
@@ -377,10 +377,22 @@ STAT_AUDIT_EPOCH_FROM_DATE = "2026-12-09"
 # fouls / offsides joints read the sides' marginal centres, with their
 # key-limited curves in .next.2026-12-10.json - a new epoch.
 JOINT_CENTRES_V2_EPOCH_FROM_DATE = "2026-12-10"
+# epochs.FOOTBALL_CORNER_COMBOS / TENNIS_AFTER_GAMES (2026-12-25 12:30Z, into
+# the built day on the operator's order, docs/sofa/history/
+# RAPORT_RYNKI_NIEODCZYTANE_2026-12-25.md): Superbet's goals-and-corners
+# statements and the tennis lead after N games join the coupon with their own
+# curves - 12-25 is mixed (the legs printed before stay locked), from 12-26 a
+# new epoch. The other markets' numbers do not move.
+STATEMENTS_1225_MIXED_DATE = "2026-12-25"
+STATEMENTS_EPOCH_FROM_DATE = "2026-12-26"
 
 
 def epoch_group(row: dict[str, Any]) -> str:
     if row.get("epoch") == "stats_only":
+        if str(row.get("date", "")) >= STATEMENTS_EPOCH_FROM_DATE:
+            return "od 12-26"
+        if str(row.get("date", "")) == STATEMENTS_1225_MIXED_DATE:
+            return "12-25 mieszany"
         if str(row.get("date", "")) >= JOINT_CENTRES_V2_EPOCH_FROM_DATE:
             return "od 12-10"
         if str(row.get("date", "")) >= STAT_AUDIT_EPOCH_FROM_DATE:

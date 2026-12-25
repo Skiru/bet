@@ -448,6 +448,14 @@ def _football_tennis(leg: Mapping[str, Any], sides: Sides | None
     from bet.sofa import football_sim_markets as fsim
     if market in fsim.MARKETS:
         return fsim.superbet_words(market, subject, direction, sides)
+    # epochs.FOOTBALL_CORNER_COMBOS / TENNIS_AFTER_GAMES
+    from bet.sofa import football_corner_combos as fcc
+    from bet.sofa import tennis_after_games as tag
+    if market in fcc.MARKETS and direction == "OVER":
+        return fcc.superbet_words(market, subject, sides)
+    if market in tag.MARKETS and direction == "OVER":
+        return tag.superbet_words(
+            market, subject if subject == tag.DRAW else _name(subject, sides))
 
     if market in ("match_won_for", "set1_won_for", "set2_won_for") \
             and sides is not None and direction in _OU:

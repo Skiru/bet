@@ -52,6 +52,8 @@ from bet.sofa.epochs import football_player_coverage
 from bet.sofa.errors import CircuitOpenError, ProviderError
 from bet.sofa.football_1x2_dnb import DNB_DRAW_REFUND
 from bet.sofa.football_1x2_dnb import MARKETS as RESULT_1X2_DNB_MARKETS
+from bet.sofa.football_corner_combos import MARKETS as CORNER_COMBO_MARKETS
+from bet.sofa.football_corner_combos import combo_value
 from bet.sofa.football_incidents import INCIDENT_MARKETS, incident_value
 from bet.sofa.football_result import DOUBLE_CHANCE
 from bet.sofa.football_score_markets import MARKETS as SCORE_MARKETS
@@ -85,7 +87,7 @@ from bet.sofa.players import (
     started,
 )
 from bet.sofa.resolve import NAME_MATCH_THRESHOLD, name_score
-from bet.sofa.samples import fetch_lineups, fetch_shotmap
+from bet.sofa.samples import fetch_lineups, fetch_point_by_point, fetch_shotmap
 from bet.sofa.settle import (
     AWARDED,
     CANCELED,
@@ -107,6 +109,9 @@ from bet.sofa.settle import (
 from bet.sofa.settle import settle as settle_value
 from bet.sofa.shot_detail import METRICS as SHOT_DETAIL_METRICS
 from bet.sofa.stage import current_stage, set_stage
+from bet.sofa.tennis_after_games import DRAW as AFTER_GAMES_DRAW
+from bet.sofa.tennis_after_games import MARKETS as AFTER_GAMES_MARKETS
+from bet.sofa.tennis_after_games import POINT_BY_POINT_GAPS, after_games_value
 from bet.sofa.tennis_sets import (
     SET_MARKETS,
     SET_SCORE,
@@ -393,6 +398,50 @@ def _settle_sim_market(
     half-time and 90-minute score, the goal incidents only for the first goal
     of the first half), or why not; graded at line 0.5."""
     value = sim_value(row["market"], row["subject"] or "", event, incidents)
+    if isinstance(value, str):
+        return f"{row['market']}:{value}"
+    return value, settle_value(value, row["line"], row["direction"])
+
+
+def _settle_corner_combo(
+    row: dict[str, Any], event: dict[str, Any],
+    flat: dict[str, dict[str, tuple[float, float]]],
+    incidents: dict[str, Any] | None,
+) -> tuple[float, str] | str:
+    """(actual, outcome) of one of Superbet's goals-and-corners statements
+    (epochs.FOOTBALL_CORNER_COMBOS, bet.sofa.football_corner_combos): the
+    90-minute score and corners - after extra time 1ST + 2ND, like every
+    corners row - and the goal order for a lead; graded at line 0.5."""
+    corners: list[float] = []
+    for is_home in (True, False):
+        got = extract_metric("corners_for", "football", flat, incidents, event,
+                             is_home, settling=True)
+        if isinstance(got, GapReason):
+            return f"{row['market']}:{got.value}"
+        corners.append(float(got))
+    value = combo_value(row["market"], row["subject"] or "", event,
+                        (corners[0], corners[1]), incidents)
+    if isinstance(value, str):
+        return f"{row['market']}:{value}"
+    return value, settle_value(value, row["line"], row["direction"])
+
+
+def _settle_after_games(
+    row: dict[str, Any], event: dict[str, Any], fixture: dict[str, Any] | None,
+    payload: dict[str, Any] | None,
+) -> tuple[float, str] | str:
+    """(actual, outcome) of a tennis lead-after-N-games row (epochs.
+    TENNIS_AFTER_GAMES, bet.sofa.tennis_after_games) from the match's
+    /point-by-point; graded at line 0.5."""
+    subject = row["subject"] or ""
+    is_home: bool | None = None
+    if subject != AFTER_GAMES_DRAW:
+        if fixture is None:
+            return "NO_FIXTURE"
+        is_home = _subject_is_home(subject, fixture)
+        if is_home is None:
+            return "SUBJECT_NOT_MATCHED"
+    value = after_games_value(row["market"], is_home, event, payload)
     if isinstance(value, str):
         return f"{row['market']}:{value}"
     return value, settle_value(value, row["line"], row["direction"])
@@ -936,6 +985,8 @@ STAT_GAP_REASONS = (
     "STAT_KEY_ABSENT",
     "ZERO_NOT_RECORDED",
     "CARDS_NOT_RECORDED",
+    # epochs.TENNIS_AFTER_GAMES: a missing or contradictory /point-by-point
+    *sorted(POINT_BY_POINT_GAPS),
 )
 
 
@@ -1521,6 +1572,25 @@ def main() -> int:
                         ),
                     }
 
+            # epochs.TENNIS_AFTER_GAMES: the lead after N games is graded from
+            # the match's /point-by-point, asked only when the sheet carries
+            # such a row (one request an event, cached for good).
+            points: dict[str, Any] | None = None
+            points_failed = False
+            if any(r["market"] in AFTER_GAMES_MARKETS for r in event_rows):
+                try:
+                    points = fetch_point_by_point(
+                        client, cache, event, refetch=event_id in refetch)
+                except CircuitOpenError:
+                    breaker_open = True
+                    points_failed = True
+                except ProviderError as exc:
+                    print(
+                        f"PROVIDER_ERROR event={event_id} point-by-point: {exc}",
+                        file=sys.stderr,
+                    )
+                    points_failed = True
+
             value: float | GapReason
             for row in event_rows:
                 if cards_failed and "cards" in row["market"]:
@@ -1614,6 +1684,23 @@ def main() -> int:
                     if outcome == "PUSH":
                         skips.add(event_id, "PUSH")
                         continue
+                    emit(row, event_id, competition_id, float(value), outcome)
+                    continue
+
+                if (row["market"] in CORNER_COMBO_MARKETS
+                        or row["market"] in AFTER_GAMES_MARKETS):
+                    # epochs.FOOTBALL_CORNER_COMBOS / TENNIS_AFTER_GAMES
+                    if row["market"] in AFTER_GAMES_MARKETS and points_failed:
+                        skips.add(event_id, "PROVIDER_ERROR")
+                        continue
+                    graded = (
+                        _settle_corner_combo(row, event, flat, incidents)
+                        if row["market"] in CORNER_COMBO_MARKETS
+                        else _settle_after_games(row, event, fixture, points))
+                    if isinstance(graded, str):
+                        skips.add(event_id, graded)
+                        continue
+                    value, outcome = graded
                     emit(row, event_id, competition_id, float(value), outcome)
                     continue
 

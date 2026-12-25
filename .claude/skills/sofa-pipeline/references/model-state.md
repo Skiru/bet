@@ -744,6 +744,19 @@ Report `docs/sofa/history/TOR_A_H2_PRZELACZNIK_2026-12-09.md`, scratch `data/ref
   Line evidence not restarted (its offset is by the curve - 1/odds gap, not by p; it only lowers).
 - Forward test `T-JOINT-CENTRES-V2-FORWARD` (from 12-10).
 
+### Ready-made statements (`FOOTBALL_CORNER_COMBOS`, `TENNIS_AFTER_GAMES`, both 2026-12-25 12:30Z; operator's order 2026-12-25 into the built day; ledger groups "12-25 mieszany", "od 12-26")
+
+Evidence `docs/sofa/evidence/statement_markets_2026-12-25.md`, report `docs/sofa/history/RAPORT_RYNKI_NIEODCZYTANE_2026-12-25.md`.
+- Curves: `config/sofa_football_corner_combo_curves.json` (7 keys, 7,063 matches 2026-06-01 .. 10-13),
+  `config/sofa_tennis_after_games_curves.json` (6 keys, matches 2025-12-01 .. 2026-10-13, women their own class); history only.
+  Evidence backfill `data/line_evidence/{football_corner_combo,tennis_after_games}_lines.jsonl.gz` (not in git, like the simulator's).
+- Hold-out, Superbet prices 10-14 .. 12-24: football 81,832 lines / 4,640 matches, over the print gates with evidence of earlier
+  days only 1,012 legs, realised - confidence +1.9 pp [-0.8, +4.9], ROI before tax -2.8% [-6.2, +1.1]; tennis 123,594 lines /
+  6,706 matches, curve alone 602 legs +2.8 pp [-0.5, +6.3], with evidence 65 legs +1.7 pp [-10.1, +11.2]. Better forecast than the price: no.
+- `team_goals_corners` curve alone overstates >= 0.70 by 5.7 pp (n 1,394); the evidence offset repairs it (-1.2 pp [-7.1, +4.3]). Watch it.
+- Reach 0.70: goals_corners_total, team_goals_corners, team_goals_win_corners (thin); tennis after 2 (men), after 6, women set 2 after 4. The rest never prints.
+- Refit: `measure_corner_combos.py` / `measure_tennis_after_games.py` -> `fit_statement_curves.py --effective-from <UTC>`; `prepare_refit.py` does not touch them.
+
 ### Player centre shrink, tackles (`PLAYER_CENTRE_SHRINK`, 2026-12-08 00:00Z; operator's go 2026-12-07 "switch it on as soon as it is better"; ledger group "od 12-08")
 
 Report `docs/sofa/history/REFIT_ZAWODNICY_2026-12-07.md`, scratch `data/refit_2026-12-07c/` (STATE.md, ab/, ab2/).
@@ -1831,7 +1844,9 @@ Groups are never pooled.
 | "od 11-08" | 11-08 | SAME_EVENT_DEDUP 00:00Z - one leg per (match, event), two market names of one outcome print once (audit 2026-11-07); TENNIS_POINT_POOL_SPLIT (line evidence fitted for 11-08 on: the tennis pool without the point model's rows) |
 | "11-09 mieszany" | 11-09 | SCHEDULE_TERM moved by the operator into the built day at 11:30Z (legs printed before stay locked; line evidence refitted after 11:30Z with the corrected p) |
 | "od 11-10" | 11-10 .. 11-21 | CARDS_CLOSENESS_OFF from 00:00Z (cards out of the closeness term); SCHEDULE_TERM from the day's start - football 1X2 / DNB / DC / score / first goal / simulator path markets (not the 4 floor keys) read the rating goals centres x exp(schedule term), their curves `.next.2026-11-09.json` + simulator `.next.2026-11-09.json` (exam 2026-11-09: football_result PASS) |
-| "od 12-10" | 12-10 .. | current; DERIVED_MARGINAL_CENTRES_V2 00:00Z - shots / fouls / offsides joints on the marginal centres with the key-limited curves of `.next.2026-12-10.json`; every other rule as "od 12-09" |
+| "od 12-26" | 12-26 .. | current; FOOTBALL_CORNER_COMBOS and TENNIS_AFTER_GAMES from the day's start; every other rule as "od 12-10" |
+| "12-25 mieszany" | 12-25 | FOOTBALL_CORNER_COMBOS and TENNIS_AFTER_GAMES moved into the built day at 12:30Z by the operator's order (legs printed before stay locked; OFFER and SHEET re-run after it); the other markets' p did not move |
+| "od 12-10" | 12-10 .. 12-24 | DERIVED_MARGINAL_CENTRES_V2 00:00Z - shots / fouls / offsides joints on the marginal centres with the key-limited curves of `.next.2026-12-10.json`; every other rule as "od 12-09" |
 | "od 12-09" | 12-09 | every rule of "12-08 mieszany" from the day's start |
 | "12-08 mieszany" | 12-08 | the "od 12-08" rules from 00:00Z, then the stat-market audit moved into the built day: TEAM_SHAPE_GATES THIN 15:00Z, LINE / MODE 15:20Z, EXTRA_TIME_SAMPLES 15:20Z (open football fixtures re-sampled and re-priced); RESOLVE stale-detail fix (correctness) |
 | "od 12-08" | none | holds no day (its rules are in "12-08 mieszany"); PRICE_GAP_SHRINK_K_800, BB_PRICE_GAP_OFFSET and LINE_EVIDENCE_OFFSET_SCOPE 00:00Z (their sections); PLAYER_CENTRE_SHRINK 00:00Z - player_tackles_for centred on the shrunk mean (K 3, pool 1.3652) with its key-limited curves in `.next.2026-12-08.json`; every other rule as "od 12-05" |

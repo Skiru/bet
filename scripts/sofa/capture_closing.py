@@ -264,15 +264,21 @@ def waiting_for_coupon(day_dir: Path, now: datetime) -> bool:
     return end is not None and now < end and not coupon_built(day_dir)
 
 
-def spawn_loop(date: str) -> int:
-    """Start `capture_closing.py --date <date> --loop` detached (own session,
-    stdin closed), appending to runs/sofa/<date>/capture_closing.log; its pid.
-    PYTHONPATH is set here: the script imports bet.sofa without a path shim."""
-    day_dir = runs_root() / date
-    day_dir.mkdir(parents=True, exist_ok=True)
+def loop_env() -> dict[str, str]:
+    """The environment of a detached loop: ours, with the repo importable."""
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(
         p for p in (str(REPO / "src"), str(REPO), env.get("PYTHONPATH")) if p)
+    return env
+
+
+def spawn_loop(date: str) -> int:
+    """Start `capture_closing.py --date <date> --loop` detached (own session,
+    stdin closed), appending to runs/sofa/<date>/capture_closing.log; its pid.
+    PYTHONPATH is set here (loop_env): the script imports bet.sofa without a
+    path shim."""
+    day_dir = runs_root() / date
+    day_dir.mkdir(parents=True, exist_ok=True)
     with (day_dir / "capture_closing.log").open("a", encoding="utf-8") as fh:
         proc = subprocess.Popen(
             [PYTHON, "scripts/sofa/capture_closing.py", "--date", date, "--loop"],
@@ -281,7 +287,7 @@ def spawn_loop(date: str) -> int:
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
             start_new_session=True,
-            env=env,
+            env=loop_env(),
         )
     return proc.pid
 

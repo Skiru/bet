@@ -119,7 +119,7 @@ def _fold(text: str | None) -> str:
     return " ".join(fold(text).split())
 
 
-def _side(selection: str, listing_names: Sequence[str]) -> str | None:
+def listing_side(selection: str, listing_names: Sequence[str]) -> str | None:
     """"1" / "2" when the folded selection is exactly one listing name."""
     names = [_fold(n) for n in listing_names if n]
     if len(names) != 2 or names[0] == names[1] or not selection:
@@ -149,7 +149,7 @@ def classify(
     if half is not None:
         if sel == _DRAW:
             return half, "X", LINE, "OVER"
-        side = _side(sel, listing_names)
+        side = listing_side(sel, listing_names)
         return None if side is None else (half, side, LINE, "OVER")
     if folded == _HIGHER:
         key = _HIGHER_SEL.get(sel)
@@ -167,7 +167,7 @@ def classify(
     if folded == _FG1H:
         if sel == FG1H_NONE:
             return FIRST_GOAL_1H, FG1H_NONE, LINE, "OVER"
-        side = _side(sel, listing_names)
+        side = listing_side(sel, listing_names)
         return None if side is None else (FIRST_GOAL_1H, side, LINE, "OVER")
     if folded == _COMBO:
         m = _COMBO_SEL.match(sel)
@@ -181,7 +181,7 @@ def classify(
         return HALF_GOALS_COMBO, f"{a}{l1:g}/{b}{l2:g}", LINE, "OVER"
     team = _TEAM_BOTH.match(folded)
     if team is not None:
-        side = _side(team.group("team"), listing_names)
+        side = listing_side(team.group("team"), listing_names)
         if side is None:
             return None
         if sel == _YES:

@@ -55,6 +55,7 @@ Exit: 0 OK, 1 PARTIAL, 2 FAILED.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import os
 import subprocess
@@ -161,6 +162,9 @@ def main() -> int:
     ap.add_argument("--skip-audits", action="store_true",
                     help="leave out audit_variants / audit_coupon "
                     "(named in the summary)")
+    ap.add_argument("--refresh-prices", action="store_true",
+                    help="ask every open football / tennis price again although "
+                    "04_offer.json is still inside its age limit")
     args = ap.parse_args()
 
     config = SofaConfig.from_env()
@@ -170,6 +174,8 @@ def main() -> int:
     run_id = "rebuild-" + uuid.uuid4().hex[:8]
     price_max_age = timedelta(minutes=config.price_max_age_min)
     state = rp.observe(runs_dir, args.date, at, price_max_age, db_path=db_path)
+    if args.refresh_prices:
+        state = dataclasses.replace(state, force_offer=True)
     plan = rp.build_plan(state, run_id=run_id, skip_audits=args.skip_audits)
 
     print(f"REBUILD {args.date} epoch={plan.epoch} sports_on_coupon="

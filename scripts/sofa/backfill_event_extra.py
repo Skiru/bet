@@ -167,6 +167,12 @@ def select_targets(
     return sorted(out, key=lambda e: -int(e.get("startTimestamp") or 0))
 
 
+def read_ids(path: str) -> set[int]:
+    """--ids-file: event ids, one a line (blank lines skipped)."""
+    with open(path, encoding="utf-8") as fh:
+        return {int(line) for line in fh if line.strip()}
+
+
 def has_content(kind: str, payload: object) -> bool:
     """A payload worth having: at least one shot / one set of points."""
     if not isinstance(payload, dict):
@@ -235,6 +241,8 @@ def main() -> int:
     ap.add_argument("--sport", required=True)
     ap.add_argument("--days", type=int, default=365)
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--ids-file", default=None,
+                    help="only these event ids (one a line) of the eligible ones")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--max-minutes", type=float, default=None,
                     help="start no new event after this many minutes")
@@ -260,6 +268,9 @@ def main() -> int:
         config.db_path, eligible(config.db_path, args.kind, slug),
         now - args.days * 86400, now - int(PROVISIONAL_FETCH_HOURS * 3600),
         slug, index_fallback=args.kind == "shotmap")
+    if args.ids_file:
+        only = read_ids(args.ids_file)
+        events = [e for e in events if e["id"] in only]
     targets = select_targets(events, asked(config.db_path, args.kind))
     if args.limit is not None:
         targets = targets[: args.limit]

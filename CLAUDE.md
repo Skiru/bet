@@ -125,6 +125,9 @@ never cached as a verified name.
   (12-04 15:00Z, `FOOTBALL_SAMPLE_WINDOW`; fouls_1h_total from 12-05);
   player tackles centre shrink with its own curves (12-08,
   `PLAYER_CENTRE_SHRINK`).
+  Superbet's goals-and-corners ";" statements (one odd, never a product; the
+  simulator) and the tennis lead after 2 / 4 / 6 games (point model), each on
+  its own curves (12-25 12:30Z, `FOOTBALL_CORNER_COMBOS`, `TENNIS_AFTER_GAMES`).
   Shots / fouls / offsides joints on the marginal centres with their own
   curves (12-10, `DERIVED_MARGINAL_CENTRES_V2`).
   Stat-market audit (12-08 15:00/15:20Z, 12-08 mixed): team shape gates lifted per

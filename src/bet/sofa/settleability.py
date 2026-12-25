@@ -44,12 +44,17 @@ from bet.sofa.confidence import (
     quantity_family,
 )
 from bet.sofa.config import config_path
-from bet.sofa.epochs import SETTLEABILITY_DAILY_DATE
+from bet.sofa.epochs import (
+    FOOTBALL_CORNER_COMBO_MARKETS,
+    SETTLEABILITY_DAILY_DATE,
+    TENNIS_AFTER_GAMES_MARKETS,
+)
 from bet.sofa.locked_print import LegKey, leg_key
 from bet.sofa.market_mapper import derived_base
 from bet.sofa.players import is_player_metric
 from bet.sofa.settle import PRINTED_SETTLED_FILE, REFUND_REASONS
 from bet.sofa.sport_confidence import wilson_lo
+from bet.sofa.tennis_after_games import POINT_BY_POINT_GAPS
 
 SETTLEABILITY_FILE = "sofa_settleability.json"
 DEFAULT_SETTLEABILITY = config_path(SETTLEABILITY_FILE)
@@ -88,7 +93,7 @@ DATA_GAP_REASONS = frozenset(
         "INTERNAL_INCONSISTENT",
         "NO_INCIDENTS",
     }
-)
+) | POINT_BY_POINT_GAPS
 NOT_PLAYED_REASONS = frozenset(
     {
         "NOT_FINISHED",
@@ -150,6 +155,13 @@ def settle_family(market: str) -> str:
     statistics a team market needs, so its gaps are a different fact."""
     if is_player_metric(market):
         return "player_props"
+    if market in FOOTBALL_CORNER_COMBO_MARKETS:
+        # a goals-and-corners statement is ungraded for want of the corners -
+        # never counted against the league's goals ("goals_corners_total"
+        # starts like a goals market)
+        return "corners"
+    if market in TENNIS_AFTER_GAMES_MARKETS:
+        return "point_by_point"
     family = quantity_family(market)
     base = derived_base(market)
     if family == market and base is not None:

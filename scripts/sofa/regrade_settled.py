@@ -79,6 +79,7 @@ from bet.sofa.contracts import GapReason
 from bet.sofa.db import RetryingConnection
 from bet.sofa.epochs import football_player_coverage
 from bet.sofa.football_1x2_dnb import MARKETS as RESULT_1X2_DNB_MARKETS
+from bet.sofa.football_corner_combos import MARKETS as CORNER_COMBO_MARKETS
 from bet.sofa.football_incidents import INCIDENT_MARKETS
 from bet.sofa.football_result import DOUBLE_CHANCE
 from bet.sofa.football_score_markets import MARKETS as SCORE_MARKETS
@@ -103,11 +104,14 @@ from bet.sofa.settle import (
     settle,
 )
 from bet.sofa.shot_detail import METRICS as SHOT_DETAIL_METRICS
+from bet.sofa.tennis_after_games import MARKETS as AFTER_GAMES_MARKETS
 from bet.sofa.tennis_score import match_tiebreak_sets
 from bet.sofa.tennis_sets import SET_MARKETS
 from scripts.sofa.calibrate_from_cache import market_name, match_values
 from scripts.sofa.run_settle import (
     PRINTED_ONLY,
+    _settle_after_games,
+    _settle_corner_combo,
     _settle_derived,
     _settle_double_chance,
     _settle_incident,
@@ -195,6 +199,18 @@ def detail_events(
     return out
 
 
+def _points_json(conn: sqlite3.Connection, row: dict[str, Any]) -> str | None:
+    """The cached /point-by-point of a lead-after-N-games row (epochs.
+    TENNIS_AFTER_GAMES); None for every other market or when never asked."""
+    if row["market"] not in AFTER_GAMES_MARKETS:
+        return None
+    got = conn.execute(
+        "SELECT payload_json FROM sofa_event_extra "
+        "WHERE sofascore_event_id = ? AND kind = 'point_by_point'",
+        (row["sofascore_event_id"],)).fetchone()
+    return str(got[0]) if got and got[0] else None
+
+
 def grade_live(
     row: dict[str, Any],
     event: dict[str, Any],
@@ -202,6 +218,7 @@ def grade_live(
     statistics_json: str | None,
     incidents_json: str | None,
     lineups_json: str | None = None,
+    points_json: str | None = None,
 ) -> tuple[float, str] | str:
     """(actual, outcome) the way run_settle grades this row, or why not."""
     statistics = json.loads(statistics_json) if statistics_json else None
@@ -232,6 +249,13 @@ def grade_live(
     if row["market"] in SIM_MARKETS:
         # the match's path - graded like run_settle (epochs.FOOTBALL_SIM)
         return _settle_sim_market(row, event, incidents)
+    if row["market"] in CORNER_COMBO_MARKETS:
+        # one goals-and-corners statement (epochs.FOOTBALL_CORNER_COMBOS)
+        return _settle_corner_combo(row, event, flat, incidents)
+    if row["market"] in AFTER_GAMES_MARKETS:
+        # the lead after N games (epochs.TENNIS_AFTER_GAMES)
+        return _settle_after_games(
+            row, event, fixture, json.loads(points_json) if points_json else None)
     if row["market"] in SET_MARKETS:
         # the listing's set scores - graded like run_settle
         return _settle_set_market(row, event, fixture)
@@ -850,7 +874,8 @@ def regrade(
                     if path.exists()
                     else {}
                 )
-            graded = grade_live(row, event, fixtures[day].get(eid), sj, ij, lj)
+            graded = grade_live(row, event, fixtures[day].get(eid), sj, ij, lj,
+                                _points_json(conn, row))
         if isinstance(graded, str):
             tally[f"left:{graded.split(':')[-1]}"] += 1
             continue
@@ -1038,7 +1063,8 @@ def extra_time_plan(
                 # run_settle waits rather than count a bench player's card
                 left("NO_LINEUPS")
                 continue
-            graded = grade_live(row, event, fixtures.get(eid), sj, ij, lj)
+            graded = grade_live(row, event, fixtures.get(eid), sj, ij, lj,
+                                _points_json(conn, row))
             if isinstance(graded, str):
                 left(graded.split(":")[-1])
                 continue

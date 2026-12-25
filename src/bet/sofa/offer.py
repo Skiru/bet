@@ -8,6 +8,7 @@ from bet.sofa.errors import CircuitOpenError
 from bet.sofa.football_1x2_dnb import RESULT_1X2
 from bet.sofa.football_1x2_dnb import classify as classify_1x2_dnb
 from bet.sofa.football_card_halves import classify_card_half
+from bet.sofa.football_corner_combos import classify as classify_corner_combo
 from bet.sofa.football_incidents import classify_incident
 from bet.sofa.football_result import DOUBLE_CHANCE, classify_result
 from bet.sofa.football_score_markets import classify as classify_score_market
@@ -28,6 +29,7 @@ from bet.sofa.superbet import (
     split_match_name,
     superbet_kickoff,
 )
+from bet.sofa.tennis_after_games import classify as classify_after_games
 from bet.sofa.tennis_sets import classify_set_complement, classify_set_market
 from bet.sofa.tennis_winner import classify_winner
 from bet.sofa.timeutil import now
@@ -99,6 +101,8 @@ def classify_odd(
     stat_variants: bool = False,
     football_card_halves: bool = False,
     football_sim: bool = False,
+    corner_combos: bool = False,
+    tennis_after_games: bool = False,
 ) -> tuple[ClassifiedOdd | None, str | None]:
     """One Superbet odd as a rung side, or the label it goes into unmapped.
 
@@ -241,6 +245,17 @@ def classify_odd(
         sim_market = classify_sim_market(market_name, selection_name, listing_names)
         if sim_market:
             return sim_market, None
+    if corner_combos:
+        # epochs.FOOTBALL_CORNER_COMBOS: Superbet's own goals-and-corners
+        # statements, one odd each; tried last, off changes nothing
+        combo = classify_corner_combo(market_name, selection_name, listing_names)
+        if combo:
+            return combo, None
+    if tennis_after_games:
+        # epochs.TENNIS_AFTER_GAMES: who leads a set after 2 / 4 / 6 games
+        after = classify_after_games(market_name, selection_name, listing_names)
+        if after:
+            return after, None
     return None, str(market_name)
 
 
@@ -283,6 +298,8 @@ def day_flags(date: str) -> dict[str, bool]:
         "football_stat_variants": epochs.football_stat_variants(date),
         "football_card_halves": epochs.football_card_halves(date),
         "football_sim": epochs.football_sim(date),
+        "corner_combos": epochs.football_corner_combos(date),
+        "tennis_after_games": epochs.tennis_after_games(date),
     }
 
 
@@ -311,6 +328,8 @@ class OfferFetcher:
         football_stat_variants: bool = False,
         football_card_halves: bool = False,
         football_sim: bool = False,
+        corner_combos: bool = False,
+        tennis_after_games: bool = False,
     ) -> None:
         self.client = client
         # epochs.football_player_props_v2(date): read the v2 footballer
@@ -327,6 +346,12 @@ class OfferFetcher:
         # epochs.football_sim(date): the football path markets (HT/FT, half
         # results, ... - bet.sofa.football_sim_markets). Off is the old rule.
         self.football_sim = football_sim
+        # epochs.football_corner_combos(date) / tennis_after_games(date):
+        # Superbet's goals-and-corners statements (bet.sofa.
+        # football_corner_combos) and the tennis "1X2 po N gemach" markets
+        # (bet.sofa.tennis_after_games). Off is the old rule.
+        self.corner_combos = corner_combos
+        self.tennis_after_games = tennis_after_games
         # epochs.football_score_markets(date) / tennis_set_complements(date):
         # the football "or" / handicap / DC & goals markets
         # (bet.sofa.football_score_markets) and the tennis exact-score
@@ -498,12 +523,15 @@ class OfferFetcher:
                 stat_variants = (self.football_stat_variants
                                  and fixture.sport == "football")
                 sim_paths = self.football_sim and fixture.sport == "football"
+                combos = self.corner_combos and fixture.sport == "football"
+                after_games = (self.tennis_after_games
+                               and fixture.sport == "tennis")
                 names = (
                     listing_sides(payload)
                     if (self.ampersand_subjects or self.mappable_families or winner
                         or incidents or set_markets or result_1x2_dnb
                         or score_markets or set_complements or stat_variants
-                        or card_halves or sim_paths)
+                        or card_halves or sim_paths or combos or after_games)
                     else ()
                 )
                 sides = names if self.ampersand_subjects else ()
@@ -512,7 +540,8 @@ class OfferFetcher:
                     classified_odd, unmapped_label = classify_odd(
                         item, sides, self.mappable_families, names, winner,
                         result, shots, incidents, set_markets, props_v2,
-                        stat_variants, card_halves, sim_paths,
+                        stat_variants, card_halves, sim_paths, combos,
+                        after_games,
                     )
                     # epochs.FOOTBALL_RESULT_1X2_DNB: one odd may feed a
                     # second rung ("Mecz" 1 is the DC X2's UNDER and the

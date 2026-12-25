@@ -148,6 +148,9 @@ class DayState:
     sheet_tennis_handicap_point_model: bool = True
     sheet_form_table: bool = True
     sheet_football_sim: bool = True
+    # epochs.FOOTBALL_CORNER_COMBOS / TENNIS_AFTER_GAMES
+    sheet_corner_combos: bool = True
+    sheet_after_games: bool = True
     sheet_schedule_term: bool = True
     sheet_cards_closeness_off: bool = True
     # epochs.TENNIS_ITF_DECIDER: every tennis row carries its marker
@@ -175,6 +178,9 @@ class DayState:
     # offer carries a football path-market rung (OFFER maps them only under
     # the switch)
     offer_has_sim: bool = True
+    # rebuild_day.py --refresh-prices: re-read OFFER although it is fresh (the
+    # operator's rebuild after a print, 2026-12-25)
+    force_offer: bool = False
     offer_fixtures: int = 0  # fixtures on 04_offer.json with a rung
     open_fixtures: int = 0  # ... a refresh would re-price and CONFIDENCE gate
     oldest_open_rung: datetime | None = None
@@ -364,6 +370,8 @@ AUDIT_MARKERS: tuple[tuple[str, str, str], ...] = (
     epochs.TENNIS_HANDICAP_POINT_MODEL_MARKER,
     epochs.FOOTBALL_FORM_TABLE_MARKER,
     epochs.FOOTBALL_SIM_MARKER,
+    epochs.FOOTBALL_CORNER_COMBOS_MARKER,
+    epochs.TENNIS_AFTER_GAMES_MARKER,
     epochs.SCHEDULE_TERM_MARKER,
     epochs.CARDS_CLOSENESS_OFF_MARKER,
     epochs.TENNIS_ITF_DECIDER_MARKER,
@@ -442,6 +450,14 @@ def audit_sheet_stale(state: DayState) -> list[str]:
         (epochs.football_sim(d, now), state.sheet_football_sim,
          "football path markets (HT/FT, half results, ...) read the "
          "minute-by-minute simulator (epochs.football_sim)"),
+        (epochs.football_corner_combos(d, now), state.sheet_corner_combos,
+         "Superbet's goals-and-corners statements are priced by the simulator "
+         "(epochs.football_corner_combos)"),
+        # SHEET reads it only on top of the point model
+        (epochs.tennis_point_model(d, now) and epochs.tennis_after_games(d, now),
+         state.sheet_after_games,
+         "the tennis lead after 2 / 4 / 6 games is priced by the point model "
+         "(epochs.tennis_after_games)"),
         (epochs.schedule_term(d, now), state.sheet_schedule_term,
          "football path (ii) rows read the schedule term on the pure rating "
          "goals centres (epochs.schedule_term)"),
@@ -944,6 +960,8 @@ def observe(runs_dir: str, date: str, now: datetime,
             epochs.TENNIS_HANDICAP_POINT_MODEL_MARKER],
         sheet_form_table=markers[epochs.FOOTBALL_FORM_TABLE_MARKER],
         sheet_football_sim=markers[epochs.FOOTBALL_SIM_MARKER],
+        sheet_corner_combos=markers[epochs.FOOTBALL_CORNER_COMBOS_MARKER],
+        sheet_after_games=markers[epochs.TENNIS_AFTER_GAMES_MARKER],
         sheet_schedule_term=markers[epochs.SCHEDULE_TERM_MARKER],
         sheet_cards_closeness_off=markers[epochs.CARDS_CLOSENESS_OFF_MARKER],
         sheet_tennis_decider=markers[epochs.TENNIS_ITF_DECIDER_MARKER],
@@ -972,6 +990,7 @@ def observe(runs_dir: str, date: str, now: datetime,
         joint_centres_reprice=joint_centres_reprice,
         stakes_national_open=(len(stakes_ls.open_national(fixtures, now))
                               if epochs.stakes_groups(date, now) else 0),
+        force_offer=False,  # rebuild_day.py --refresh-prices sets it
         **_late_work(runs_dir, date, now),
     )
 
@@ -1049,6 +1068,17 @@ def build_plan(state: DayState, run_id: str = "rebuild",
     # epochs.FOOTBALL_SIM came on after OFFER read the day - re-read it once
     sim_offer_stale = (epochs.football_sim(d, now) and state.offer_has_football
                        and not state.offer_has_sim)
+    # epochs.FOOTBALL_CORNER_COMBOS / TENNIS_AFTER_GAMES: an open fixture's
+    # prices were read before the switch, so OFFER left these markets out
+    statements_since = [
+        start for on, start in (
+            (epochs.football_corner_combos(d, now) and state.offer_has_football,
+             epochs.FOOTBALL_CORNER_COMBOS_FROM_UTC),
+            (epochs.tennis_after_games(d, now) and state.offer_has_tennis,
+             epochs.TENNIS_AFTER_GAMES_FROM_UTC)) if on and start is not None]
+    statements_offer_stale = (
+        state.oldest_open_rung is not None
+        and any(state.oldest_open_rung < start for start in statements_since))
     if state.open_fixtures == 0:
         if not state.has_offer:
             plan.refusal = ("04_offer.json missing and no fixture is still open: "
@@ -1099,6 +1129,20 @@ def build_plan(state: DayState, run_id: str = "rebuild",
                           str(OFFER_MIN_MINUTES_TO_KICKOFF)),
                 "04_offer.json carries no football path-market rung: OFFER "
                 "reads them (epochs.football_sim)"))
+        elif statements_offer_stale:
+            plan.steps.append(Step(
+                "OFFER", (PY, "scripts/sofa/run_offer.py", "--date", d,
+                          "--min-minutes-to-kickoff",
+                          str(OFFER_MIN_MINUTES_TO_KICKOFF)),
+                "an open price was read before the goals-and-corners statements "
+                "/ the tennis lead after N games were: OFFER reads them "
+                "(epochs.football_corner_combos / tennis_after_games)"))
+        elif state.force_offer:
+            plan.steps.append(Step(
+                "OFFER", (PY, "scripts/sofa/run_offer.py", "--date", d,
+                          "--min-minutes-to-kickoff",
+                          str(OFFER_MIN_MINUTES_TO_KICKOFF)),
+                "--refresh-prices: every open price is asked again"))
         else:
             plan.notes.append(
                 "OFFER fresh: oldest open price "

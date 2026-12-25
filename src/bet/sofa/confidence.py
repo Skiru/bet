@@ -221,6 +221,10 @@ for _family, _prefixes in {
     # the goal, so it is not independent of the scoring family.
     # The football score markets (epochs.FOOTBALL_SCORE_MARKETS) are events
     # on the match's goals: one quantity with goals_total / goals_for.
+    # Superbet's goals-and-corners statements (epochs.FOOTBALL_CORNER_COMBOS):
+    # both quantities at once, so neither family's
+    "goals_corners": ("goals_corners_", "team_goals_", "team_win_",
+                      "team_lead_"),
     "goals": ("goals_", "player_assists_", "result_or_", "result_handicap",
               "btts_or_", "dc_and_"),
     "offsides": ("offsides_", "player_offsides_"),

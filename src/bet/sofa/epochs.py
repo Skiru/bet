@@ -4724,3 +4724,58 @@ def player_centre_shrink(date: str, build_at: datetime | None = None) -> bool:
     """PLAYER_CENTRE_SHRINK_FROM_UTC on the day being built and the build
     clock."""
     return _audit_1023_on(PLAYER_CENTRE_SHRINK_FROM_UTC, date, build_at)
+
+
+# Superbet's own goals-and-corners statements (operator 2026-12-25: "doczytaj
+# wszystkie 197 nazw rynkow"). Superbet posts ready-made statements joined
+# with ";" as ONE odd at its own price ("Powyzej 1.5 gola w meczu; Powyzej 7.5
+# rzutow roznych"); seven shapes of goals / win / lead with corners are read
+# (bet.sofa.football_corner_combos). SHEET prices the joint event off the
+# minute-by-minute simulator with its corners; SETTLE grades the statement as
+# one yes / no fact. Never a product of legs, never a builder leg.
+FOOTBALL_CORNER_COMBOS = "football_corner_combos_v1"
+# Hold-out on Superbet prices 2026-10-14 .. 12-24 (81,832 graded lines, 4,640
+# matches), read as CONFIDENCE reads them with the evidence of earlier days
+# only: 1,012 legs over the print gates, realised - confidence +1.9 pp
+# [-0.8, +4.9] (docs/sofa/evidence/statement_markets_2026-12-25.md). Into the
+# built day 2026-12-25 on the operator's order of that day ("dodac je do
+# pipeline ... i na koniec przebudowac kupon"): 12-25 is mixed.
+FOOTBALL_CORNER_COMBOS_FROM_UTC: datetime | None = datetime(
+    2026, 12, 25, 12, 30, tzinfo=UTC)
+FOOTBALL_CORNER_COMBOS_MARKER = (
+    "football_corner_combo_rule", FOOTBALL_CORNER_COMBOS, "football")
+FOOTBALL_CORNER_COMBO_MARKETS: frozenset[str] = frozenset({
+    "goals_corners_total", "team_goals_corners", "team_goals_most_corners",
+    "team_goals_win_corners", "team_win_most_corners",
+    "team_win_halves_most_corners", "team_lead_most_corners"})
+
+
+def football_corner_combos(date: str, build_at: datetime | None = None) -> bool:
+    """FOOTBALL_CORNER_COMBOS_FROM_UTC on the day being built and the build
+    clock."""
+    return _audit_1023_on(FOOTBALL_CORNER_COMBOS_FROM_UTC, date, build_at)
+
+
+# Tennis "1. set - 1X2 po 2 / 4 / 6 gemach", sets 1 and 2 (the name Superbet
+# gave "bedzie prowadzic po N gemach" on 2026-12-03; operator 2026-12-25):
+# who leads a set after its first N games. SHEET prices it from the point
+# model's hold probabilities, SETTLE grades it from Sofascore's
+# /point-by-point (bet.sofa.tennis_after_games).
+TENNIS_AFTER_GAMES = "tennis_after_games_v1"
+# Hold-out on Superbet prices 2026-10-14 .. 12-24 (123,594 graded lines,
+# 6,706 matches): curve alone, 602 legs over the print gates, realised -
+# confidence +2.8 pp [-0.5, +6.3]; with the evidence of earlier days 65 legs,
+# +1.7 pp [-10.1, +11.2] (the same evidence file). Same start, same order.
+TENNIS_AFTER_GAMES_FROM_UTC: datetime | None = datetime(
+    2026, 12, 25, 12, 30, tzinfo=UTC)
+TENNIS_AFTER_GAMES_MARKER = (
+    "tennis_after_games_rule", TENNIS_AFTER_GAMES, "tennis")
+TENNIS_AFTER_GAMES_MARKETS: frozenset[str] = frozenset({
+    "lead_set1_after2", "lead_set1_after4", "lead_set1_after6",
+    "lead_set2_after2", "lead_set2_after4", "lead_set2_after6"})
+
+
+def tennis_after_games(date: str, build_at: datetime | None = None) -> bool:
+    """TENNIS_AFTER_GAMES_FROM_UTC on the day being built and the build
+    clock."""
+    return _audit_1023_on(TENNIS_AFTER_GAMES_FROM_UTC, date, build_at)

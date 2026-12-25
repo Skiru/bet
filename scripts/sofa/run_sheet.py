@@ -17,6 +17,7 @@ from pydantic import RootModel
 from rapidfuzz import fuzz
 
 from bet.sofa import epochs, sheet_config
+from bet.sofa import football_corner_combos as fcc
 from bet.sofa import football_sim_sheet as fss
 from bet.sofa import player_centre_shrink as pcs
 from bet.sofa import player_share as psh
@@ -24,6 +25,7 @@ from bet.sofa import referees as referee_terms
 from bet.sofa import sample_window as swin
 from bet.sofa import schedule_term as sterm
 from bet.sofa import tennis_aces_opponent as aces_opp
+from bet.sofa import tennis_after_games as tag
 from bet.sofa import tennis_games_decider as tgd
 from bet.sofa import tennis_point_sheet as tps
 from bet.sofa.artifact_guard import incomplete_reason
@@ -1039,13 +1041,16 @@ def load_point_pricer(
     offers: Sequence[FixtureOffer], only_ids: set[int] | None,
     markets: frozenset[str] = tps.MARKETS,
     decider_by_round: bool = False,
+    also: frozenset[str] = frozenset(),
 ) -> tps.PointPricer | None:
     """epochs.TENNIS_POINT_MODEL: the day's tennis fixtures with an in-scope
     rung forecast as of their starts (None when there is none - the history
     is not read). `markets`: the day's scope (epochs.tennis_point_markets;
     TENNIS_HANDICAP_POINT_MODEL adds the per-set games handicap).
     `decider_by_round`: epochs.TENNIS_ITF_DECIDER (the decider book keyed by
-    tournament and qualifying round, the fixture's round from 02_fixtures)."""
+    tournament and qualifying round, the fixture's round from 02_fixtures).
+    `also`: markets that read the forecasts without being the pricer's own
+    (epochs.TENNIS_AFTER_GAMES)."""
     wanted: list[Fixture] = []
     for offer in offers:
         if offer.status == "NO_PRICE":
@@ -1055,7 +1060,8 @@ def load_point_pricer(
         fx = fixtures_by_id.get(offer.sofascore_event_id)
         if fx is None or fx.sport != "tennis":
             continue
-        if any(tps.in_scope(fx.sport, r.market, markets) for r in offer.rungs):
+        if any(tps.in_scope(fx.sport, r.market, markets | also)
+               for r in offer.rungs):
             wanted.append(fx)
     if not wanted:
         return None
@@ -2172,6 +2178,93 @@ def sim_rows(
 RowsAndSkips = tuple[list[SheetRow], list[tuple[Any, GapReason, str]]]
 
 
+def corner_combo_rows(
+    fixture: Fixture,
+    rung: PricedRung,
+    football: FootballForecast | None,
+    pricer: fss.SimPricer,
+    market_ps: dict[tuple[str, str, float, str], float],
+    stats_only: bool,
+) -> RowsAndSkips:
+    """epochs.FOOTBALL_CORNER_COMBOS: the OVER row of one of Superbet's own
+    goals-and-corners statements (bet.sofa.football_corner_combos): the share
+    of the simulated matches the whole statement holds in, goals and corners
+    of one match drawn together - never a product. No sample, no price. No
+    goals or corners centre for a side: no row."""
+    subject = rung.subject or ""
+    centres = fss.corner_centres_of(football)
+    if football is None or centres is None:
+        return [], [(rung, GapReason.NOT_RATED,
+                     "epochs.FOOTBALL_CORNER_COMBOS: no football rating goals / "
+                     "half corners centre for one of the sides")]
+    event = fcc.sim_event(
+        pricer.market_sim(fixture.sofascore_event_id, centres), rung.market, subject)
+    if event is None:
+        return [], [(rung, GapReason.NOT_RATED,
+                     f"epochs.FOOTBALL_CORNER_COMBOS: {rung.market} {subject!r} "
+                     "does not read")]
+    p = float(event.mean())
+    if outside_model_resolution(p):
+        return [], [(rung, GapReason.OUTSIDE_MODEL_RESOLUTION,
+                     f"p={p:.4g} for OVER is outside [{P_FLOOR}, {P_CEILING}]")]
+    (h1, a1), (h2, a2) = centres.halves["corners"]
+    notes = [f"{fcc.NOTE}: {fcc.describe(rung.market, subject)} p {p:.4f} from "
+             f"{pricer.sims} simulated matches (goals centres "
+             f"{centres.goals[0]:.3f} / {centres.goals[1]:.3f}, corners "
+             f"{h1 + h2:.2f} / {a1 + a2:.2f}); one statement at Superbet's own "
+             "price, never a product of legs (epochs.FOOTBALL_CORNER_COMBOS)"]
+    if football.fixture_link() == UNLINKED:
+        notes.append(
+            f"{CROSS_LEAGUE_UNLINKED_NOTE}: the two sides share no league "
+            "and their leagues' strengths are unmeasured - the rating "
+            "describes other leagues")
+    notes.append(f"UNFITTED_CONSTANTS: {', '.join(RATING_UNFITTED)}")
+    return [_model_only_row(
+        fixture, rung, "OVER", p, notes, market_ps, stats_only, "football_sim",
+        {epochs.FOOTBALL_CORNER_COMBOS_MARKER[0]: epochs.FOOTBALL_CORNER_COMBOS},
+    )], []
+
+
+def after_games_rows(
+    fixture: Fixture,
+    rung: PricedRung,
+    pricer: tps.PointPricer,
+    market_ps: dict[tuple[str, str, float, str], float],
+    stats_only: bool,
+) -> RowsAndSkips:
+    """epochs.TENNIS_AFTER_GAMES: the OVER row of "who leads the set after N
+    games" from the point model's hold probabilities (bet.sofa.
+    tennis_after_games) - no sample, no price. No forecast (best of five, an
+    unknown side): no row."""
+    key = tag.key_of(rung.market)
+    subject = rung.subject or ""
+    forecast = pricer.forecasts.get(fixture.sofascore_event_id)
+    if key is None or forecast is None:
+        return [], [(rung, GapReason.NOT_RATED,
+                     "epochs.TENNIS_AFTER_GAMES: no point-model forecast")]
+    home, level, away = tag.lead_probabilities(
+        forecast, key[1], tps.seed_of(fixture.sofascore_event_id))
+    if subject == tag.DRAW:
+        p = level
+    else:
+        side = determine_side(subject, fixture)
+        if side is None:
+            return [], [(rung, GapReason.NO_MATCHING_EVENT,
+                         f"{rung.market} {subject!r}: neither player")]
+        p = home if side == "side_a" else away
+    if outside_model_resolution(p):
+        return [], [(rung, GapReason.OUTSIDE_MODEL_RESOLUTION,
+                     f"p={p:.4g} for OVER is outside [{P_FLOOR}, {P_CEILING}]")]
+    notes = [f"{tag.NOTE}: {tag.describe(rung.market, subject)} p {p:.4f} "
+             f"(serve logit {forecast.home.serve_logit:+.3f} / "
+             f"{forecast.away.serve_logit:+.3f}; epochs.TENNIS_AFTER_GAMES)"]
+    return [_model_only_row(
+        fixture, rung, "OVER", p, notes, market_ps, stats_only,
+        "tennis_point_model",
+        {epochs.TENNIS_AFTER_GAMES_MARKER[0]: epochs.TENNIS_AFTER_GAMES},
+    )], []
+
+
 def schedule_term_rows(
     market: str,
     football: FootballForecast | None,
@@ -2624,6 +2717,8 @@ AUDIT_MARKER_FIELDS: tuple[str, ...] = tuple(m[0] for m in (
     epochs.TENNIS_HANDICAP_POINT_MODEL_MARKER,
     epochs.FOOTBALL_FORM_TABLE_MARKER,
     epochs.FOOTBALL_SIM_MARKER,
+    epochs.FOOTBALL_CORNER_COMBOS_MARKER,
+    epochs.TENNIS_AFTER_GAMES_MARKER,
     epochs.SCHEDULE_TERM_MARKER,
     epochs.CARDS_CLOSENESS_OFF_MARKER,
     epochs.TENNIS_ITF_DECIDER_MARKER,
@@ -2936,6 +3031,8 @@ def process_fixture(
     joint_side_chain_on: bool = False,
     point_pricer: tps.PointPricer | None = None,
     sim_pricer: fss.SimPricer | None = None,
+    combo_pricer: fss.SimPricer | None = None,
+    after_games_on: bool = False,
     schedule_term: sterm.FixtureTerm | None = None,
     schedule_terms: sterm.ScheduleTerms | None = None,
     base_sim_pricer: fss.SimPricer | None = None,
@@ -3181,6 +3278,18 @@ def process_fixture(
                     rung.market, football, schedule_term, schedule_terms, _f)
                 rows.extend(f_rows)
                 skipped.extend(f_skipped)
+            if (combo_pricer is not None and fixture.sport == "football"
+                    and rung.market in fcc.MARKETS):
+                x_rows, x_skipped = corner_combo_rows(
+                    fixture, rung, football, combo_pricer, market_ps, stats_only)
+                rows.extend(x_rows)
+                skipped.extend(x_skipped)
+            if (after_games_on and point_pricer is not None
+                    and fixture.sport == "tennis" and rung.market in tag.MARKETS):
+                x_rows, x_skipped = after_games_rows(
+                    fixture, rung, point_pricer, market_ps, stats_only)
+                rows.extend(x_rows)
+                skipped.extend(x_skipped)
             if (set_markets_on and fixture.sport == "tennis"
                     and rung.market in SET_MARKETS):
                 s_rows, s_skipped = set_market_rows(
@@ -4578,10 +4687,13 @@ def _main() -> int:
     # epochs.TENNIS_ITF_DECIDER: the point model's decider book by tournament
     # and qualifying round (only on top of the point model)
     itf_decider_on = point_model_on and epochs.tennis_itf_decider(args.date)
+    # epochs.TENNIS_AFTER_GAMES reads the point model's forecasts
+    after_games_on = point_model_on and epochs.tennis_after_games(args.date)
     point_pricer = (
         load_point_pricer(config.db_path, fixtures_by_id, offers, only_ids,
                           epochs.tennis_point_markets(args.date),
-                          decider_by_round=itf_decider_on)
+                          decider_by_round=itf_decider_on,
+                          also=tag.MARKETS if after_games_on else frozenset())
         if point_model_on else None)
 
     # epochs.FOOTBALL_SIM: the football path markets from the
@@ -4591,6 +4703,12 @@ def _main() -> int:
     football_sim_on = stats_only and epochs.football_sim(args.date)
     sim_params = fss.load_params() if football_sim_on else None
     sim_pricer = fss.SimPricer(sim_params) if sim_params is not None else None
+    # epochs.FOOTBALL_CORNER_COMBOS: its own simulations (goals and corners);
+    # the path markets' pricer above keeps its goal-only ones
+    combos_on = stats_only and epochs.football_corner_combos(args.date)
+    combo_params = fss.load_params() if combos_on else None
+    combo_pricer = (fss.SimPricer(combo_params)
+                    if combo_params is not None else None)
 
     # epochs.SCHEDULE_TERM: the path (ii) rows on the pure rating goals
     # centres x exp(t) of each side's schedule features (bet.sofa.
@@ -4722,6 +4840,8 @@ def _main() -> int:
                     score_markets=score_markets_config,
                     point_pricer=point_pricer,
                     sim_pricer=sim_pricer,
+                    combo_pricer=combo_pricer,
+                    after_games_on=after_games_on,
                     schedule_term=(
                         schedule_terms_by_event.get(
                             fixture.sofascore_event_id, sterm.NO_TERM)
@@ -4744,6 +4864,8 @@ def _main() -> int:
                                             sample_corrector_table)
                 rows, skipped = merge_form_table_rows(rows, skipped, t_rows,
                                                       t_skipped)
+            if combo_pricer is not None:
+                combo_pricer.forget(fixture.sofascore_event_id)
             if sim_pricer is not None:
                 sim_pricer.forget(fixture.sofascore_event_id)
             if base_sim_pricer is not None:
@@ -4820,6 +4942,8 @@ def _main() -> int:
             (epochs.TENNIS_HANDICAP_POINT_MODEL_MARKER, handicap_point_on),
             (epochs.TENNIS_ITF_DECIDER_MARKER, itf_decider_on),
             (epochs.FOOTBALL_SIM_MARKER, football_sim_on),
+            (epochs.FOOTBALL_CORNER_COMBOS_MARKER, combo_pricer is not None),
+            (epochs.TENNIS_AFTER_GAMES_MARKER, after_games_on),
             (epochs.SCHEDULE_TERM_MARKER, schedule_terms_cfg is not None),
             (epochs.FOOTBALL_FORM_TABLE_MARKER,
              football_book_table is not None),
@@ -4977,6 +5101,13 @@ def _main() -> int:
                 "football_sim_rows": sum(
                     1 for r in all_rows if r.market in SIM_MARKETS)}
                if football_sim_on else {}),
+            # epochs.FOOTBALL_CORNER_COMBOS / TENNIS_AFTER_GAMES: likewise
+            **({"football_corner_combo_rows": sum(
+                1 for r in all_rows if r.market in fcc.MARKETS)}
+               if combo_pricer is not None else {}),
+            **({"tennis_after_games_rows": sum(
+                1 for r in all_rows if r.market in tag.MARKETS)}
+               if after_games_on else {}),
             # epochs.SCHEDULE_TERM: absent while off (the summary as before)
             **({"schedule_term_rule": epochs.SCHEDULE_TERM,
                 "schedule_term_fixtures": len(schedule_terms_by_event),

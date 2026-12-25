@@ -1580,6 +1580,31 @@ i dokładny wynik połowy nie są wpięte (rozliczenie niepewne / lista
 niepełna). Pomiar i odłożona próba:
 `docs/sofa/evidence/football_sim_wiring_2026-11-06.md`; krzywe - rozdział 10.
 
+**Gotowe zdania Superbetu (od 2026-12-25 12:30Z, polecenie operatora z 2026-12-25;
+12-25 mieszany, potem „od 12-26").** Dwie rodziny, każda z własnymi krzywymi i
+własnymi dowodami z linii (`bet.sofa.statement_curves`):
+
+- `epochs.FOOTBALL_CORNER_COMBOS` (`bet.sofa.football_corner_combos`): gole +
+  rożne w jednym zdaniu ze średnikiem, np. „Powyżej 1.5 gola w meczu; Powyżej
+  7.5 rzutów rożnych". To **jeden kurs Superbetu**, nie iloczyn, i nigdy nie
+  wchodzi do buildera. Siedem kształtów (suma meczu, suma drużyny, drużyna i
+  więcej rożnych, drużyna wygra / wygra obie połowy / będzie prowadzić i więcej
+  rożnych, drużyna strzeli, wygra i wykona powyżej). Zdanie czytane w całości
+  albo wcale; każda część musi dotyczyć tej samej drużyny. SHEET: udział
+  symulowanych meczów (gole i rożne losowane razem), w których zachodzi całe
+  zdanie; bez środka goli lub rożnych połów - brak wiersza. SETTLE: gole i rożne
+  z 90 minut; prowadzenie z kolejności goli.
+- `epochs.TENNIS_AFTER_GAMES` (`bet.sofa.tennis_after_games`): „1. / 2. set - 1X2
+  po 2 / 4 / 6 gemach". SHEET: utrzymania serwisu z modelu punktowego. SETTLE:
+  `/point-by-point` (jedno zapytanie na mecz z takim wierszem; pusta odpowiedź w
+  ciągu 72 h nie jest zapamiętywana).
+
+Znaczniki `football_corner_combo_rule` / `tennis_after_games_rule`; przebudowa
+sama czyta OFFER i SHEET ponownie po włączeniu. Krzywe:
+`config/sofa_football_corner_combo_curves.json`,
+`config/sofa_tennis_after_games_curves.json` (`fit_statement_curves.py`).
+Pomiar: `docs/sofa/evidence/statement_markets_2026-12-25.md`.
+
 **Kontekst terminarza w piłce (od 2026-11-09 11:30Z, `epochs.SCHEDULE_TERM_FROM_UTC`,
 `schedule_term_v1`; przeniesione przez operatora z 11-10 00:00Z do zbudowanego dnia - grupy ledgera „11-09 mieszany”,
 potem „od 11-10”).** Jedyny egzamin z góry (2026-11-09, spec `87a5087f`,

@@ -173,9 +173,9 @@ FOOTBALL_RULES: list[Rule] = [
     _m(S + r" strzeli " + OU + r" # gol[ai]", "fb.goals_for", "goals_for"),
     _m(S + r" strzeli " + OU + r" # gol[ai] w " + H, "fb.goals_half_for", "goals_1h_for / goals_2h_for"),
     _m(r"obie druzyny strzela gola", "fb.btts", "both_over_goals 0.5"),
-    _m(OU + r" # rz\.roznych w meczu", "fb.corners_total", "corners_total"),
-    _m(S + r" wykona " + OU + r" # rz\.roznych", "fb.corners_for", "corners_for"),
-    _m(S + r" wykona wiecej rz\.roznych", "fb.most_corners", "most_corners"),
+    _m(OU + r" # (?:rz\.|rzutow )roznych(?: w meczu)?", "fb.corners_total", "corners_total"),
+    _m(S + r" wykona " + OU + r" # (?:rz\.|rzutow )roznych", "fb.corners_for", "corners_for"),
+    _m(S + r" wykona wiecej (?:rz\.|rzutow )roznych", "fb.most_corners", "most_corners"),
     _m(r"kazda z druzyn powyzej # rz\.roznych", "fb.both_over_corners", "both_over_corners"),
     _m(OU + r" # kartek w meczu", "fb.cards_total", "cards_points_total"),
     _m(S + r" otrzyma " + OU + r" # kartek", "fb.cards_for", "cards_points_for"),
@@ -437,7 +437,10 @@ TENNIS_RULES: list[Rule] = [
        + r"|" + S + r" [0-9]+\. gem serwisowy - (?:dokladny wynik|wynik po # punktach)"
        r"|dokladny wynik - " + S + r" [0-9]+\. gem serwisowy - " + S + r" do #",
        "tn.points_in_game", NEED_POINTS),
-    _c(r"[123]\.\s?set - (?:bedzie prowadzic po # gemach|dokladny wynik po # gemach(?:: #:#)?)"
+    _m(r"[12]\.\s?set - (?:#x# po #|bedzie prowadzic po #) gemach", "tn.lead_after_games",
+       "lead_set1/2_after2/4/6 (bet.sofa.tennis_after_games)"),
+    _c(r"[123]\.\s?set - dokladny wynik po # gemach(?:: #:#)?"
+       r"|3\.\s?set - (?:#x# po #|bedzie prowadzic po #) gemach"
        r"|remis po # gemach w [123]\.\s?secie"
        r"|" + S + r" [0-9]+\. gem serwisowy - (?:zwyciezca|" + S + r" wygra|" + S + r" przelamie)"
        r"|" + S + r" wygra swoj [0-9]+\. gem serwisowy"

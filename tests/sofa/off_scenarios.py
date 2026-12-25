@@ -74,6 +74,9 @@ _NEW_MARKERS = ("dispersion_rule", "tennis_table_rule", "k_rule", "cards_rule",
                 # the tennis decider book by qualifying round
                 # (TENNIS_ITF_DECIDER)
                 "tennis_decider_rule",
+                # epochs.FOOTBALL_CORNER_COMBOS / TENNIS_AFTER_GAMES's markers
+                # (2026-12-25), absent while off
+                "football_corner_combo_rule", "tennis_after_games_rule",
                 # tennis games counted in the fixture's deciding-set format
                 # (TENNIS_GAMES_DECIDER_FORMAT)
                 "tennis_games_decider_rule",

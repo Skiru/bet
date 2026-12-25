@@ -134,7 +134,9 @@ PYTHONPATH=src:. nohup .venv/bin/python scripts/sofa/shadow_daily.py --date <D> 
   for days old loops cover; say so. Never kill a loop.
 - A loop ended by SIGTERM / SIGINT writes `STOPPED <loop> <date>: SIG...` in its log (from
   2026-11-24); a log that just stops without it was SIGKILLed or the machine went down.
-  Nothing restarts a stopped loop: start it with the commands above.
+  Nothing restarts a stopped loop by itself: after a shutdown run
+  `PYTHONPATH=src:. .venv/bin/python scripts/sofa/ensure_loops.py` (starts only a begun,
+  unfinished, dead loop of the day), or the commands above.
 
 ## 1c. Paper test - basketball handicap (operator 2026-10-31)
 

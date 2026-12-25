@@ -12,8 +12,8 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
-from bet.sofa import epochs
-from bet.sofa.cache import SofaCache
+from bet.sofa import epochs, timeutil
+from bet.sofa.cache import PROVISIONAL_FETCH_HOURS, SofaCache
 from bet.sofa.client import SofascoreClient
 from bet.sofa.comparability import (
     FRIENDLIES_PATH,
@@ -1039,6 +1039,36 @@ def fetch_shotmap(
     status_type = event.get("status", {}).get("type", "finished")
     if status_type in ("finished", "canceled", "abandoned"):
         cache.save_event_extra(event_id, "shotmap", payload, status_type)
+    return payload
+
+
+def fetch_point_by_point(
+    client: SofascoreClient, cache: SofaCache, event: dict[str, Any],
+    refetch: bool = False,
+) -> dict[str, Any] | None:
+    """Every game of one finished tennis match (epochs.TENNIS_AFTER_GAMES).
+    A payload with games is cached for good; an empty answer only once the
+    match is older than PROVISIONAL_FETCH_HOURS - Sofascore may still be
+    writing it, and an early ``{}`` would never be asked again. ``refetch``
+    (run_settle --refetch-stat-gaps) asks past the cache; an empty answer then
+    leaves a cached payload in place."""
+    event_id = int(event["id"])
+    held = cache.get_event_extra(event_id, "point_by_point")
+    cached = None if refetch else held
+    if cached is not None:
+        return cached or None
+    fetched = client.event_point_by_point(event_id)
+    payload = fetched if isinstance(fetched, dict) else None
+    if not (payload or {}).get("pointByPoint"):
+        payload = None
+        if held:
+            return held
+    status_type = event.get("status", {}).get("type", "finished")
+    started_at = float(event.get("startTimestamp") or 0)
+    age_h = (timeutil.now().timestamp() - started_at) / 3600
+    if status_type in ("finished", "canceled", "abandoned") and (
+            payload is not None or age_h > PROVISIONAL_FETCH_HOURS):
+        cache.save_event_extra(event_id, "point_by_point", payload, status_type)
     return payload
 
 

@@ -517,8 +517,21 @@ logu jedną linię `[<czas UTC>] STOPPED <pętla> <data>: SIGTERM (pid ...)` i
 kończy się kodem 128 + sygnał (`bet.sofa.loop_stop`). Log urwany bez tej
 linii = SIGKILL albo maszyna padła. 2026-11-24 12:27Z operator kazał sesji
 zatrzymać wszystkie procesy `bet` - logi urwały się bez śladu i wyglądało
-to na cichą śmierć. Pętle nie wznawiają się same: po takim zatrzymaniu
-uruchom je ręcznie (sofa-day 1b) i `ensure_bridge.py`.
+to na cichą śmierć. Pętle nie wznawiają się same: po takim zatrzymaniu albo po
+restarcie maszyny uruchom `ensure_bridge.py`, a potem
+
+```bash
+PYTHONPATH=src:. .venv/bin/python scripts/sofa/ensure_loops.py
+```
+
+Skrypt (od 2026-12-25) podnosi każdą pętlę dnia, która była zaczęta, nie
+skończyła się sama i nie działa; działających nie rusza, dnia nie zaczyna, można
+go puszczać dowolnie często (`--dry-run` tylko mówi). 2026-12-24 zabrakło
+właśnie tego: SIGTERM o 09:14Z, pętle stały do rana, a kursów zamknięcia i
+wieczornych snapshotów nie da się pobrać wstecz.
+
+Świeże ceny mimo oferty młodszej niż limit wieku (np. przebudowa zaraz po
+wydruku): `rebuild_day.py --date <d> --refresh-prices`.
 
 Plan (`bet.sofa.rebuild_plan`, z wieku plików i zegara, bez sieci), po kolei:
 

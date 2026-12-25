@@ -14,7 +14,7 @@ you need a command beyond those in `SKILL.md`.
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/run_pipeline.py --date <d>        # the full day (DEFAULT_SEQUENCE)
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/run_pipeline.py --date <d> --from-stage RESOLVE --run-id <id>   # resume a run from a stage
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/run_pipeline.py --date <d> --only SHEET --run-id <id>   # after a SHEET estimator change (a rebuild re-runs SHEET only on an old-rule sheet); ~10 min parsing when listings changed, ~30 s on a rebuild - do not kill a quiet SHEET
-PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <d> [--dry-run] [--skip-audits]   # THE rebuild: stale prices, SPORT_IDENTITY, SHEET if refused, FIXTURE_CHECK .. PDF, audits; a finished day refreshes nothing
+PYTHONPATH=src:. .venv/bin/python scripts/sofa/rebuild_day.py --date <d> [--dry-run] [--skip-audits] [--refresh-prices]   # THE rebuild: stale prices, SPORT_IDENTITY, SHEET if refused, FIXTURE_CHECK .. PDF, audits; a finished day refreshes nothing
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/day_status.py --date <d>         # one status report, no network; exit 0 / 1 WARN / 2 broken
 PYTHONPATH=src:. nohup .venv/bin/python scripts/sofa/shadow_daily.py --date <d> --chain >> runs/sofa/shadow/daily_<d>.log 2>&1 &   # hockey / basketball / volleyball loop: snapshots + SPORT_IDENTITY for D and D+1, settles D, D-1, D-2
 PYTHONPATH=src:. nohup .venv/bin/python scripts/sofa/cs2_daily.py --date <d> --chain >> runs/sofa/cs2/daily_<d>.log 2>&1 &   # the CS2 loop; a second loop for the date refuses
@@ -26,6 +26,14 @@ PYTHONPATH=src:. .venv/bin/python scripts/sofa/check_analyst_report.py --report 
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/merge_reads.py --date <d> --report <md> [--report <md> ...] [--author analyst|verifier] [--dry-run] [--slip] [--read-set <file> ...]   # a report's json vetoes / reads into vetoes.json / reads.json (--slip: *_slip.json); exit 1 = merged with a fresh UNMATCHED_VETO (--read-set: UNMATCHED_READ / LEG_WITHOUT_READ); exit 2 = refused, nothing written - also a report with USUNIĘCIE BEZ FAKTU / RYNEK TYLKO WATCH / RYNEK BEZ TAGU / WETO BEZ FAKTU or a RYNEK WATCH its dossier row does not carry (RYNEK ZAKAZANY / BEZ LINII / BEZ DOSSIER / BEZ WIERSZA / PONIŻEJ PROGU / INNE LICZBY; the read set's `dossier` path first, else runs/sofa/<d>/dossier) (relaunch the analyst with the findings, next _r<n>)
 PYTHONPATH=src:. .venv/bin/python scripts/sofa/verify_legs.py --date <d> [--all] [--live [--limit-fixtures N]] [--out-dir <dir>]   # deterministic per-leg defect screen (sheet row, side, notes, own sample, clocks, sport identity, live price); --all = every printed leg; exit 1 = findings
 ```
+
+Loops ended by a shutdown (SIGTERM / reboot) - safe at any time, starts only a begun, unfinished, dead loop:
+
+```bash
+PYTHONPATH=src:. .venv/bin/python scripts/sofa/ensure_loops.py [--dry-run]
+```
+
+`--refresh-prices` re-reads every open football / tennis price although the offer is inside its age limit.
 
 ## Single stages (rebuild_day.py runs them in order; by hand only to debug)
 

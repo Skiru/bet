@@ -1,0 +1,464 @@
+{
+ "_doc": "History curves of epochs' family football_corner_combos, the only curves of these keys; read by CONFIDENCE and fit_line_evidence.py under the family's switch (bet.sofa.statement_curves).",
+ "fitted_from": {
+  "script": "scripts/sofa/measure_corner_combos.py",
+  "history_before": "2026-10-14",
+  "fitted_at_utc": "2026-12-25T11:47:03+00:00"
+ },
+ "by_market": {
+  "goals_corners_total": {
+   "0.000-0.600": {
+    "n": 459224,
+    "realised": 0.2146,
+    "realised_lo95": 0.2134
+   },
+   "0.600-0.700": {
+    "n": 20924,
+    "realised": 0.6448,
+    "realised_lo95": 0.6383
+   },
+   "0.700-0.750": {
+    "n": 6689,
+    "realised": 0.7194,
+    "realised_lo95": 0.7085
+   },
+   "0.750-0.800": {
+    "n": 4430,
+    "realised": 0.7691,
+    "realised_lo95": 0.7564
+   },
+   "0.800-0.825": {
+    "n": 1430,
+    "realised": 0.7888,
+    "realised_lo95": 0.7669
+   },
+   "0.825-0.850": {
+    "n": 904,
+    "realised": 0.8142,
+    "realised_lo95": 0.7875
+   },
+   "0.850-0.875": {
+    "n": 483,
+    "realised": 0.8675,
+    "realised_lo95": 0.8343
+   }
+  },
+  "team_goals_corners": {
+   "0.000-0.600": {
+    "n": 469051,
+    "realised": 0.211,
+    "realised_lo95": 0.2098
+   },
+   "0.600-0.700": {
+    "n": 21899,
+    "realised": 0.6585,
+    "realised_lo95": 0.6522
+   },
+   "0.700-0.750": {
+    "n": 7525,
+    "realised": 0.7445,
+    "realised_lo95": 0.7345
+   },
+   "0.750-0.800": {
+    "n": 5113,
+    "realised": 0.7794,
+    "realised_lo95": 0.7678
+   },
+   "0.800-0.825": {
+    "n": 1790,
+    "realised": 0.8162,
+    "realised_lo95": 0.7976
+   },
+   "0.825-0.850": {
+    "n": 1261,
+    "realised": 0.8477,
+    "realised_lo95": 0.8269
+   },
+   "0.850-0.875": {
+    "n": 903,
+    "realised": 0.8848,
+    "realised_lo95": 0.8624
+   },
+   "0.875-0.900": {
+    "n": 553,
+    "realised": 0.8915,
+    "realised_lo95": 0.8628
+   }
+  },
+  "team_goals_most_corners": {
+   "0.000-0.600": {
+    "n": 41776,
+    "realised": 0.2036,
+    "realised_lo95": 0.1998
+   },
+   "0.600-0.700": {
+    "n": 473,
+    "realised": 0.6871,
+    "realised_lo95": 0.644
+   }
+  },
+  "team_goals_win_corners": {
+   "0.000-0.600": {
+    "n": 250484,
+    "realised": 0.1578,
+    "realised_lo95": 0.1564
+   },
+   "0.600-0.700": {
+    "n": 2655,
+    "realised": 0.6331,
+    "realised_lo95": 0.6146
+   },
+   "0.700-0.750": {
+    "n": 614,
+    "realised": 0.7101,
+    "realised_lo95": 0.673
+   }
+  },
+  "team_lead_most_corners": {
+   "0.000-0.600": {
+    "n": 13928,
+    "realised": 0.234,
+    "realised_lo95": 0.227
+   }
+  },
+  "team_win_halves_most_corners": {
+   "0.000-0.600": {
+    "n": 14125,
+    "realised": 0.0552,
+    "realised_lo95": 0.0515
+   }
+  },
+  "team_win_most_corners": {
+   "0.000-0.600": {
+    "n": 14045,
+    "realised": 0.1766,
+    "realised_lo95": 0.1704
+   }
+  }
+ },
+ "by_market_direction": {
+  "goals_corners_total|OVER": {
+   "0.000-0.600": {
+    "n": 459224,
+    "realised": 0.2146,
+    "realised_lo95": 0.2134
+   },
+   "0.600-0.700": {
+    "n": 20924,
+    "realised": 0.6448,
+    "realised_lo95": 0.6383
+   },
+   "0.700-0.750": {
+    "n": 6689,
+    "realised": 0.7194,
+    "realised_lo95": 0.7085
+   },
+   "0.750-0.800": {
+    "n": 4430,
+    "realised": 0.7691,
+    "realised_lo95": 0.7564
+   },
+   "0.800-0.825": {
+    "n": 1430,
+    "realised": 0.7888,
+    "realised_lo95": 0.7669
+   },
+   "0.825-0.850": {
+    "n": 904,
+    "realised": 0.8142,
+    "realised_lo95": 0.7875
+   },
+   "0.850-0.875": {
+    "n": 483,
+    "realised": 0.8675,
+    "realised_lo95": 0.8343
+   }
+  },
+  "team_goals_corners|OVER": {
+   "0.000-0.600": {
+    "n": 469051,
+    "realised": 0.211,
+    "realised_lo95": 0.2098
+   },
+   "0.600-0.700": {
+    "n": 21899,
+    "realised": 0.6585,
+    "realised_lo95": 0.6522
+   },
+   "0.700-0.750": {
+    "n": 7525,
+    "realised": 0.7445,
+    "realised_lo95": 0.7345
+   },
+   "0.750-0.800": {
+    "n": 5113,
+    "realised": 0.7794,
+    "realised_lo95": 0.7678
+   },
+   "0.800-0.825": {
+    "n": 1790,
+    "realised": 0.8162,
+    "realised_lo95": 0.7976
+   },
+   "0.825-0.850": {
+    "n": 1261,
+    "realised": 0.8477,
+    "realised_lo95": 0.8269
+   },
+   "0.850-0.875": {
+    "n": 903,
+    "realised": 0.8848,
+    "realised_lo95": 0.8624
+   },
+   "0.875-0.900": {
+    "n": 553,
+    "realised": 0.8915,
+    "realised_lo95": 0.8628
+   }
+  },
+  "team_goals_most_corners|OVER": {
+   "0.000-0.600": {
+    "n": 41776,
+    "realised": 0.2036,
+    "realised_lo95": 0.1998
+   },
+   "0.600-0.700": {
+    "n": 473,
+    "realised": 0.6871,
+    "realised_lo95": 0.644
+   }
+  },
+  "team_goals_win_corners|OVER": {
+   "0.000-0.600": {
+    "n": 250484,
+    "realised": 0.1578,
+    "realised_lo95": 0.1564
+   },
+   "0.600-0.700": {
+    "n": 2655,
+    "realised": 0.6331,
+    "realised_lo95": 0.6146
+   },
+   "0.700-0.750": {
+    "n": 614,
+    "realised": 0.7101,
+    "realised_lo95": 0.673
+   }
+  },
+  "team_lead_most_corners|OVER": {
+   "0.000-0.600": {
+    "n": 13928,
+    "realised": 0.234,
+    "realised_lo95": 0.227
+   }
+  },
+  "team_win_halves_most_corners|OVER": {
+   "0.000-0.600": {
+    "n": 14125,
+    "realised": 0.0552,
+    "realised_lo95": 0.0515
+   }
+  },
+  "team_win_most_corners|OVER": {
+   "0.000-0.600": {
+    "n": 14045,
+    "realised": 0.1766,
+    "realised_lo95": 0.1704
+   }
+  }
+ },
+ "thin_by_market_direction": {
+  "goals_corners_total|OVER": {
+   "0.875-0.900": {
+    "n": 199,
+    "realised": 0.8291,
+    "realised_lo95": 0.7707
+   }
+  },
+  "team_goals_corners|OVER": {
+   "0.900-0.925": {
+    "n": 289,
+    "realised": 0.9204,
+    "realised_lo95": 0.8834
+   },
+   "0.925-0.950": {
+    "n": 117,
+    "realised": 0.9658,
+    "realised_lo95": 0.9154
+   }
+  },
+  "team_goals_win_corners|OVER": {
+   "0.750-0.800": {
+    "n": 315,
+    "realised": 0.7333,
+    "realised_lo95": 0.6819
+   }
+  },
+  "team_lead_most_corners|OVER": {
+   "0.600-0.700": {
+    "n": 155,
+    "realised": 0.7613,
+    "realised_lo95": 0.6884
+   }
+  }
+ },
+ "by_class": {
+  "women": {
+   "by_market": {
+    "goals_corners_total": {
+     "0.000-0.600": {
+      "n": 22597,
+      "realised": 0.2106,
+      "realised_lo95": 0.2054
+     },
+     "0.600-0.700": {
+      "n": 1028,
+      "realised": 0.6605,
+      "realised_lo95": 0.631
+     }
+    },
+    "team_goals_corners": {
+     "0.000-0.600": {
+      "n": 22820,
+      "realised": 0.2203,
+      "realised_lo95": 0.215
+     },
+     "0.600-0.700": {
+      "n": 1107,
+      "realised": 0.6856,
+      "realised_lo95": 0.6577
+     }
+    },
+    "team_goals_most_corners": {
+     "0.000-0.600": {
+      "n": 2039,
+      "realised": 0.2217,
+      "realised_lo95": 0.2042
+     }
+    },
+    "team_goals_win_corners": {
+     "0.000-0.600": {
+      "n": 12189,
+      "realised": 0.1755,
+      "realised_lo95": 0.1688
+     }
+    },
+    "team_lead_most_corners": {
+     "0.000-0.600": {
+      "n": 671,
+      "realised": 0.2578,
+      "realised_lo95": 0.2262
+     }
+    },
+    "team_win_halves_most_corners": {
+     "0.000-0.600": {
+      "n": 692,
+      "realised": 0.065,
+      "realised_lo95": 0.049
+     }
+    },
+    "team_win_most_corners": {
+     "0.000-0.600": {
+      "n": 679,
+      "realised": 0.215,
+      "realised_lo95": 0.1858
+     }
+    }
+   },
+   "by_market_direction": {
+    "goals_corners_total|OVER": {
+     "0.000-0.600": {
+      "n": 22597,
+      "realised": 0.2106,
+      "realised_lo95": 0.2054
+     },
+     "0.600-0.700": {
+      "n": 1028,
+      "realised": 0.6605,
+      "realised_lo95": 0.631
+     }
+    },
+    "team_goals_corners|OVER": {
+     "0.000-0.600": {
+      "n": 22820,
+      "realised": 0.2203,
+      "realised_lo95": 0.215
+     },
+     "0.600-0.700": {
+      "n": 1107,
+      "realised": 0.6856,
+      "realised_lo95": 0.6577
+     }
+    },
+    "team_goals_most_corners|OVER": {
+     "0.000-0.600": {
+      "n": 2039,
+      "realised": 0.2217,
+      "realised_lo95": 0.2042
+     }
+    },
+    "team_goals_win_corners|OVER": {
+     "0.000-0.600": {
+      "n": 12189,
+      "realised": 0.1755,
+      "realised_lo95": 0.1688
+     }
+    },
+    "team_lead_most_corners|OVER": {
+     "0.000-0.600": {
+      "n": 671,
+      "realised": 0.2578,
+      "realised_lo95": 0.2262
+     }
+    },
+    "team_win_halves_most_corners|OVER": {
+     "0.000-0.600": {
+      "n": 692,
+      "realised": 0.065,
+      "realised_lo95": 0.049
+     }
+    },
+    "team_win_most_corners|OVER": {
+     "0.000-0.600": {
+      "n": 679,
+      "realised": 0.215,
+      "realised_lo95": 0.1858
+     }
+    }
+   },
+   "thin_by_market_direction": {
+    "goals_corners_total|OVER": {
+     "0.700-0.750": {
+      "n": 308,
+      "realised": 0.7468,
+      "realised_lo95": 0.6954
+     },
+     "0.750-0.800": {
+      "n": 181,
+      "realised": 0.8066,
+      "realised_lo95": 0.743
+     }
+    },
+    "team_goals_corners|OVER": {
+     "0.700-0.750": {
+      "n": 382,
+      "realised": 0.7723,
+      "realised_lo95": 0.7276
+     },
+     "0.750-0.800": {
+      "n": 298,
+      "realised": 0.7819,
+      "realised_lo95": 0.7316
+     }
+    },
+    "team_goals_win_corners|OVER": {
+     "0.600-0.700": {
+      "n": 162,
+      "realised": 0.7037,
+      "realised_lo95": 0.6293
+     }
+    }
+   }
+  }
+ }
+}

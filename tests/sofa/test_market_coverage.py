@@ -57,7 +57,10 @@ def test_side_is_replaced_only_as_a_whole_word() -> None:
         ("1. set - dokładny wynik", "tennis", TN, "COMPUTABLE", "tn.set_score"),
         ("Kto wykona 1. rzut rożny", "football", FB, "NOT_COMPUTABLE", "fb.non_goal_event_timing"),
         ("Zawodnik - liczba strzałów głową", "football", FB, "COMPUTABLE", "fb.player_shot_detail"),
-        ("1. set - będzie prowadzić po 2 gemach", "tennis", TN, "COMPUTABLE", "tn.game_order"),
+        ("1. set - będzie prowadzić po 2 gemach", "tennis", TN, "MAPPABLE", "tn.lead_after_games"),
+        ("2. set - 1X2 po 6 gemach", "tennis", TN, "MAPPABLE", "tn.lead_after_games"),
+        ("3. set - 1X2 po 6 gemach", "tennis", TN, "COMPUTABLE", "tn.game_order"),
+        ("1. set - dokładny wynik po 4 gemach", "tennis", TN, "COMPUTABLE", "tn.game_order"),
         ("Duje Ajdukovic 1. gem serwisowy - dokładny wynik", "tennis", TN, "COMPUTABLE", "tn.points_in_game"),
         ("Boost", "tennis", TN, "NOT_COMPUTABLE", "boost"),
     ],
@@ -98,6 +101,21 @@ def test_combination_takes_its_worst_part() -> None:
     ok = classify_market_name("Powyżej 1.5 gola w meczu; GS Marko wygra lub zremisuje", "football", FB)
     assert ok.label == "COMPUTABLE"
     assert [p.label for p in ok.parts] == ["MAPPABLE", "COMPUTABLE"]
+
+
+@pytest.mark.parametrize("corners", ["rz.rożnych", "rzutów rożnych"])
+def test_goals_and_corners_statements_read_in_both_wordings(corners: str) -> None:
+    # Superbet spelled "rz.rożnych" out as "rzutów rożnych" on 2026-11-22;
+    # 191 of 2026-12-25's names were unclassified for that alone
+    for name in (
+        f"Powyżej 1.5 gola w meczu; Powyżej 7.5 {corners}",
+        f"Powyżej 1.5 gola w meczu; Poniżej 9.5 {corners} w meczu",
+        f"GS Marko strzeli powyżej 0.5 gola; GS Marko wykona powyżej 3.5 {corners}",
+        f"GS Marko strzeli powyżej 0.5 gola; GS Marko wykona więcej {corners}",
+    ):
+        c = classify_market_name(name, "football", FB)
+        assert c.label != "UNCLASSIFIED", name
+        assert {p.label for p in c.parts} == {"MAPPABLE"}, name
 
 
 def test_unknown_name_is_unclassified_never_guessed() -> None:

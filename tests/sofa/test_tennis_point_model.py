@@ -51,6 +51,9 @@ def test_only_sheet_reads_the_model_and_only_through_the_switch() -> None:
             # Read-only measurement 2026-11-06, nothing prints (imports the
             # tennis measure script's bootstrap helper only).
             "measure_volleyball_point_model.py",
+            # epochs.TENNIS_AFTER_GAMES: the lead after N games off the
+            # forecasts SHEET holds (tennis_point_sheet), and its measurement.
+            "tennis_after_games.py", "measure_tennis_after_games.py",
         )
         and "tennis_point_model import" in p.read_text(encoding="utf-8")
     )

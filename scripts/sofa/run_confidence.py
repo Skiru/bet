@@ -42,6 +42,7 @@ from bet.sofa import (  # noqa: E402
     live_only_curves,  # noqa: E402
     priced_rows,  # noqa: E402
     schedule_term_view,  # noqa: E402
+    statement_curves,  # noqa: E402
     tennis_point_curves,  # noqa: E402
     timeutil,
 )
@@ -440,6 +441,9 @@ def main() -> int:
     # epochs.FOOTBALL_SIM: the simulator's path-market keys read their own
     # history curves (config/sofa_football_sim_curves.json)
     cal = football_sim_curves.for_day(cal, args.date, now)
+    # epochs.FOOTBALL_CORNER_COMBOS / TENNIS_AFTER_GAMES: likewise, each
+    # family from its own file (bet.sofa.statement_curves)
+    cal = statement_curves.for_day(cal, args.date, now)
     if so:
         # K2: no anti-selection shrink toward the price; K13: a thin
         # direction bucket caps the market curve as it caps a pool.

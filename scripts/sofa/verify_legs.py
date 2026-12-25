@@ -94,11 +94,15 @@ from bet.sofa.confidence import (  # noqa: E402
     too_close_to_kickoff,
 )
 from bet.sofa.contracts import Fixture, LegRead  # noqa: E402
+from bet.sofa.football_corner_combos import (  # noqa: E402
+    MARKETS as CORNER_COMBO_MARKETS,
+)
 from bet.sofa.line_evidence import LineEvidence, evidence_key  # noqa: E402
 from bet.sofa.locked_print import kickoff_clocks  # noqa: E402
 from bet.sofa.names import normalize_name  # noqa: E402
 from bet.sofa.opponent_correction import gate_values  # noqa: E402
 from bet.sofa.players import is_player_metric, player_observations  # noqa: E402
+from bet.sofa.tennis_after_games import DRAW as AFTER_GAMES_DRAW  # noqa: E402
 from bet.sofa.tennis_sets import split_score_subject  # noqa: E402
 from scripts.sofa import read_set as rs  # noqa: E402
 from scripts.sofa.run_sheet import determine_side  # noqa: E402
@@ -109,11 +113,12 @@ CHECKS = ("sheet_row", "side", "sheet_notes", "own_sample", "clocks",
 # The sheet notes a printed leg must not carry (prefixes).
 BAD_NOTES = ("P_SHRUNK_TO_PRICE", "CENTRE_SHRUNK_TO_LADDER", "CROSS_LEAGUE_UNLINKED")
 # A subject that names an outcome, not a side (1X2 / DC / first goal codes).
-CODE_SUBJECTS = frozenset({"", "1", "X", "2", "12", "1X", "X2", "nikt", "T1", "T2"})
+CODE_SUBJECTS = frozenset({"", "1", "X", "2", "12", "1X", "X2", "nikt", "T1", "T2",
+                           AFTER_GAMES_DRAW})
 # Football simulator markets whose subject is a choice code, never a side
 # ("U2.5/O0.5", "Nie/Nie", "1/X", "1. połowa"): 158 false side DEFECTs on 11-08.
 CHOICE_SUBJECT_MARKETS = frozenset({"half_goals_combo", "btts_halves", "htft",
-                                    "higher_scoring_half"})
+                                    "higher_scoring_half"}) | CORNER_COMBO_MARKETS
 MAX_CLOCK_GAP = timedelta(hours=1)
 MAX_START_GAP_H = 1.0
 CONF_TOL = 5e-5 * 2  # the printed confidence is rounded to 4 dp

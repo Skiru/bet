@@ -24,6 +24,7 @@ The fitted constants (``SimParams``) are config/sofa_football_sim_params.json
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -80,6 +81,24 @@ def centres_of(football: _Rated | None) -> Centres | None:
     cards = (None if ch is None or ca is None or min(ch[0], ca[0]) <= 0
              else (float(ch[0]), float(ca[0])))
     return Centres(goals=(float(home[0]), float(away[0])), halves={}, cards=cards)
+
+
+def corner_centres_of(football: _Rated | None) -> Centres | None:
+    """`centres_of` with the halves' corner centres (epochs.
+    FOOTBALL_CORNER_COMBOS: the simulator draws the corners from the same goal
+    paths); None without a goals centre or without all four corner centres -
+    a statement about corners is never priced from another estimator."""
+    base = centres_of(football)
+    if base is None or football is None:
+        return None
+    halves: list[tuple[float, float]] = []
+    for metric in ("corners_1h_for", "corners_2h_for"):
+        home = football.centre(metric, "side_a")
+        away = football.centre(metric, "side_b")
+        if home is None or away is None or home[0] <= 0 or away[0] <= 0:
+            return None
+        halves.append((float(home[0]), float(away[0])))
+    return dataclasses.replace(base, halves={"corners": (halves[0], halves[1])})
 
 
 @dataclass
